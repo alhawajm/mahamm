@@ -16,6 +16,8 @@ The checks ran in headless installed Chrome through a temporary Playwright/axe w
 
 After the Arabic typography override, a targeted repeat passed **128 checks across four Arabic combinations** (light/dark, phone/desktop), including capture, Undo, keyboard focus, and planning. All 342 computed heading, task-title, task-meta, inbox-item, dialog-heading, and toast samples had a line-height/font-size ratio of 1.7. Twelve axe scans reported zero violations or incomplete checks, with no horizontal overflow or console/network errors. Updated reports and ten screenshots are under ignored `design/.local/verification/arabic-leading/`; English styles were unchanged.
 
+A subsequent focused Arabic capture-feedback check passed **28 checks at 375×844 in light and dark themes**. The assigned-task toast now measures approximately 333×62 px, with unclipped single-line feedback, 44 px action targets, 1.7 Arabic leading, working keyboard Undo, actual removal of a self-captured task on Undo, and Escape focus restoration. Both axe scans were clean and neither theme overflowed. Reviewed screenshots and the report are under ignored `design/.local/verification/arabic-toast/`.
+
 ## Issues repaired before the final run
 
 - Task button accessible names now follow their complete visible content.

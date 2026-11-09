@@ -772,6 +772,7 @@ input[type="checkbox"] {
   padding-block-start: var(--space-4);
 }
 .toast {
+  inline-size: max-content;
   position: fixed;
   inset-block-end: var(--space-6);
   inset-inline-start: 50%;
@@ -788,11 +789,15 @@ input[type="checkbox"] {
   font-size: var(--text-sm);
   line-height: 1.5;
 }
-.toast .icon {
+.toast > .icon {
   color: var(--color-success);
 }
 .toast .btn {
   color: var(--color-primary);
+  flex-shrink: 0;
+}
+.toast .icon-btn {
+  flex-shrink: 0;
 }
 [dir="rtl"] .toast {
   transform: translateX(50%);
