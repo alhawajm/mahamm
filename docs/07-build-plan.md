@@ -31,7 +31,7 @@ Hand-off: share Figma links in the PR description; Codex implements from the Fig
 **P0-01 · Repository scaffold & CI**
 - Next.js (App Router) + TypeScript strict + pnpm; ESLint (incl. no-literal-strings for JSX text) + Prettier; Tailwind configured so theme colors/spacing/radius map to the CSS variables in `design/tokens.css` (and default palette colors are removed); folder layout from `06-architecture.md` §2; `docker-compose.yml` with Postgres 16; `.env.example` listing every variable.
 - GitHub Actions running every gate in `06-architecture.md` §11 (e2e job may be empty for now).
-- **Done when:** a fresh clone runs with the commands in `AGENTS.md` §1; CI is green; `bg-blue-500` fails lint/build; `ml-4` fails `check-rtl-classes`.
+- **Done when:** a fresh clone installs from the pinned lockfile and runs `pnpm dev`, lint/format/type/test/build checks, and the scaffold smoke tests; `docker compose up -d db` starts healthy Postgres; CI is green; `bg-blue-500` fails lint/build; `ml-4` fails `check-rtl-classes`. Migration/seed commands belong to P0-02 and scheduler execution to P0-08; do not implement fake passing placeholders in P0-01 (D-28).
 
 **P0-02 · Database schema & seed**
 - `prisma/schema.prisma` from `05` §3 (+ `searchText` column on Task/Project with trigram index); first migration; `prisma/seed.ts` per `05` §10–11, deterministic.
@@ -46,7 +46,7 @@ Hand-off: share Figma links in the PR description; Codex implements from the Fig
 - **Done when:** unit tests for every row of the permissions table in `05` §2; a test proves the test provider is absent when `NODE_ENV=production`; sign-in works locally with test mode.
 
 **P0-05 · i18n, fonts, theme**
-- next-intl with locale from profile/cookie; `<html lang dir>`; fonts via `next/font/google`: Tajawal (arabic subset; 400/500/700) + Montserrat (latin subset; 400/500/600) as the Gotham stand-in, per `04` §3; theme System/Light/Dark with **no flash** (inline script sets `data-theme` before paint); `DirectionalIcon` component.
+- next-intl with locale from profile/cookie; `<html lang dir>`; reuse the checked-in Tajawal (Arabic subset; 400/500/700) + Montserrat (Latin subset; 400/500/600) files through `next/font/local` (D-31), per `04` §3; theme System/Light/Dark with **no flash** (inline script sets `data-theme` before paint); `DirectionalIcon` component.
 - Brand assets wired: favicon and PWA icons generated from `design/brand/raedat-app-icon.svg`; sidebar wordmark swaps to the white variant in dark mode.
 - **Done when:** switching language flips layout without reload glitches; in a mixed sentence Arabic letters render in Tajawal and Latin letters/digits in Montserrat; theme persists per user; Lighthouse shows no layout shift from fonts on the shell; a page with mixed Arabic/English user text renders correctly.
 

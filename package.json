@@ -1,0 +1,49 @@
+{
+  "name": "mahamm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "start": "next start",
+    "lint": "eslint . && pnpm check:design && pnpm check:rtl",
+    "format": "prettier --write src messages tests tools *.json *.ts *.mjs .github docker-compose.yml pnpm-workspace.yaml",
+    "format:check": "prettier --check src messages tests tools *.json *.ts *.mjs .github docker-compose.yml pnpm-workspace.yaml",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest",
+    "check:contrast": "node tools/check-contrast.mjs",
+    "check:design": "node tools/check-design-tokens.mjs",
+    "check:rtl": "node tools/check-rtl-classes.mjs",
+    "build": "pnpm check:design && pnpm check:rtl && next build",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "lucide-react": "1.70.0",
+    "next": "16.4.5",
+    "next-intl": "4.14.9",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.65.0",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitest/coverage-v8": "5.1.0",
+    "eslint": "10.14.0",
+    "eslint-config-next": "16.4.5",
+    "postcss": "8.5.32",
+    "prettier": "3.9.10",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}
