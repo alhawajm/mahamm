@@ -16,7 +16,7 @@ Chosen for: a ten-person team, near-zero budget, a team building with Codex, Ara
 | Auth | **Auth.js** (next-auth v5) with the **Microsoft Entra ID** provider | Sign in with existing work accounts; restricted to company tenant |
 | i18n | **next-intl** (no locale in URL; locale from user profile/cookie) | ICU plurals (Arabic has six forms), RTL via `dir` |
 | Styling | **Tailwind CSS** mapped to `design/tokens.css` + **shadcn/ui** (Radix) | Accessible primitives, fully restylable, logical-property classes for RTL |
-| Fonts | **Tajawal** (Arabic) + **Montserrat** (Latin, free stand-in for Gotham) via `next/font/google`, self-hosted at build | Raedat brand fonts; no runtime calls to Google |
+| Fonts | **Tajawal** (Arabic) + **Montserrat** (Latin), checked-in subsets through `next/font/local` (D-31) | Raedat-aligned fonts with retained OFL provenance; no build-time or runtime font-provider request |
 | Icons | **Lucide** | Consistent, tree-shakeable |
 | Client data | **TanStack Query** | Caching + optimistic updates with rollback |
 | Validation | **zod** | One schema for API input, forms and tests |
