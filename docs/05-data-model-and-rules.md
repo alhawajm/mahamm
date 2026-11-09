@@ -1,0 +1,473 @@
+# 05 · Data Model & Business Rules
+
+This file is the contract for behavior. If code and this file disagree, the code is wrong (or this file needs an explicit update via `08-decisions-log.md`). Every rule here gets a unit test.
+
+---
+
+## 1. Time, dates and working days (read first)
+
+Time bugs are the classic way reminders fire at 3 a.m. These rules are absolute.
+
+- **Business time zone:** `Asia/Bahrain` (UTC+3, no daylight saving). Constant `BUSINESS_TZ` in `src/lib/time.ts`. Every user sees business time; there is no per-user time zone in v1.
+- **Store instants as UTC** (`timestamptz`). Convert to `BUSINESS_TZ` only for display and for "what day is it" decisions.
+- **Due dates are calendar dates** (`date` column, no time zone), with an **optional** due time (`HH:mm`, business time). The effective deadline instant is `dueDate` at `dueTime` (or 23:59) in `BUSINESS_TZ`.
+- **Work week:** Sunday–Thursday. Friday and Saturday are the weekend.
+- **Working day** = a Sunday–Thursday date that is not in the `Holiday` table.
+- Helpers (all pure, all unit-tested, all take an explicit `now`/date argument; never call `new Date()` inside rule logic):
+  - `todayInBusinessTz(now)`
+  - `isWorkingDay(date, holidays)`
+  - `addWorkingDays(date, n, holidays)`
+  - `workingDaysBetween(a, b, holidays)` (exclusive of `a`, inclusive of `b`)
+  - `endOfWorkWeek(date)` → the Thursday of that work week (Fri/Sat map to the **next** Thursday)
+  - `startOfWorkWeek(date)` → the Sunday of that work week (Fri/Sat map to the **next** Sunday)
+- **Railway cron runs in UTC.** One cron entry, every 5 minutes, runs `pnpm jobs:tick`. The tick decides what's due by checking business time and idempotency keys. Never schedule business logic with separate UTC cron expressions.
+- Library: `date-fns` + `@date-fns/tz`. Tests freeze time with an injected clock.
+
+---
+
+## 2. Roles & permissions
+
+| Capability | member | manager | executive | admin |
+|---|---|---|---|---|
+| See all non-private tasks & projects | ✅ | ✅ | ✅ | ✅ |
+| See own private tasks | ✅ | ✅ | ✅ | ✅ |
+| See others' private tasks | ❌ | ❌ | ❌ | ❌ (nobody, ever) |
+| Create tasks, assign to anyone (via inbox) | ✅ | ✅ | ✅ | ✅ |
+| Edit a task | owner, requester, creator | + any task | + any task | + any task |
+| Change task owner directly (skip inbox) | ❌ | ✅ (receiver notified) | ✅ | ✅ |
+| Create projects | ✅ | ✅ | ✅ | ✅ |
+| Edit/archive a project | project owner | ✅ | ✅ | ✅ |
+| Team view: who's working on what | ✅ | ✅ | ✅ | ✅ |
+| Team view: others' overdue/blocked counts | ❌ (own only) | ✅ | ✅ | ✅ |
+| Overview dashboard | ❌ | ✅ | ✅ | ✅ |
+| Personal stats of others | ❌ | ✅ | ✅ | ✅ |
+| Make decisions in Weekly Review on others' tasks | ❌ | ✅ | ✅ | ✅ |
+| Edit templates | ❌ | ✅ | ❌ | ✅ |
+| Users, roles, holidays, thresholds, system | ❌ | ❌ | ❌ | ✅ |
+
+- Mohamed: `admin` (admin includes all manager capabilities).
+- Chairman: `executive`. Heads of BD and Marketing: `manager`. Everyone else: `member`.
+- **Enforced on the server** in one place: `src/server/auth/permissions.ts` (`can(user, action, resource)`). Every query that returns tasks goes through a `visibleTasksWhere(user)` filter so private tasks can never leak through lists, search, counts or dashboards.
+- Private tasks are excluded from **everyone else's** counts and charts, including managers'. They appear only in the owner's own views and own stats.
+
+---
+
+## 3. Entities
+
+Prisma schema sketch (Codex writes the real `prisma/schema.prisma` from this; names are binding, fields can gain technical columns).
+
+```prisma
+enum Role { MEMBER MANAGER EXECUTIVE ADMIN }
+enum Locale { ar en }
+enum ThemePref { SYSTEM LIGHT DARK }
+enum ProjectType { STANDARD EVENT }
+enum ProjectStatus { ACTIVE ARCHIVED }
+enum TaskStatus { TODO IN_PROGRESS IN_REVIEW DONE DROPPED }
+enum Acceptance { PENDING ACCEPTED DECLINED }
+enum DeclineReason { NOT_MINE NO_CAPACITY NEED_INFO OTHER }
+enum Priority { NORMAL HIGH URGENT }
+
+model User {
+  id            String   @id @default(cuid())
+  microsoftOid  String   @unique          // Entra object id; identity key
+  email         String   @unique
+  nameEn        String
+  nameAr        String?                  // optional Arabic display name for @mentions/UI
+  avatarUrl     String?
+  role          Role     @default(MEMBER)
+  departmentId  String?
+  locale        Locale   @default(en)
+  theme         ThemePref @default(SYSTEM)
+  notificationPrefs Json  @default("{}")  // per type: { push: bool, email: bool }
+  digestEnabled Boolean  @default(true)
+  digestTime    String   @default("07:30")
+  quietStart    String   @default("19:00")
+  quietEnd      String   @default("07:00")
+  active        Boolean  @default(true)
+  onboardedAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Department { id String @id @default(cuid()); slug String @unique; nameEn String; nameAr String }
+
+model Project {
+  id          String        @id @default(cuid())
+  name        String
+  description String?
+  type        ProjectType   @default(STANDARD)
+  eventDate   DateTime?     @db.Date
+  ownerId     String
+  status      ProjectStatus @default(ACTIVE)
+  departments Department[]  // tags
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model ProjectPin { userId String; projectId String; @@id([userId, projectId]) }
+
+model Task {
+  id             String      @id @default(cuid())
+  title          String
+  description    String?     // markdown subset
+  projectId      String?
+  ownerId        String      // the ONE accountable person
+  creatorId      String      // who typed it
+  requesterId    String      // who asked for it (defaults to creator)
+  reviewerId     String?     // set when sent for review
+  status         TaskStatus  @default(TODO)
+  acceptance     Acceptance  @default(ACCEPTED)  // PENDING when owner != creator (see §5)
+  declineReason  DeclineReason?
+  declineNote    String?
+  priority       Priority    @default(NORMAL)
+  dueDate        DateTime?   @db.Date   // required once ACCEPTED (enforced in service layer)
+  dueTime        String?     // "HH:mm" business time
+  plannedDate    DateTime?   @db.Date   // owner planned it for this day (My Day)
+  isPrivate      Boolean     @default(false)
+  isBlocked      Boolean     @default(false)
+  blockedReason  String?
+  blockedSince   DateTime?
+  rolloverCount  Int         @default(0)
+  lastActivityAt DateTime    @default(now())  // any meaningful change or comment
+  startedAt      DateTime?
+  completedAt    DateTime?
+  droppedAt      DateTime?
+  dropReason     String?
+  duplicateOfId  String?
+  templateItemId String?
+  recurrenceId   String?     // Phase 2
+  sortKey        String?     // fractional index for manual ordering
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  @@index([ownerId, status])
+  @@index([projectId, status])
+  @@index([dueDate])
+}
+
+model TaskHelper    { taskId String; userId String; @@id([taskId, userId]) }
+model ChecklistItem { id String @id @default(cuid()); taskId String; text String; done Boolean @default(false); sortKey String }
+model Comment       { id String @id @default(cuid()); taskId String; authorId String; body String; createdAt DateTime @default(now()); editedAt DateTime? }
+
+model Activity {          // append-only audit log; powers timelines, stats, review
+  id        String   @id @default(cuid())
+  taskId    String?
+  projectId String?
+  actorId   String?        // null = system (rules engine)
+  type      String         // see §8 activity types
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  @@index([taskId, createdAt])
+  @@index([type, createdAt])
+}
+
+model DayPlan { id String @id @default(cuid()); userId String; date DateTime @db.Date; plannedAt DateTime @default(now()); @@unique([userId, date]) }
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String          // see §7
+  taskId    String?
+  projectId String?
+  actorId   String?
+  data      Json     @default("{}")
+  dedupeKey String   @unique  // prevents duplicates from retried jobs
+  pushedAt  DateTime?
+  emailedAt DateTime?
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId, readAt])
+}
+
+model PushSubscription { id String @id @default(cuid()); userId String; endpoint String @unique; p256dh String; auth String; userAgent String?; createdAt DateTime @default(now()); lastSuccessAt DateTime? }
+
+model Holiday  { date DateTime @id @db.Date; nameEn String; nameAr String }
+model Setting  { key String @id; value Json }   // rule thresholds, see §4
+
+model Template     { id String @id @default(cuid()); nameEn String; nameAr String; description String?; createdById String; createdAt DateTime @default(now()) }
+model TemplateItem { id String @id @default(cuid()); templateId String; title String; offsetDays Int; checklist Json @default("[]"); sortKey String }
+// offsetDays is relative to the event date: -56 = 8 weeks before. Due date is snapped to the previous working day if it lands on a weekend/holiday.
+
+model WeeklyReview { id String @id @default(cuid()); weekStart DateTime @unique @db.Date; facilitatorId String; startedAt DateTime @default(now()); completedAt DateTime? }
+
+model JobRun { id String @id @default(cuid()); job String; runKey String @unique; startedAt DateTime @default(now()); finishedAt DateTime?; ok Boolean?; details Json? }
+
+// Phase 2
+model Attachment { id String @id @default(cuid()); taskId String; uploaderId String; fileName String; mime String; size Int; storageKey String; createdAt DateTime @default(now()) }
+model Recurrence { id String @id @default(cuid()); ownerId String; projectId String?; title String; checklist Json @default("[]"); weekdays Int[]; everyNWeeks Int @default(1); nextDate DateTime @db.Date; active Boolean @default(true) }
+```
+
+---
+
+## 4. Rule thresholds (Settings, admin-editable, these are defaults)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `digest.time` | `07:30` | Morning digest (working days only) |
+| `quiet.start` / `quiet.end` | `19:00` / `07:00` | No push in this window, weekends or holidays; held until `quiet.end` of next working day |
+| `inbox.remindReceiverAfterWD` | 1 | Pending request reminder to receiver |
+| `inbox.notifyRequesterAfterWD` | 2 | "Hasn't responded yet" to requester |
+| `overdue.notifyRequesterAfterWD` | 2 | Tell requester the task is late |
+| `overdue.escalateAfterWD` | 5 | Appears in management Exceptions |
+| `stale.nudgeOwnerAfterWD` | 3 | "Still on this?" for In Progress with no activity |
+| `stale.notifyRequesterAfterWD` | 5 | Tell requester it may be stuck |
+| `review.remindReviewerAfterWD` | 1 | In Review waiting reminder |
+| `wip.softLimit` | 3 | Warning when starting a 4th In Progress task |
+| `workload.softLimit` | 6 | Tasks due this week (incl. overdue) per person above which they show in Needs attention and the workload chart's dashed line |
+| `rollover.decisionThreshold` | 3 | Rolled over this many times → "Needs decision" |
+| `plan.cardHideAt` | `12:00` | Plan-your-day card disappears |
+| `summary.autoSendAt` | Sunday `12:00` | Weekly summary if no review was completed |
+| `undo.windowSeconds` | 5 | Undo toasts |
+| `delete.creatorWindowMinutes` | 10 | Creator may hard-delete a task within this window; afterwards only Drop |
+
+`WD` = working days, computed with §1 helpers.
+
+---
+
+## 5. Task lifecycle
+
+### 5.1 Statuses
+
+```
+            ┌────────── Return with changes ──────────┐
+            ▼                                          │
+  TODO ──► IN_PROGRESS ──► IN_REVIEW ──► (Approve) ──► DONE
+   │            │                                        │
+   └────────────┴──────────── Done (direct) ─────────────┘
+   any open status ──► DROPPED (reason required)
+   DONE / DROPPED ──► Reopen ──► TODO
+  Blocked = flag on any open status (TODO, IN_PROGRESS, IN_REVIEW)
+```
+
+- **Open** statuses: TODO, IN_PROGRESS, IN_REVIEW. **Closed:** DONE, DROPPED.
+- `startedAt` set on first entry to IN_PROGRESS. `completedAt` set on DONE (cleared on reopen). `droppedAt` + `dropReason` on DROPPED.
+- **Done direct** from TODO is allowed (small tasks).
+- **Send for review** requires `reviewerId` (default = requester if requester ≠ owner, else the user picks).
+- **Return with changes** requires a comment; status → IN_PROGRESS.
+- Setting **Blocked** requires `blockedReason`; sets `blockedSince`. Unblocking clears both and logs the blocked duration in Activity.
+- Closing a task (DONE/DROPPED) clears `isBlocked` and `plannedDate` if in the future.
+- Any status change, edit, comment, checklist tick → `lastActivityAt = now`.
+
+### 5.2 Acceptance (inbox)
+
+- When `ownerId ≠ creatorId` and the creator is not a manager/executive/admin using "assign directly": `acceptance = PENDING`, `dueDate` holds the **suggested** date (may be null).
+- Exception (decision D-07): there is **no** inbox bypass for the executive. Executive requests are marked and sorted first in the inbox. A manager may assign directly (receiver notified, task appears ACCEPTED); use sparingly.
+- **Accept:** requires a `dueDate` (pre-filled with suggestion or `endOfWorkWeek(today)`); `acceptance = ACCEPTED`; notify requester.
+- **Decline:** requires `declineReason` (+ note if OTHER); `acceptance = DECLINED`; task returns to the requester's *Sent by me* tab where they can **reassign** (new PENDING to another person), **do it myself** (owner = requester, ACCEPTED), or **drop**.
+- **Merge:** pick an existing open task; this task → DROPPED with `duplicateOfId`, requester added as helper on the target; notify requester.
+- **Ask:** adds a comment; stays PENDING; notify requester.
+- PENDING tasks do **not** appear in the receiver's My Day, Team view counts, overdue rules, rollover, or stats. They appear only in the Inbox and the requester's *Sent by me*.
+
+### 5.3 Self-created tasks
+- `ownerId = creatorId` → ACCEPTED immediately. If no date given: `dueDate = endOfWorkWeek(today)`.
+
+### 5.4 Planning (My Day)
+- Planning sets `plannedDate = today` on chosen tasks and creates `DayPlan(userId, today)`.
+- A task planned for a past date and still open simply shows in Overdue (if past due) or This week; `plannedDate` is not auto-moved.
+- "You usually finish N": median count of tasks the user completed per working day over the last 20 working days; hidden until 10 working days of history.
+
+### 5.5 WIP soft limit
+- Starting a task when the owner already has `wip.softLimit` tasks IN_PROGRESS shows a non-blocking prompt: "You have 3 tasks in progress. Start this one anyway?" with options *Start anyway* · *Pause one* (pick one to move back to TODO).
+
+---
+
+## 6. One-line capture parser
+
+Pure function `parseCapture(input, ctx) → { title, ownerId?, projectId?, dueDate?, dueTime?, priority, tokens[] }` in `src/lib/capture/`. Deterministic, no network, no AI. `ctx` = `{ today (business date), users[], projects[], holidays[], locale }`. Every token returns its character span so the UI can render chips and un-parse them.
+
+### 6.1 Normalization (before matching; title keeps original text)
+- Arabic-Indic digits `٠-٩` and Persian digits `۰-۹` → `0-9`.
+- Remove tatweel `ـ`; normalize `أ إ آ` → `ا`, `ى` → `ي`, `ة` → `ه` **for matching only**.
+- Case-insensitive for Latin.
+
+### 6.2 Tokens
+
+| Token | Syntax | Notes |
+|---|---|---|
+| Person | `@name` | Matches user `nameEn` first name, full name, or `nameAr`, prefix match. Autocomplete in UI resolves ambiguity; the parser returns candidates if ambiguous. |
+| Project | `#name` | Matches active project name prefix (spaces allowed via autocomplete; typed form uses `#Gala` or `#Gala_2026`). |
+| Priority | `!` → HIGH, `!!` → URGENT | Standalone token only (surrounded by spaces or line ends). |
+| Date | see 6.3 | Only the **last** date expression in the line is parsed; earlier ones stay in the title. |
+| Time | see 6.4 | Only if attached to/near the parsed date or standalone at the end. |
+
+### 6.3 Date expressions (English | Arabic)
+
+| Meaning | English | Arabic |
+|---|---|---|
+| today | `today`, `tod` | `اليوم` |
+| tomorrow | `tomorrow`, `tmrw`, `tmr` | `بكرة`, `بكره`, `غدا`, `غداً`, `باچر`* |
+| day after tomorrow | `day after tomorrow` | `بعد بكرة`, `بعد غد` |
+| weekday | `sunday`/`sun` … `saturday`/`sat` | `الأحد`, `الاثنين`/`الإثنين`, `الثلاثاء`, `الأربعاء`, `الخميس`, `الجمعة`, `السبت` (with or without `يوم`) |
+| next weekday | `next thursday` | `الخميس الجاي`, `الخميس القادم` |
+| end of week | `eow`, `end of week`, `this week` | `آخر الأسبوع`, `نهاية الأسبوع`, `هالأسبوع` |
+| next week | `next week` | `الأسبوع الجاي`, `الأسبوع القادم` |
+| in N days | `in 3 days`, `in 2d` | `بعد 3 أيام`, `بعد يومين` |
+| in N weeks | `in 2 weeks`, `in 2w` | `بعد أسبوعين`, `بعد 3 أسابيع` |
+| explicit | `29/10`, `29-10`, `29/10/2026`, `29 oct`, `oct 29` | `29/10`, `29 أكتوبر`, `29 اكتوبر`, `29 تشرين الأول` |
+
+\* Gulf colloquial variants are welcome; the team adds more to the word list in `src/lib/capture/lexicon.ts`.
+
+Resolution rules:
+- **Weekday** = the next occurrence **including today** (on a Thursday, "Thursday" = today). "next thursday" = the occurrence in the next work week.
+- **end of week** = `endOfWorkWeek(today)`. **next week** = the first Sunday strictly after today (from Wednesday 28 Oct → Sunday 1 Nov; from Friday 30 Oct → Sunday 1 Nov; from Sunday 1 Nov → Sunday 8 Nov).
+- **Explicit day/month without year**: the next occurrence on or after today (Dec typed in January means this year's December; a past date this year rolls to next year).
+- **Day/month order is always day-first** (`29/10` = 29 October).
+- If the resolved date is a weekend or holiday, keep it but show a warning chip ("Friday · weekend").
+
+### 6.4 Time expressions
+- `4pm`, `4:30pm`, `16:00`, `at 4`, `الساعة 4`, `4 العصر`, `9 الصبح`, `٤ المساء`.
+- Hour without am/pm or Arabic period word: 1–6 → PM, 7–11 → AM, 12 → PM (office-hours heuristic).
+- A time without a date means **today** if still in the future, otherwise the next working day.
+
+### 6.5 Defaults after parsing
+- No person → owner = me. No date → me: `endOfWorkWeek(today)`; someone else: none (they set it on accept). No project → none. No priority → NORMAL.
+- Title = input with recognized tokens removed, collapsed whitespace, trimmed trailing punctuation. Title may not be empty: if empty, use the raw input.
+
+### 6.6 Golden examples (become unit tests verbatim)
+
+Reference: today = **Wednesday 28 Oct 2026**, users include Sara (nameAr سارة) and Ali (علي), project "Gala 2026" (`#gala`), no holidays that week.
+
+| Input | Title | Owner | Project | Due | Time | Priority |
+|---|---|---|---|---|---|---|
+| `Prepare Q1 report thursday` | Prepare Q1 report | me | – | Thu 29 Oct | – | Normal |
+| `Sponsor list @Sara #gala tomorrow !` | Sponsor list | Sara (PENDING) | Gala 2026 | Thu 29 Oct | – | High |
+| `Call venue 4pm` | Call venue | me | – | Wed 28 Oct | 16:00 | Normal |
+| `Fix login bug !!` | Fix login bug | me | – | Thu 29 Oct (eow) | – | Urgent |
+| `Review Sunday plan next week` | Review Sunday plan | me | – | Sun 1 Nov | – | Normal |
+| `Book hall 15/12` | Book hall | me | – | Tue 15 Dec | – | Normal |
+| `Post on Instagram in 3 days` | Post on Instagram | me | – | Sat 31 Oct (+ weekend warning) | – | Normal |
+| `تصميم الدعوة @سارة الخميس` | تصميم الدعوة | Sara (PENDING) | – | Thu 29 Oct | – | Normal |
+| `مراجعة العقد بكرة الساعة 10` | مراجعة العقد | me | – | Thu 29 Oct | 10:00 | Normal |
+| `اجتماع مع الرعاة الأسبوع الجاي !` | اجتماع مع الرعاة | me | – | Sun 1 Nov | – | High |
+| `تقرير المبيعات بعد يومين #gala` | تقرير المبيعات | me | Gala 2026 | Fri 30 Oct (+ weekend warning) | – | Normal |
+| `رفع التصاميم ٢٩/١٠` | رفع التصاميم | me | – | Thu 29 Oct | – | Normal |
+| `Thursday event planning tomorrow` | Thursday event planning | me | – | Thu 29 Oct | – | Normal |
+| `!` | ! | me | – | Thu 29 Oct | – | Normal |
+| `Email @Unknown about budget` | Email @Unknown about budget | me (person chip shows "Pick person") | – | Thu 29 Oct | – | Normal |
+
+---
+
+## 7. Notifications
+
+Channels: **in-app** (always), **push** (installed web app / browser; respects quiet hours), **email** (Outlook via Microsoft Graph). Users can switch push/email per type in Settings; in-app can't be turned off.
+
+| Type | Trigger | Recipient | Default channels | Batching / dedupe key |
+|---|---|---|---|---|
+| `REQUEST_RECEIVED` | Task created PENDING for user | owner | in-app, push | one per task; template batch apply = one per person: `req:{batchId}:{userId}` |
+| `REQUEST_ANSWERED` | Accepted / declined / merged / question | requester | in-app, push | `ans:{taskId}:{acceptance}:{n}` |
+| `REQUEST_WAITING` | PENDING ≥ `inbox.remindReceiverAfterWD` | owner | in digest | daily |
+| `REQUEST_NO_RESPONSE` | PENDING ≥ `inbox.notifyRequesterAfterWD` | requester | in-app, push | once per task |
+| `DAILY_DIGEST` | `digest.time` on working days, only if something to say | each user | email (+ push summary) | `digest:{userId}:{date}` |
+| `DUE_SOON` | 1 h before `dueTime` | owner | push | once |
+| `OVERDUE_REQUESTER` | Overdue ≥ `overdue.notifyRequesterAfterWD`, requester ≠ owner | requester | in-app, push | once per task per due date |
+| `ESCALATED` | Overdue ≥ `overdue.escalateAfterWD` | managers, executive, admin | in-app only (+ weekly summary) | once per task per due date |
+| `BLOCKED` | Task flagged blocked | requester, @mentioned in reason, project owner | in-app, push | per block event |
+| `UNBLOCKED` | Unblocked | those notified of the block | in-app | per event |
+| `REVIEW_REQUESTED` | Sent for review | reviewer | in-app, push | per event |
+| `REVIEW_WAITING` | In Review ≥ `review.remindReviewerAfterWD` | reviewer | in digest | daily |
+| `REVIEW_RESULT` | Approved / returned | owner | in-app, push | per event |
+| `TASK_DONE` | Done, requester ≠ owner | requester | in-app (push off by default) | per event |
+| `MENTIONED` | @mention in comment | mentioned user | in-app, push | per comment |
+| `COMMENT` | Comment on task you own/requested/help | those users except author | in-app | per comment |
+| `STALE_NUDGE` | IN_PROGRESS, no activity ≥ `stale.nudgeOwnerAfterWD` | owner | push with actions: *Still on it* · *Blocked* · *Done* | once per stale period |
+| `STALE_REQUESTER` | No activity ≥ `stale.notifyRequesterAfterWD` | requester | in-app | once per stale period |
+| `WEEKLY_SUMMARY` | Review completed, or `summary.autoSendAt` | managers, executive, admin | email | `summary:{weekStart}` |
+
+Rules:
+- **Never notify the actor about their own action.**
+- **Quiet hours, weekends and holidays:** push is held and delivered at `quiet.end` on the next working day, merged into the digest if the digest hasn't gone yet. Email digests only on working days.
+- **One digest a day, max.** If a user would get more than 5 pushes in an hour, extra pushes collapse into one "You have 6 updates" push.
+- **Dedupe** via `Notification.dedupeKey` (unique). Jobs can retry safely.
+- Push payload never contains private task details on the lock screen if the task is private ("You have an update on a private task").
+
+### 7.1 Daily digest content (email + push summary)
+Subject: "Your day · 2 overdue · 3 due today" / «يومك · متأخرتان · 3 مستحقة اليوم»
+Sections (only non-empty): New requests (n) · Waiting for your review · Overdue · Due today · Rolled over this week (Sundays only) · "Plan your day" button. Max 10 tasks listed; "and 4 more" link. Plain, mobile-friendly HTML, in the user's language and direction.
+
+### 7.2 Weekly summary email (template-generated, no AI)
+Subject: "Week of 25 Oct · 31 done · 4 late · 1 blocked"
+1. Four numbers: done, on-time rate, late now, blocked now (with ▲/▼ vs previous week, in words).
+2. **Needs attention** (max 7): same rules as the Overview list (§9 *Needs attention*).
+3. **Decisions made in review** (if a review ran).
+4. **Upcoming events (30 days)**: name, date, progress %, health.
+5. **Highlights**: count of tasks done per project (top 5).
+Link: "Open overview".
+
+---
+
+## 8. Rules engine (scheduled jobs)
+
+One entry point: `pnpm jobs:tick` (Railway cron `*/5 * * * *`). Each job checks whether it is due in business time and uses `JobRun.runKey` for idempotency. All jobs must be safe to run twice.
+
+| Job | When (business time) | runKey | Does |
+|---|---|---|---|
+| `digest` | each tick; per user when local time ≥ their `digestTime` on a working day | `digest:{userId}:{date}` | Builds and sends digest (skip if empty) |
+| `deliverHeldPush` | each tick after `quiet.end` on working days | per notification | Sends held pushes |
+| `overdue` | 07:00 working days | `overdue:{date}` | Requester notifications, escalations |
+| `stale` | 07:00 working days | `stale:{date}` | Stale nudges |
+| `inbox` | 07:00 working days | `inbox:{date}` | Waiting/no-response notifications |
+| `review` | 07:00 working days | `reviewwait:{date}` | Reviewer reminders |
+| `dueSoon` | each tick | `duesoon:{taskId}:{dueDate}` | 1-hour warnings |
+| `rollover` | Friday 00:05 (after the work week ends) | `rollover:{thursdayDate}` | For each ACCEPTED open task with `dueDate ≤ that Thursday`: `rolloverCount += 1`, Activity `ROLLED_OVER` |
+| `weeklySummary` | after review completed, or Sunday 12:00 | `summary:{weekStart}` | Sends summary email |
+| `recurrence` (Phase 2) | 00:10 daily | `recur:{date}` | Creates due recurring tasks |
+| `cleanup` | 03:00 daily | `cleanup:{date}` | Expire dead push subscriptions (410 Gone), prune old JobRuns (90 days) |
+
+**Activity types** (append-only): `CREATED`, `ACCEPTED`, `DECLINED`, `MERGED`, `STATUS_CHANGED`, `BLOCKED`, `UNBLOCKED`, `DUE_CHANGED`, `OWNER_CHANGED`, `PLANNED`, `ROLLED_OVER`, `ESCALATED`, `STALE_NUDGED`, `COMMENTED`, `CHECKLIST_CHANGED`, `DECIDED_IN_REVIEW`, `REOPENED`, `DROPPED`, `PRIVACY_CHANGED`.
+
+---
+
+## 9. Derived states & metrics
+
+All metrics exclude private tasks unless the viewer is the owner, and exclude PENDING tasks.
+
+| Name | Definition |
+|---|---|
+| **Overdue** | open, ACCEPTED, effective deadline < now |
+| **Days late** | `workingDaysBetween(dueDate, today)` |
+| **Due this week** | open, ACCEPTED, `dueDate` within current work week |
+| **Stale** | IN_PROGRESS and `workingDaysBetween(lastActivityAt, today) ≥ stale.nudgeOwnerAfterWD` |
+| **Needs decision** | open and (`rolloverCount ≥ rollover.decisionThreshold` or overdue ≥ `overdue.escalateAfterWD`) |
+| **Done this week** | `completedAt` within current work week |
+| **On-time rate (4 weeks)** | tasks completed in last 4 work weeks with `completedAt ≤ effective deadline` ÷ all completed in that period (deadline = due date as it was at completion) |
+| **Avg start→done** | mean working days from `startedAt` to `completedAt`, last 30 days |
+| **Workload this week** | per person: count of open ACCEPTED tasks due this week + overdue |
+| **Project progress** | done ÷ (all non-dropped, non-pending tasks) |
+| **Needs attention** (Overview + weekly summary) | Ordered: escalated tasks (overdue ≥ `overdue.escalateAfterWD`), tasks with `rolloverCount ≥ rollover.decisionThreshold`, tasks blocked ≥ 2 working days, people whose workload this week > `workload.softLimit`, event projects *At risk* or *Off track*. Each row has a plain-language reason. |
+| **Project health** | *Off track* if any task overdue ≥ `overdue.escalateAfterWD`, or ≥ 3 overdue tasks, or (event within 7 days and any open task due before the event is overdue). *At risk* if any overdue or blocked task, or (event within 14 days and progress < 70%). Otherwise *On track*. Health shows its reason ("2 tasks late"). |
+
+---
+
+## 10. Seed data (development & tests)
+
+`pnpm db:seed` creates, deterministically:
+- Departments: Management, Technology, Marketing, Business Development.
+- Users (persona names from `02-user-journeys.md`): Hassan (EXECUTIVE), Yousif (MANAGER, BD), Mohamed (ADMIN, Technology), Ali + Noor (MEMBER, Technology), Layla (MANAGER, Marketing), Sara (MEMBER, Marketing, designer), Huda + Omar (MEMBER, Marketing). Arabic names filled.
+- Projects: "Gala 2026" (EVENT, 15 Dec 2026, from the Standard Event template), "Website Revamp" (Technology), "Q4 Campaign" (Marketing).
+- ~60 tasks across all statuses, including: overdue tasks, a task rolled over 3 times, a blocked task, items in review, pending inbox requests (one from Hassan), private tasks, completed tasks spread over 12 weeks (so charts have data).
+- Holidays: a sample set for the current year (admin replaces with official dates).
+- Template "Standard event" (see §11).
+- In tests, a fixed clock: Wednesday 28 Oct 2026 10:00 Asia/Bahrain.
+
+## 11. Default event template: "Standard event"
+
+| Offset | Task |
+|---|---|
+| −56 days | Confirm event date, budget and goals |
+| −56 | Shortlist and book venue |
+| −49 | Guest list draft |
+| −42 | Sponsor outreach list |
+| −42 | Event branding and key visual |
+| −35 | Invitations designed |
+| −28 | Invitations sent |
+| −28 | Catering and AV booked |
+| −21 | Social media plan |
+| −14 | RSVP follow-up |
+| −14 | Run-of-show draft |
+| −7 | Final headcount to venue and caterer |
+| −7 | Printed materials and signage ready |
+| −2 | Full rehearsal / venue walkthrough |
+| 0 | Event day checklist |
+| +3 | Thank-you messages and photo sharing |
+| +7 | Event wrap-up: results and lessons |
+
+Managers edit templates in Settings › Templates. Applying a template never overwrites existing tasks.

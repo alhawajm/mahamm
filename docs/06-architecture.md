@@ -1,0 +1,235 @@
+# 06 · Technical Architecture
+
+Chosen for: a ten-person team, near-zero budget, a team building with Codex, Arabic + English, and long-term maintainability by in-house developers. Boring, mainstream, well-documented technology on purpose: AI coding agents make fewer mistakes on popular stacks, and new hires already know it.
+
+---
+
+## 1. Stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| Language | **TypeScript** (strict) everywhere | One language front to back; types catch AI mistakes early |
+| App framework | **Next.js** (App Router), React | Frontend + backend in one project; most common modern stack |
+| Package manager | **pnpm** | Fast, strict |
+| Database | **PostgreSQL 16** | Reliable, free, great for reporting queries |
+| ORM | **Prisma** | Readable schema, safe migrations, very familiar to Codex |
+| Auth | **Auth.js** (next-auth v5) with the **Microsoft Entra ID** provider | Sign in with existing work accounts; restricted to company tenant |
+| i18n | **next-intl** (no locale in URL; locale from user profile/cookie) | ICU plurals (Arabic has six forms), RTL via `dir` |
+| Styling | **Tailwind CSS** mapped to `design/tokens.css` + **shadcn/ui** (Radix) | Accessible primitives, fully restylable, logical-property classes for RTL |
+| Fonts | **Tajawal** (Arabic) + **Montserrat** (Latin, free stand-in for Gotham) via `next/font/google`, self-hosted at build | Raedat brand fonts; no runtime calls to Google |
+| Icons | **Lucide** | Consistent, tree-shakeable |
+| Client data | **TanStack Query** | Caching + optimistic updates with rollback |
+| Validation | **zod** | One schema for API input, forms and tests |
+| Dates | **date-fns** + **@date-fns/tz** | Explicit time zones, tree-shakeable |
+| Charts | **Recharts** wrapped in our chart components | Simple bar/line charts, RTL-capable axes |
+| Drag & drop | **dnd-kit** | Accessible, keyboard support, works RTL |
+| Ordering | **fractional-indexing** | Stable manual sort without renumbering |
+| Markdown | **react-markdown** + **rehype-sanitize** | Task descriptions/comments (markdown textarea, rendered safely) |
+| Push | **web-push** (VAPID) + handwritten service worker | Free phone/desktop notifications, no third-party service |
+| Email | **Microsoft Graph** `sendMail` via **@azure/msal-node** (client credentials) | Sends from your Outlook domain at no extra cost |
+| Offline capture queue | **idb-keyval** | Tiny IndexedDB wrapper for queued captures |
+| Logging | **pino** | Structured logs readable in Railway |
+| Unit/integration tests | **Vitest** + Testing Library | Fast |
+| E2E | **Playwright** + **@axe-core/playwright** | Journeys in both languages; accessibility checks |
+| CI | **GitHub Actions** | Free for this size |
+| Hosting | **Railway**: 1 web service, 1 Postgres, 1 cron service, 1 storage bucket (backups, Phase 2 attachments) | ~USD 10–20/month estimate |
+
+Use the latest stable versions at project start; pin them in the lockfile; upgrade deliberately.
+
+---
+
+## 2. Repository layout
+
+```
+/
+├─ AGENTS.md                     # Codex instructions (read first, always)
+├─ docs/                         # this package; the source of truth for behavior
+├─ design/tokens.css             # design tokens (imported by globals.css)
+├─ design/brand/                 # Raedat logos, app icon, contour style elements (SVG)
+├─ messages/
+│  ├─ en.json
+│  └─ ar.json
+├─ prisma/
+│  ├─ schema.prisma
+│  ├─ migrations/
+│  └─ seed.ts
+├─ public/
+│  ├─ sw.js                      # service worker: push + notificationclick + capture queue sync
+│  └─ icons/                     # 192, 512, maskable, apple-touch
+├─ src/
+│  ├─ app/
+│  │  ├─ (auth)/sign-in/page.tsx
+│  │  ├─ (app)/layout.tsx        # shell: sidebar / top bar / bottom nav
+│  │  ├─ (app)/page.tsx          # My Day
+│  │  ├─ (app)/inbox/
+│  │  ├─ (app)/team/  team/[userId]/
+│  │  ├─ (app)/projects/  projects/[projectId]/
+│  │  ├─ (app)/tasks/[taskId]/   # full-page task (phone + deep links)
+│  │  ├─ (app)/review/
+│  │  ├─ (app)/overview/
+│  │  ├─ (app)/stats/  stats/[userId]/
+│  │  ├─ (app)/settings/  settings/admin/*
+│  │  ├─ api/                    # route handlers (thin): validate → service → respond
+│  │  ├─ dev/components/         # component kitchen sink (dev only, 404 in production)
+│  │  └─ manifest.ts
+│  ├─ components/
+│  │  ├─ ui/                     # shadcn components restyled with tokens
+│  │  ├─ task/                   # TaskRow, StatusButton, TaskDetail, Chips…
+│  │  ├─ charts/                 # BarChart, LineChart, ProgressBar, StatTile (+ table view)
+│  │  └─ shell/                  # Sidebar, BottomNav, TopBar, CaptureBar
+│  ├─ features/                  # feature hooks + composed views: my-day, inbox, plan, team, project, review, overview, settings
+│  ├─ server/
+│  │  ├─ db.ts
+│  │  ├─ auth/auth.ts            # Auth.js config
+│  │  ├─ auth/permissions.ts     # can(), visibleTasksWhere()
+│  │  ├─ services/               # ALL business logic lives here (task, inbox, plan, project, review, stats, template, settings)
+│  │  ├─ notify/                 # notify(), channels (inapp, push, email), email templates (ar/en)
+│  │  └─ jobs/                   # tick.ts + one file per job
+│  ├─ lib/
+│  │  ├─ time.ts                 # BUSINESS_TZ and working-day helpers (pure)
+│  │  ├─ capture/                # parser + lexicon (pure)
+│  │  ├─ metrics.ts              # derived states and metric formulas (pure)
+│  │  └─ clock.ts                # injectable clock (real in prod, fixed in tests)
+│  └─ ai/                        # AI slot: provider interface + NoopProvider (see §10)
+├─ tests/
+│  ├─ unit/                      # pure functions (time, parser, metrics, permissions)
+│  ├─ integration/               # services against a real test Postgres
+│  └─ e2e/                       # Playwright: one spec per journey (J1–J10), ar + en
+└─ tools/
+   ├─ check-contrast.mjs         # token contrast gate (CI)
+   └─ check-rtl-classes.mjs      # bans physical left/right classes (CI)
+```
+
+**Layering rule:** UI → API route → service → Prisma. Services receive `(actor, input, clock)` and own all business rules and permission checks. Route handlers contain no business logic. Pure helpers in `src/lib` have no I/O.
+
+---
+
+## 3. API design
+
+- REST-ish JSON route handlers under `/api`, each with a zod schema for input and output.
+- Examples: `GET /api/my-day`, `POST /api/tasks`, `PATCH /api/tasks/:id`, `POST /api/tasks/:id/status`, `POST /api/tasks/:id/block`, `POST /api/inbox/:id/accept|decline|merge|ask`, `POST /api/plan`, `GET /api/team`, `GET /api/overview`, `GET /api/review/:weekStart`, `POST /api/review/:weekStart/decisions`, `POST /api/push/subscribe`, `GET /api/search?q=`, `GET /api/health`.
+- Errors: `{ error: { code, messageKey } }` where `messageKey` is an i18n key; HTTP status codes used properly (400 validation, 403 permission, 404 hidden/not found; private tasks return 404 to non-owners, never 403, so their existence isn't revealed).
+- Mutations return the updated entity so the client cache can reconcile optimistic updates.
+- Server Components may read via services directly for first paint; client mutations go through the API + TanStack Query.
+
+---
+
+## 4. Authentication (Microsoft Entra ID)
+
+1. Register a **single-tenant** app in Entra ID ("Mahamm"). Redirect URI `https://<domain>/api/auth/callback/microsoft-entra-id` (+ localhost for dev). Delegated permissions: `openid profile email User.Read`.
+2. Env: `AUTH_SECRET`, `AUTH_MICROSOFT_ENTRA_ID_ID`, `AUTH_MICROSOFT_ENTRA_ID_SECRET`, `AUTH_MICROSOFT_ENTRA_ID_ISSUER=https://login.microsoftonline.com/<tenantId>/v2.0`.
+3. `signIn` callback: reject if the token's tenant id ≠ company tenant; upsert `User` by `oid`; reject `active = false` users.
+4. First admins come from env `ADMIN_EMAILS` (comma-separated) and are applied on first sign-in only.
+5. Sessions: database or JWT, Codex's choice, but session must carry `userId`, `role`, `locale`, `theme`; role changes take effect on next request (re-read role server-side for permission checks, never trust the token alone).
+6. **Test mode:** a credentials provider exists only when `AUTH_TEST_MODE=1` **and** `NODE_ENV !== "production"`. A unit test asserts it is absent in production config.
+7. Avatars: initials in Phase 1; Microsoft profile photos (via Graph `/me/photo`, cached small) in Phase 2.
+
+---
+
+## 5. Internationalization & RTL
+
+- Locales `en`, `ar`. Locale = user profile; before login, browser language (cookie). Changing language updates profile and reloads the shell.
+- `<html lang dir>` set in the root layout from the locale.
+- All UI strings in `messages/*.json` with ICU syntax. **No hardcoded user-facing strings** (lint rule `no-literal-strings` for JSX text in `src/app`, `src/components`, `src/features`, with an allowlist for symbols).
+- Dates/numbers via `Intl` with `numberingSystem: "latn"`; relative times via `Intl.RelativeTimeFormat`.
+- Tailwind logical classes only; `tools/check-rtl-classes.mjs` fails CI on `ml-`, `mr-`, `pl-`, `pr-`, `left-`, `right-`, `text-left`, `text-right`, `rounded-l*`, `rounded-r*`, `border-l*`, `border-r*`, `float-left/right`, `space-x-reverse`, `flex-row-reverse`.
+- Directional icons use the `DirectionalIcon` wrapper (adds `rtl:-scale-x-100`).
+- Email templates exist in both languages with correct `dir`.
+- Search normalizes Arabic (alef variants, yaa, taa marbuta, tatweel, diacritics) on both the stored `searchText` column and the query; Postgres `pg_trgm` index on `searchText`.
+
+---
+
+## 6. Notifications delivery
+
+- `notify(event)` in `src/server/notify` decides recipients and channels per `05-data-model-and-rules.md` §7, writes `Notification` rows (dedupe key), and delivers in-app immediately. Push and email are sent by the same call when allowed now, or left for the `deliverHeldPush` / `digest` jobs when in quiet hours.
+- **Push:** VAPID keys in env (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT=mailto:it@company`). Subscriptions stored per device. 404/410 responses delete the subscription. On iPhone, web push works only once the app is **added to the Home Screen** (iOS 16.4+); onboarding explains this. Permission is requested only after a user tap.
+- **Push actions** (stale nudge "Still on it / Blocked / Done"): the action posts to `/api/push/action` with a signed, single-use, 24-hour token; no session needed; logged as the user.
+- **Email:** separate Entra app registration "Mahamm Mailer" with **application** permission `Mail.Send`, admin-consented, and **restricted by an Exchange application access policy to one shared mailbox** (e.g. `mahamm@<company>`), so the app can't send as anyone else. Env: `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET`, `MAIL_SENDER`. Emails: responsive table-based HTML + plain-text part, both languages.
+- Admin › System has "Send test email" and "Send test push".
+
+---
+
+## 7. Scheduled jobs on Railway
+
+- A second Railway service from the same repo, start command `pnpm jobs:tick`, cron schedule `*/5 * * * *` (UTC). The process runs due jobs and **exits** (Railway skips a run if the previous one is still running).
+- `tick.ts` loads settings + holidays once, computes business "now", runs each job's `isDue(now)` and executes with a `JobRun` row (`runKey` unique) for idempotency.
+- Job failures: logged; `JobRun.ok = false`; admin gets one email per day summarizing failures; Admin › System lists the last 50 runs.
+
+---
+
+## 8. PWA
+
+- `app/manifest.ts`: name, short name, icons (192, 512, maskable) rendered from `design/brand/raedat-app-icon.svg` (maskable version: chevron on a full purple square with safe-zone padding), `display: "standalone"`, `start_url: "/"`, theme/background colors from tokens (light values; `theme-color` meta updated per theme).
+- `public/sw.js`: push, notificationclick (focus/open the task URL), and a **capture queue**: captures made offline are stored in IndexedDB and replayed on reconnect (with the original client timestamp). No full offline mode in v1; other screens show the offline banner.
+- Install prompts: Android uses the browser install prompt (deferred until onboarding step 3); iOS shows instructions.
+
+---
+
+## 9. Environments, deployment, backups
+
+| Environment | Where | Notes |
+|---|---|---|
+| Local | `docker compose up db` + `pnpm dev` | Seeded data, `AUTH_TEST_MODE=1` available |
+| CI | GitHub Actions with Postgres service container | Runs everything in §11 |
+| Production | Railway project "mahamm" | Web service, Postgres, cron service, bucket |
+| Staging (optional, later) | Railway environment | Only if the team wants pre-release testing; costs extra |
+
+- **Deploy:** push to `main` → Railway builds → pre-deploy command `pnpm prisma migrate deploy` → start. Migrations must be backward-compatible with the previous release (expand → migrate → contract).
+- **Health:** `GET /api/health` checks DB connectivity; Railway health check uses it.
+- **Backups (mandatory before Phase 1 rollout):**
+  1. Railway Postgres volume backups: daily (kept 6 days) + weekly (kept 1 month).
+  2. Nightly `pg_dump` (custom format, compressed) by a small Railway cron service, uploaded to a Railway storage bucket (or any S3-compatible bucket outside the project), kept 30 days.
+  3. **Restore drill**: restore the latest dump into a scratch database and spot-check rows. Document the steps in `docs/runbook.md` (Codex writes it in Phase 0). Repeat quarterly.
+- Railway plan: Hobby to start if one person manages deployments; Pro if several developers need dashboard access (check current Railway terms).
+
+---
+
+## 10. The AI slot (reserved, off by default)
+
+- `src/ai/provider.ts` defines:
+  ```ts
+  export interface AiProvider {
+    summarizeWeek(input: WeeklySummaryData, locale: "ar" | "en"): Promise<string | null>;
+    suggestCaptureFields?(text: string, ctx: CaptureContext): Promise<Partial<ParsedCapture> | null>;
+  }
+  ```
+- `NoopProvider` returns `null` for everything; callers always fall back to deterministic logic (templates, rule parser). `AI_PROVIDER=none` by default.
+- Rules for any future provider: optional, never blocks a user action, never the only source of a number shown to management (numbers always come from the database), private tasks never sent, timeouts ≤ 5 s with fallback.
+
+---
+
+## 11. Quality gates (CI must pass before merge)
+
+1. `pnpm lint` (ESLint incl. no-literal-strings, import order) and `pnpm format:check`
+2. `pnpm typecheck` (strict, no `any` without a comment explaining why)
+3. `node tools/check-contrast.mjs`
+4. `node tools/check-rtl-classes.mjs`
+5. `pnpm test` (unit + integration with coverage thresholds: `src/lib` ≥ 95%, `src/server/services` ≥ 85%)
+6. `pnpm build`
+7. `pnpm e2e` (journeys J1–J10 in `en` and `ar`; axe: zero serious/critical violations; visual snapshots for My Day, Inbox, Task detail, Overview, Review in light/dark × ar/en)
+
+## 12. Security & privacy
+
+- All authorization server-side through `permissions.ts`; integration tests prove a member can't read, list, count, search or receive notifications about others' private tasks.
+- Security headers: CSP (self + Google Fonts if used at runtime; prefer `next/font` self-hosting), HSTS, `X-Content-Type-Options`, `Referrer-Policy`, frame-ancestors none.
+- Markdown sanitized; no `dangerouslySetInnerHTML` except the sanitized renderer.
+- Secrets only in Railway variables; `.env.example` documents every variable; no secrets in client bundles (`NEXT_PUBLIC_` only for the VAPID public key).
+- Audit trail: `Activity` table is append-only (no update/delete paths in code).
+- Data retention: tasks kept indefinitely; notifications older than 180 days pruned; deactivated users keep their history (shown as "Former member").
+- Dependency updates: Renovate or Dependabot weekly, grouped.
+
+## 13. Performance budgets
+
+| Metric | Budget |
+|---|---|
+| Feedback on any tap/click | < 100 ms (optimistic UI) |
+| My Day first load on a mid-range phone, 4G | < 2.0 s to usable |
+| Route JS (My Day) | < 200 KB gzipped |
+| API p95 | < 300 ms |
+| Capture: keystroke → chips updated | < 16 ms (parser runs client-side, pure) |
+
+## 14. Observability
+
+- pino JSON logs with request id and user id (never task titles of private tasks).
+- `/api/health`; Admin › System shows version, last deploy, job runs, push/email test buttons.
+- Optional later: Sentry free tier for frontend errors.

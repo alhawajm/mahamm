@@ -1,0 +1,175 @@
+# 03 · Screens
+
+Screen-by-screen specification. Each screen lists: **purpose**, the **one primary action**, **layout** (phone and desktop), **content**, **states**, and **notes**. Visual rules come from `04-design-system.md`; behavior rules from `05-data-model-and-rules.md`.
+
+Rule for every screen: **one thing leads.** If you can't say in one sentence what the user should look at first, the screen isn't ready.
+
+---
+
+## Navigation
+
+### Desktop (≥ 1024 px)
+- **Sidebar** on the start side (left in English, right in Arabic), 240 px, collapsible to 64 px icons.
+  - My Day · Inbox (badge) · Team · Projects (expandable list of pinned projects) · Review · Overview (managers, executive, admin only)
+  - Bottom: Settings, user avatar menu (language, theme, sign out)
+- **Top bar**: capture bar (always visible, `N` or `/` focuses it), search (`Ctrl/⌘ K`), notifications bell.
+- Task detail opens as a **side panel** (480 px) on the end side; the list stays visible. `Esc` closes.
+
+### Tablet (640–1023 px)
+- Sidebar collapsed to icons; task detail opens as a full-height overlay panel.
+
+### Phone (< 640 px)
+- **Bottom navigation** (5 slots): My Day · Inbox · **＋** (capture, raised, center) · Team · More (Projects, Review, Overview, Settings)
+- Task detail is a full screen with a back button (mirrored in RTL).
+- Sheets slide up from the bottom for capture, plan, decline reasons, date pickers.
+- Minimum touch target 44 × 44 px.
+
+### Keyboard shortcuts (desktop)
+| Key | Action |
+|---|---|
+| `N` or `/` | Focus capture bar |
+| `Ctrl/⌘ K` | Search / jump to |
+| `G` then `D` / `I` / `T` / `P` | Go to My Day / Inbox / Team / Projects |
+| `J` / `K` | Next / previous task in list |
+| `Enter` | Open task |
+| `S` | Start |
+| `B` | Toggle blocked |
+| `R` | Send for review |
+| `D` | Done |
+| `Shift+D` | Set due date |
+| `Esc` | Close panel / sheet |
+| `?` | Show shortcuts |
+
+Shortcuts never fire while typing in a field. Shortcut letters are the same in Arabic mode (physical keys).
+
+---
+
+## S01 · Sign in
+- **Purpose:** get in. **Primary action:** "Sign in with Microsoft".
+- **Layout:** centered card on the page background with one Raedat contour element cropped off a corner behind it; Raedat logo lockup, product name, one line ("Your team's work, clear and on time." / «عمل فريقك، واضح وفي وقته.»), the button, a language toggle in the corner.
+- **States:** error "This account isn't part of Raedat. Ask Mohamed to add you."; loading on the button.
+- **Notes:** no email/password fields, ever.
+
+## S02 · Welcome (first run, 3 steps)
+- **Purpose:** set language, theme, notifications. **Primary action:** Continue.
+- **Layout:** one step per screen, progress dots, Skip in the corner. Step 3 on phone includes "Add to Home Screen" (showing the Raedat app icon) with OS-specific mini illustration (iOS Share → Add to Home Screen; Android menu → Install).
+- **Notes:** see J1. Never shown again; settings has the same options.
+
+## S03 · My Day (home)
+- **Purpose:** what do I do now? **Primary action:** start the next task (or plan the day if not planned).
+- **Layout (top to bottom):**
+  1. Greeting + today's date (Gregorian, see decision D-05): "Good morning, Sara · Wednesday 28 October"
+  2. **Plan your day** card (only if not planned yet; hides at 12:00)
+  3. **Waiting for your review** (only if any) — always first, unblocks others
+  4. **Overdue** (danger heading, count) — each row with quick decision buttons
+  5. **Today** — planned tasks; in-progress task pinned at top with a subtle "Working on" highlight
+  6. **This week** — due later this week, not planned today (collapsed after 5 rows, "Show 3 more")
+  7. **Waiting on others** — tasks I requested from others, with their status (collapsed by default)
+  8. **Done today** — collapsed, count only ("4 done today ✓")
+- **Task row content:** status icon (tap to cycle To Do → In Progress → Done; long-press/right-click for all statuses) · title · chips: project, due (relative: "Today", "Thu", "2d late"), rollover ↻n, blocked, priority icon · owner avatar (only when not me) · checklist progress "3/7".
+- **Desktop:** two columns at ≥ 1280 px: main list (start) and a narrow "This week at a glance" column (end): mini calendar strip Sun–Thu with dots per day, inbox preview (3 items).
+- **States:** empty → "Nothing on your plate. Add a task or check the Inbox."; all done → "All done for today. Nice work." with a small illustration; loading → skeleton rows (never spinners).
+
+## S04 · Capture (bar on desktop, sheet on phone)
+- **Purpose:** add a task in seconds. **Primary action:** Add (Enter).
+- **Layout:** single text field with placeholder rotating examples in the current language ("Try: Prepare report @Ali Thursday"). Below the field, live **chips** for recognized parts. Secondary row (collapsed): Requested by · Description · Checklist · Private.
+- **Behavior:** see J2 and parser spec in `05-data-model-and-rules.md` §6. Field keeps focus after adding. `@` / `#` open autocomplete (people show avatar + current load "4 this week"). Arrow keys + Enter select.
+- **Notes:** the field accepts mixed Arabic/English text; text direction auto-detects per line (`dir="auto"`).
+
+## S05 · Inbox
+- **Purpose:** respond to requests. **Primary action:** Accept.
+- **Layout:** list of request cards, newest first, "From Chairman" requests pinned top. Card: requester avatar + name, relative time, title, project chip, suggested date, my load this week. Buttons: **Accept** (primary), Decline, more menu (Merge, Ask).
+- **Accept:** opens a compact date picker pre-filled with suggested date (or end of week). One tap confirms.
+- **Decline:** sheet with reason chips (Not mine / No capacity / Need more info / Other) + optional text. Required reason.
+- **Tabs:** *For me* (default) · *Sent by me* (requests I made, their state: Pending / Accepted / Declined).
+- **States:** empty → "Inbox zero. Nothing waiting for you." (calm illustration).
+
+## S06 · Plan my day (sheet)
+- **Purpose:** commit to today in 60 seconds. **Primary action:** Start my day.
+- **Layout:** two steps in one sheet. Step 1 Overdue (only if any): each task with buttons *Today* · *New date* · *Hand over* · *Drop*. Step 2 Pick for today: checklist of suggestions (in progress, due today, due this week, high priority), with a counter "5 planned · you usually finish 4". "Add another" opens capture inline.
+- **Notes:** "usually finish" = median completed tasks per working day over the last 20 working days (hidden until 10 days of history exist).
+
+## S07 · Task detail
+- **Purpose:** see and update one task. **Primary action:** the next logical status (Start / Done / Approve, depending on state and viewer).
+- **Layout:**
+  - Header: status pill (menu), title (inline editable), action buttons (Start, Blocked, For review, Done), more menu (Duplicate, Make private, Drop…, Delete for creator within 10 minutes only).
+  - Properties block (two-column grid on desktop, stacked on phone): Owner · Requested by · Helpers · Project · Due (date + optional time) · Priority · Created.
+  - Blocked banner (if blocked): reason, since when, who can unblock, Unblock button.
+  - Checklist: add item inline, drag to reorder, progress bar.
+  - Description: simple rich text (bold, italic, lists, links). Markdown shortcuts.
+  - Attachments (Phase 2): drop zone, thumbnails for images, file chips otherwise.
+  - **Activity** timeline merged with comments: comments are prominent; system events (status changes, date changes, decisions) are small muted lines. Comment box at bottom with `@mention`.
+- **States:** Dropped → banner with reason and "Reopen". Done → banner "Completed Wed 28 Oct by Sara" + "Reopen".
+
+## S08 · Team
+- **Purpose:** who's working on what, right now. **Primary action:** open a person's tasks.
+- **Layout:** one card per person (grid on desktop, list on phone), sorted: people with blocked tasks first, then alphabetically.
+  - Card: avatar, name, department tag · **Now:** in-progress task(s) with "since 10:12" · **Today:** planned count and done count ("2 of 5") · indicators: blocked count, overdue count (only visible to managers+, see permissions).
+  - Tap → person page: their Today, This week, In progress, plus (managers+ or self) their stats link.
+- **Notes:** this is *visibility*, not surveillance. No "last active", no online dots, no time-on-task beyond "since" for current in-progress items.
+
+## S09 · Projects list
+- **Purpose:** find a project. **Primary action:** open project; secondary: New project.
+- **Layout:** pinned first, then active, then archived (collapsed). Row: name, type icon (event shows date + countdown "in 48 days"), owner, progress bar (done/total), health label (On track / At risk / Off track), open task count.
+- **Filters:** department tag, type, mine.
+
+## S10 · Project page
+- **Purpose:** see a project's work. **Primary action:** add a task to this project (capture bar pre-filled with `#project`).
+- **Header:** name, owner, department tags, health label with reason on hover/tap ("2 tasks overdue"), progress bar, members.
+- **Views (toggle, remembered per user):** **List** (default; grouped by status, or by "weeks before event" for events) and **Board** (columns: To Do · In Progress · In Review · Done; drag between columns; Done column shows last 7 days only).
+- **Event projects:** countdown banner ("Gala · 15 Dec · in 48 days"), a horizontal timeline strip of weeks-before-event with task dots.
+- **Filters:** owner, due (overdue / this week / later), blocked only.
+
+## S11 · Weekly Review (Sunday)
+- **Purpose:** decide, together, in 15 minutes. **Primary action:** the decision buttons on each row; then "Finish review".
+- **Layout:** presentation mode, five sections (see J8): Done last week · Needs a decision · Blocked · Coming up · Load check. Large type (base 18 px), arrow-key navigation, section progress at top, works on a 1080p TV at 3 m distance.
+- **Notes:** available to everyone; decision buttons enabled for managers and the task owner. Available all week but highlighted on Sundays.
+
+## S12 · Overview (managers, executive, admin)
+- **Purpose:** company health at a glance (5-second test). **Primary action:** open an item from "Needs attention".
+- **Layout:**
+  1. **Four stat tiles:** Done this week (vs 4-week average, ▲/▼) · On-time rate, last 4 weeks (%) · Late now · Blocked now. Each tile is tappable → filtered list.
+  2. **Needs attention** (max 5 rows, plain-language reason; rules in `05` §9): "Venue contract · Gala · 6 days late · Yousif", "Sara has 9 tasks due this week".
+  3. **Completed per week** — bar chart, last 12 weeks, single series.
+  4. **Project health** list — every active project with health label and progress bar, worst first.
+  5. **Workload this week** — horizontal bars, tasks due this week (incl. overdue) per person, sorted descending; dashed line at `workload.softLimit`.
+  6. **Upcoming events** — next 60 days, countdown + progress.
+- **Phone:** tiles in a 2×2 grid, then Needs attention; charts below the fold.
+- **Every chart has a "View as table" toggle.**
+
+## S13 · My stats (personal)
+- **Purpose:** private reflection, not judgement. **Primary action:** none (read).
+- **Content:** done this week / month, on-time rate, average days from start to done, rollovers this month, a 12-week bar chart of completed tasks. Copy is supportive ("You closed 14 tasks this month. 2 rolled over more than once; worth a look.").
+- **Visibility:** self + managers/executive/admin.
+
+## S14 · Notifications
+- **Purpose:** catch up. **Primary action:** open the related task.
+- **Layout:** panel from the bell (desktop) or full screen (phone); grouped Today / Earlier; unread dot; "Mark all read". Each item is a sentence with the actor's avatar.
+
+## S15 · Settings
+- **Profile:** name (from Microsoft, read-only), avatar (from Microsoft), department tag.
+- **Preferences:** language, theme (System / Light / Dark), week start display (fixed Sunday), notifications (per type: push / email / off), quiet hours (default 19:00–07:00 and Fri–Sat), morning digest on/off and time (default 07:30).
+- **Admin only:** Users & roles (invite by Microsoft email, change role, deactivate), Departments, Public holidays (date + name, Bahrain defaults pre-filled each year by admin), Rule thresholds (stale days, escalation days, soft limit), Templates (event templates editor), System (send test email, test push, last job runs).
+
+## S16 · Search (`Ctrl/⌘ K`)
+- Fuzzy search across tasks, projects, people; recent items when empty; actions too ("New project", "Go to Review"). Results show status icon and project. Arabic and English matched (normalize alef/yaa/taa marbuta variants).
+
+---
+
+## Universal states
+
+| State | Rule |
+|---|---|
+| Loading | Skeletons shaped like the content. Show only after 150 ms to avoid flicker. |
+| Empty | Friendly sentence + the next action button. Never a blank area. |
+| Error | Plain-language message, what to do, a Retry button. Never a stack trace or error code alone. |
+| Offline | Thin banner "You're offline. Changes will sync." Capture still works (queued). |
+| Permission denied | "This is private" or "Only managers can see this" with a way back. |
+| Saving | Optimistic update; on failure, revert and show a toast with Retry. |
+
+## Copy & tone
+
+- Short, warm, direct. Address the person by first name in greetings only.
+- Never blame. "2 days late" not "You failed to…". "Still on this?" not "Inactive task".
+- Celebrate quietly: "All done for today. Nice work." / «أنجزت كل مهام اليوم. عمل رائع.»
+- All copy lives in `messages/en.json` and `messages/ar.json`. Arabic copy is written natively (by the team), not machine-translated; Codex drafts it, a native speaker reviews it before each phase ships.

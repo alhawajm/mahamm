@@ -1,0 +1,47 @@
+# Mahamm (مهام) · Project Package for Codex
+
+An in-house, bilingual (Arabic/English) task tool for Raedat's ten-person team, in Raedat's brand, designed so that **nothing silently piles up**. This package is everything Codex and your design team need to build it.
+
+## Preparation checkpoint · 9 November 2026
+
+Name and app fonts are confirmed: **Mahamm · مهام**, **Tajawal + Montserrat**. Design preparation has begun for a simple interface aimed at staff with little technical experience.
+
+- [Setup progress](docs/setup-progress.md): private GitHub repository, empty Railway project, Figma foundations, and pending Microsoft sign-in setup.
+- [Interactive My Day and Capture review](design/preview/README.md): bilingual, light/dark, phone/desktop design preview with self-hosted fonts.
+- [Readiness review](docs/readiness-review.md): specification findings, unresolved behavior decisions, and the proposed P0-01 implementation boundary.
+
+The Next.js application and production deployment have not been scaffolded. Figma's Starter tool allowance was reached after the foundation/component work; the local preview continues the first screen review. D-01/D-02 remain in progress.
+
+## What's inside
+
+| File | What it is | Who reads it |
+|---|---|---|
+| `AGENTS.md` | Standing instructions for Codex: commands, definition of done, hard rules | Codex (every task) |
+| `docs/01-product-spec.md` | Problem, principles, core loop, scope, non-goals, success measures | Everyone |
+| `docs/02-user-journeys.md` | Personas and 10 step-by-step journeys with targets | Designers, Codex (e2e tests) |
+| `docs/03-screens.md` | Every screen: purpose, primary action, layout, states | Designers, Codex |
+| `docs/04-design-system.md` | Principles, palette, type, components, RTL, motion, accessibility, dashboards | Designers, Codex |
+| `docs/05-data-model-and-rules.md` | Entities, permissions, lifecycle, capture parser, notifications, jobs, metrics | Codex |
+| `docs/06-architecture.md` | Stack, repo layout, auth, email, push, jobs, hosting, backups, quality gates | Codex, developers |
+| `docs/07-build-plan.md` | Phases 0–4, task IDs with acceptance criteria, design track, rollout gates | Mohamed, Codex |
+| `docs/08-decisions-log.md` | Decisions made, open questions, feedback log | Mohamed |
+| `design/tokens.css` | Color (light + dark), type, space, radius, motion tokens built on Raedat's brand, ready to import | Codex, designers |
+| `design/brand/` | Raedat logo lockup, wordmarks, app icon, chevron and contour style elements as clean SVGs | Codex, designers |
+| `tools/check-contrast.mjs` | Fails if any color pair drops below WCAG AA | CI |
+| `tools/check-rtl-classes.mjs` | Fails on left/right classes that break Arabic layout | CI |
+| `prompts/00-design-prompt.md` | Prompt for an AI design tool, screen by screen | Designers |
+| `prompts/01-codex-kickoff.md` | The very first Codex prompt | Mohamed |
+| `prompts/02-codex-task-template.md` | Per-task template + ready prompts for each phase's first task | Mohamed / devs |
+| `prompts/03-codex-review-and-fix.md` | Self-review, bug-fix, design-check, Arabic copy prompts | Mohamed / devs |
+
+## How to use it
+
+1. **This week (Mohamed):** answer the open questions in `docs/08-decisions-log.md` (name, brand colors, mailbox, maintainer), and set up: a GitHub repo, a Railway account, an Entra ID app registration for sign-in, and a shared mailbox for app emails.
+2. **Designers:** build the Figma library from `design/tokens.css` (D-01), then use `prompts/00-design-prompt.md` to generate first drafts of the key screens (D-02) and refine them by hand.
+3. **Codex:** put this whole package in the repo root, then paste `prompts/01-codex-kickoff.md`. Review its questions and plan before letting it code.
+4. **Build phase by phase**, one task ID per prompt using `prompts/02-codex-task-template.md`. Run the self-review prompt on every PR.
+5. **Roll out in stages:** tech team after Phase 1, marketing after Phase 2, Chairman and BD after Phase 3. Log feedback in `docs/08-decisions-log.md`.
+
+## The product in 30 seconds
+
+**Capture** a task in one line (`Sponsor list @Sara #Gala Thursday !`) → it lands in Sara's **Inbox** to accept, decline or merge → each morning she **plans her day** in 60 seconds → work is **visible** to the team as it happens → tasks end **Done or Dropped with a reason** → anything unfinished at week's end **rolls over** with a visible counter → the team makes decisions in a **15-minute Sunday review** → management sees a calm **overview** and gets a weekly summary email. Reminders reach people through Outlook and phone notifications. No surveillance, no paid AI, Arabic and English from day one.

@@ -1,0 +1,171 @@
+{
+  "package": "lucide-static",
+  "version": "1.70.0",
+  "source": "https://registry.npmjs.org/lucide-static/-/lucide-static-1.70.0.tgz",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lucide-icons/lucide.git"
+  },
+  "license": "ISC",
+  "package_integrity": "sha512-A9UgY98g94IuHQY7rl7/AFwHX7T1qNpzryim+Kw5CGhdV2STobtBY+ib/Z44ohyqXEJB88gvXFAeJ87uOOHKLw==",
+  "retrieved_on": "2026-11-09",
+  "method": "npm pack --ignore-scripts; selected exact members copied without modifying SVG bytes",
+  "copied_from": "design/.local/icons",
+  "distribution_license_notes": "LICENSE retains both Lucide ISC terms and MIT terms for Feather-derived icons.",
+  "icons": [
+    {
+      "name": "plus",
+      "source_member": "package/icons/plus.svg",
+      "sha256": "6785279aad64300db83832507ef7909f5c4470334add79dcc0fa5b74564fd08e",
+      "filename": "plus.svg",
+      "bytes": 331
+    },
+    {
+      "name": "circle",
+      "source_member": "package/icons/circle.svg",
+      "sha256": "c75c47427a9b898e0f178408ea0abe0e486af079f570315ceee3fb60b84fd12d",
+      "filename": "circle.svg",
+      "bytes": 321
+    },
+    {
+      "name": "circle-dot",
+      "source_member": "package/icons/circle-dot.svg",
+      "sha256": "a9b7f1b9573743f25776770ea5d48dfd62d9af5243e75d82036f947b9a3f545a",
+      "filename": "circle-dot.svg",
+      "bytes": 360
+    },
+    {
+      "name": "circle-check",
+      "source_member": "package/icons/circle-check.svg",
+      "sha256": "3715ba897186b5b1946d58e1fbdca7b804c301ff9b1b0d8f031b68ef1a6601dc",
+      "filename": "circle-check.svg",
+      "bytes": 361
+    },
+    {
+      "name": "eye",
+      "source_member": "package/icons/eye.svg",
+      "sha256": "a553811448adefa0d759ab108bc070baeb0f6bb57a69bee8d948068dcf1d51e6",
+      "filename": "eye.svg",
+      "bytes": 434
+    },
+    {
+      "name": "clock-alert",
+      "source_member": "package/icons/clock-alert.svg",
+      "sha256": "e3f9fdba967b732bf5dae49caae2b5506554719e50a7d3ec988353287345b2c5",
+      "filename": "clock-alert.svg",
+      "bytes": 414
+    },
+    {
+      "name": "chevron-right",
+      "source_member": "package/icons/chevron-right.svg",
+      "sha256": "bb612d70c6438fc1db7e3a1553ae6979a030f34f5a4486246eaef697b33395d4",
+      "filename": "chevron-right.svg",
+      "bytes": 321
+    },
+    {
+      "name": "chevron-left",
+      "source_member": "package/icons/chevron-left.svg",
+      "sha256": "4b44625e062328fadad5aaf649d71d4f6b72b49adde7193468bfc4d669cdc427",
+      "filename": "chevron-left.svg",
+      "bytes": 321
+    },
+    {
+      "name": "inbox",
+      "source_member": "package/icons/inbox.svg",
+      "sha256": "7bd04428a704460497b54d4f860890cc72dc5e2bac1b388ddbe97f56e0214215",
+      "filename": "inbox.svg",
+      "bytes": 464
+    },
+    {
+      "name": "users",
+      "source_member": "package/icons/users.svg",
+      "sha256": "49394c230c3dc88165cf9c01243035ea8eaab140f0545d6dc3ac3069a5402795",
+      "filename": "users.svg",
+      "bytes": 459
+    },
+    {
+      "name": "folder",
+      "source_member": "package/icons/folder.svg",
+      "sha256": "c67f53e0e26cb88c6030fc43d8c02591eaea5c48643a98693a706f7208f0e631",
+      "filename": "folder.svg",
+      "bytes": 419
+    },
+    {
+      "name": "ellipsis",
+      "source_member": "package/icons/ellipsis.svg",
+      "sha256": "a544da4f89679ee871b2d1e26fc0edd39e9af101c6d6fb4dcdd86e5622045b43",
+      "filename": "ellipsis.svg",
+      "bytes": 391
+    },
+    {
+      "name": "search",
+      "source_member": "package/icons/search.svg",
+      "sha256": "b395924bb54d8c436cb5bf6aa21899dfbf5f43a8a3b4252ed88d3391ec724aa5",
+      "filename": "search.svg",
+      "bytes": 352
+    },
+    {
+      "name": "bell",
+      "source_member": "package/icons/bell.svg",
+      "sha256": "09e02e4e2732612f66ba3c602a459749ce3f3d6d616df06471edbbe36f37959d",
+      "filename": "bell.svg",
+      "bytes": 468
+    },
+    {
+      "name": "calendar-days",
+      "source_member": "package/icons/calendar-days.svg",
+      "sha256": "64c6db9c23b666cec9ec414108bb93245fe5d2404ca3b444444064b7415a73e9",
+      "filename": "calendar-days.svg",
+      "bytes": 567
+    },
+    {
+      "name": "x",
+      "source_member": "package/icons/x.svg",
+      "sha256": "4fcd3eb7104ef5e1ae949ebc9f316b72e3839bd790766d9795ee5f8d1eace91e",
+      "filename": "x.svg",
+      "bytes": 332
+    },
+    {
+      "name": "check",
+      "source_member": "package/icons/check.svg",
+      "sha256": "a0adbb843813a89f6f509155bb710a47de44c39e73f984e23cd89d3392828eaf",
+      "filename": "check.svg",
+      "bytes": 315
+    },
+    {
+      "name": "sun",
+      "source_member": "package/icons/sun.svg",
+      "sha256": "4ad5dde14c5cb7a42d00298b5addd2ca529d8232be5bc415f2344619b93154e6",
+      "filename": "sun.svg",
+      "bytes": 559
+    },
+    {
+      "name": "arrow-left",
+      "source_member": "package/icons/arrow-left.svg",
+      "sha256": "a2da54389919145a33b20c0723710c4e1f9116bf41c6d09f3e84c1ac386dbfa3",
+      "filename": "arrow-left.svg",
+      "bytes": 343
+    },
+    {
+      "name": "flag",
+      "source_member": "package/icons/flag.svg",
+      "sha256": "00d7a9983bf40210bc37ec9a9f4df0e9668323ca58714a6f9798891b7fbb9449",
+      "filename": "flag.svg",
+      "bytes": 445
+    },
+    {
+      "name": "refresh-cw",
+      "source_member": "package/icons/refresh-cw.svg",
+      "sha256": "d2da45f193b5a64eb08fe91da5aafec8a8c5fff57da852d124efaf3636f83389",
+      "filename": "refresh-cw.svg",
+      "bytes": 473
+    },
+    {
+      "name": "octagon-pause",
+      "source_member": "package/icons/octagon-pause.svg",
+      "sha256": "3112eb0191901f28565bce23ad46be1f2a35d6755a58d03444b225509acb8521",
+      "filename": "octagon-pause.svg",
+      "bytes": 590
+    }
+  ]
+}
