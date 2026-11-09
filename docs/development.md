@@ -54,6 +54,12 @@ CI runs these gates on pull requests and pushes to `main`. Check the actual work
 - **Fonts:** `src/app/fonts.ts` uses `next/font/local` with the existing Tajawal/Montserrat WOFF2 subsets from `design/preview/fonts/`. Their licenses, provenance and checksums stay alongside the files. This reuses the committed assets and avoids external font downloads during builds. [Next font module](https://nextjs.org/docs/app/api-reference/components/font)
 - **Locale/theme smoke wiring:** `NEXT_LOCALE=ar` selects Arabic; other values fall back to English. `MAHAMM_THEME=light` or `dark` sets an explicit theme; otherwise CSS follows the system. These cookies exercise scaffold rendering. Profile-backed preferences, settings controls and full P0-05 behavior are still pending.
 
+## Dependency maintenance
+
+Dependabot keeps weekly grouped minor/patch updates. Major version updates for `typescript` and `@types/node` are deferred for manual compatibility review: the current compiler is TypeScript 6, and Node types must match the Node 24 runtime (D-29/D-32). The groups' `update-types` setting controls grouping only; the explicit `ignore` entries prevent those two major upgrade attempts. Other dependency and security-update settings remain unchanged.
+
+The [first dependency-update run](https://github.com/alhawajm/mahamm/actions/runs/42618987544) attempted TypeScript 7.0.2 and Node types 26.6.6, but its actual lockfile-generation failure was `ERR_PNPM_NO_MATURE_MATCHING_VERSION`: already-pinned `@tailwindcss/postcss@4.3.5` was younger than Dependabot's three-day release-age window. This was a temporary release-age restriction, not an application CI failure or evidence of a registry outage. Keep that protection; retry updates after the pinned release has aged into the window. Do not bypass it with exclusions or a zero cooldown.
+
 ## Separate design preview
 
 The interactive design artifact remains at <http://127.0.0.1:4180/design/preview/> when its separate server is running. It uses temporary review data and is independent of the Next.js app on port 3000. Start it from the repository root with `python -m http.server 4180 --bind 127.0.0.1`; see [the preview instructions](../design/preview/README.md). Its current review status does not imply implementation or sign-off of the complete application.
