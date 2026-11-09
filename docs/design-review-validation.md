@@ -14,6 +14,8 @@ Scope: the interactive My Day/Capture design artifact in `design/preview/`, usin
 
 The checks ran in headless installed Chrome through a temporary Playwright/axe workspace outside the repository. No application dependencies were added for this verification.
 
+After the Arabic typography override, a targeted repeat passed **128 checks across four Arabic combinations** (light/dark, phone/desktop), including capture, Undo, keyboard focus, and planning. All 342 computed heading, task-title, task-meta, inbox-item, dialog-heading, and toast samples had a line-height/font-size ratio of 1.7. Twelve axe scans reported zero violations or incomplete checks, with no horizontal overflow or console/network errors. Updated reports and ten screenshots are under ignored `design/.local/verification/arabic-leading/`; English styles were unchanged.
+
 ## Issues repaired before the final run
 
 - Task button accessible names now follow their complete visible content.

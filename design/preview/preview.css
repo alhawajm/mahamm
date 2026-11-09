@@ -1,4 +1,12 @@
 @import url("fonts/font-faces.css");
+:lang(ar) h1,
+:lang(ar) h2,
+:lang(ar) .task-title,
+:lang(ar) .task-meta,
+:lang(ar) .inbox-item,
+:lang(ar) .toast {
+  line-height: var(--leading-arabic);
+}
 .collapsed-section[aria-expanded="true"] > .icon:first-child,
 .details-toggle[aria-expanded="true"] > .icon:first-child {
   transform: rotate(90deg);
