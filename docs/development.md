@@ -1,6 +1,6 @@
 # Local development
 
-P0-01 establishes the Next.js repository, design guards and CI. P0-02 adds the PostgreSQL schema, migrations and deterministic development/test seed. The root page remains a bilingual brand scaffold; authentication, task services and product screens are later build-plan tasks. The scheduler and `jobs:tick` remain P0-08.
+P0-01 establishes the Next.js repository, design guards and CI; P0-02 adds database storage/fixtures, P0-03 the Bahrain clock/calendar, and P0-04 authentication/permissions. The root page remains a bilingual brand scaffold; task services and product screens are later build-plan tasks. The scheduler and `jobs:tick` remain P0-08.
 
 ## Start a fresh clone
 
@@ -90,6 +90,20 @@ CI runs these gates on pull requests and pushes to `main`. Check the actual work
 `src/lib/time.ts` is the shared boundary for business dates; its functions take explicit dates/instants and holiday sets. `src/lib/clock.ts` supplies `systemClock` for application boundaries and `fixedClock` for tests. Services must receive a clock rather than reading ambient time themselves. Calendar strings are `YYYY-MM-DD`; database adapters should preserve the date column's calendar value instead of interpreting it as a user's local instant. The detailed validation and interval contracts are in `05-data-model-and-rules.md` §1.
 
 `date-fns@4.4.0` and `@date-fns/tz@1.5.0` are pinned from the documented stack. Explicit timezone contexts prevent the development/CI host from changing business dates. Built-in Monday–Friday business-day helpers are unsuitable for Bahrain's Sunday–Thursday calendar. Primary references: [timezone API](https://github.com/date-fns/tz), [date-fns timezone support](https://blog.date-fns.org/v40-with-time-zone-support/), [default business-day semantics](https://date-fns.org/v4.4.0/docs/addBusinessDays).
+
+## Sign-in and permissions
+
+Auth.js uses JWT sessions and the existing Prisma User model. `src/server/auth/auth.ts` exposes the Node handlers and `getActor()`; services use that current database actor with `can()` and combine every task query with `visibleTasksWhere(actor)` using `AND`. Private tasks remain owner-only for every role, including administrators. General edit permission does not authorize lifecycle transitions or owner changes. `task.changeOwner` is a separate manager/executive/admin permission; ordinary capture remains an Inbox request (D-40).
+
+The reviewed v5 pin is `next-auth@5.0.0-beta.32` with `@auth/core@0.41.3`. This is explicitly a prerelease, matching the specified v5 architecture and Next 16/React 19 support. Published Auth.js advisories list these versions as patched; upgrade deliberately. See the [v5 guide](https://authjs.dev/getting-started/migrating-to-v5) and [security advisories](https://github.com/nextauthjs/next-auth/security/advisories).
+
+For real Microsoft login, configure the single-tenant app/secret/issuer variables and `AUTH_SECRET`. The issuer must be `https://login.microsoftonline.com/<tenant-guid>/v2.0`; `/common`, `/organizations` and incomplete settings are rejected. Add optional ID-token claim `acct` to the Entra registration: only verified member tokens (`acct=0`) with matching issuer/tenant and valid immutable `oid` are accepted. Missing claims and guests are rejected before database access. Initial admin creation requires **both** `ADMIN_EMAILS` and `ADMIN_MICROSOFT_OIDS`; email alone never grants a role. Get the object ID from the trusted company directory. Existing roles, preferences, profile and inactive status are preserved. IDs are never linked by email, and email collisions deny access. Primary references: [Microsoft ID-token claims](https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference), [optional claims](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference).
+
+The provider overrides default Graph photo fetching. Sessions reload role/locale/theme/active state from the DB on each read; client updates cannot change privilege, and missing/inactive users lose the session. Changing the configured tenant or disabling the test provider also invalidates cookies issued for that provenance. No production Microsoft login has been verified until the actual tenant registration is connected; P0-08 retains the live-account deployment gate.
+
+Local test sign-in uses only the nine fixed `.invalid` personas. To use the default development sign-in page manually, set a locally generated `AUTH_SECRET` and `AUTH_TEST_MODE=1` in ignored `.env`, start `pnpm dev`, visit `/api/auth/signin`, and enter a persona key such as `ali`. Keep `AUTH_URL` identical to the browser origin, preferably `http://localhost:3000`. The credentials provider is absent whenever `NODE_ENV=production`, even if the flag is `1`; do not add a production bypass.
+
+`pnpm e2e:auth` exercises this flow automatically on its own `localhost:3104` development server. It generates an ephemeral secret without printing it, selects the explicit isolated test database, clears real Microsoft settings, preserves CSRF, tests role/preference refresh and revocation, then restores/reseeds fixtures and stops its own server. It uses API request contexts rather than browser traces so credentials/cookies are not retained. Run after the migration/test setup above. CI runs it after the production scaffold browser suite. Branded/localized S01 and entry screens remain P0-07; the generic Auth.js test page is a developer interface.
 
 ## Dependency maintenance
 

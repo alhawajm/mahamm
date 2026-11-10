@@ -256,7 +256,7 @@ Storage implementation (P0-02): all instant fields use PostgreSQL `timestamptz(3
 ### 5.2 Acceptance (inbox)
 
 - When `ownerId ≠ creatorId` and the creator is not a manager/executive/admin using "assign directly": `acceptance = PENDING`, `dueDate` holds the **suggested** date (may be null).
-- Exception (decision D-07): there is **no** inbox bypass for the executive. Executive requests are marked and sorted first in the inbox. A manager may assign directly (receiver notified, task appears ACCEPTED); use sparingly.
+- Decision D-40: managers, executives and admins share the same explicit "assign directly" permission. Ordinary capture remains an Inbox request for every role; direct assignment requires a due date, notifies the receiver and appears ACCEPTED. Pending executive requests retain their marker and first-in-Inbox ordering.
 - **Accept:** requires a `dueDate` (pre-filled with suggestion or `endOfWorkWeek(today)`); `acceptance = ACCEPTED`; notify requester.
 - **Decline:** requires `declineReason` (+ note if OTHER); `acceptance = DECLINED`; task returns to the requester's *Sent by me* tab where they can **reassign** (new PENDING to another person), **do it myself** (owner = requester, ACCEPTED), or **drop**.
 - **Merge:** pick an existing open task; this task → DROPPED with `duplicateOfId`, requester added as helper on the target; notify requester.

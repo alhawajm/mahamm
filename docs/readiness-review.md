@@ -72,7 +72,7 @@ Preserve these application rules:
 |---|---|---|
 | Design workflow | `07-build-plan.md` makes D-01 a prerequisite for P0-06 and D-02 for P1-03. | Confirmed: Codex leads Figma-first design preparation, emphasizing a simple, uncluttered experience for staff with little technical experience (D-24). |
 | Name and font | Q-01/Q-11 are resolved by D-22; Gotham licensing under Q-09 remains unknown. | Confirmed: Mahamm · مهام, with Tajawal Arabic and Montserrat English/digits (D-22/D-23). |
-| Executive assignment | `05-data-model-and-rules.md:37` and `:252` permit executive bypass, while `:253` and active D-07 prohibit it. | Chairman requests use a priority-marked Inbox; managers/admins can assign directly. Confirm before permissions/inbox implementation. |
+| Executive assignment | The original table/acceptance rule conflicted with D-07's executive exception. | Resolved 10 November by user-delegated D-40: managers/executives/admins share explicit direct assignment; ordinary capture remains Inbox, including priority-marked pending Chairman requests. |
 | Visibility of workload | The product restricts personal numbers to self/management, but capture autocomplete and the everyone-accessible weekly review expose per-person workload. | Define exactly which counts members can see, including exceptions during group review. Preserve owner-only privacy for private tasks throughout. |
 | Infrastructure | User confirmed no Mahamm GitHub, Entra, or Railway resources existed and authorized their creation. | Private [alhawajm/mahamm](https://github.com/alhawajm/mahamm) created and verified (D-25). Entra and Railway preparation are tracked separately; their creation is not established by this review. |
 

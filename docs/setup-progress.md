@@ -6,7 +6,7 @@ Verified handoff for the authorized design, infrastructure preparation and initi
 
 The active project folder is now **`C:\Project\Mahamm`**. On 10 November the user requested copying the original Desktop checkout into the open workspace and continuing here. Git history and all 135 tracked/untracked project paths were copied and SHA-256 checked; the original folder remains intact as a point-in-time copy. Dependencies and generated output are rebuilt in this workspace. Local PostgreSQL continues using the same named Docker volume and loopback port 5433.
 
-P0-01 and P0-02 are merged with green [scaffold CI](https://github.com/alhawajm/mahamm/actions/runs/42618976094) and [database CI](https://github.com/alhawajm/mahamm/actions/runs/42763280788). The [development guide](development.md) includes schema/migration/seed setup, isolated database tests and the P0-03 time/clock contracts. The application route remains a branded scaffold; no task API, authentication, production service or real staff data has been introduced. See the task-specific validation notes for the current checks.
+P0-01 through P0-03 are merged with green scaffold/database/calendar CI. The [development guide](development.md) also covers the P0-04 authentication and permission foundation, verified by local fixture sign-in and isolated privacy tests. The application route remains a branded scaffold; no task lifecycle API, production service or real staff data has been introduced. See the task-specific validation notes for the current checks.
 
 ## GitHub
 
@@ -37,7 +37,7 @@ An empty Railway project does not establish a production URL, Microsoft sign-in,
 
 ## Microsoft Entra and Outlook
 
-No Mahamm Entra application registration has been created. An authenticated Microsoft/Entra session was not available during setup. Registration is deferred until the login implementation.
+No Mahamm Entra application registration has been created yet. On 10 November the P0-04 application code/local tests are ready; a fresh check found no usable saved Microsoft session. Secure manual profile setup has been requested so the authorized company admin can sign in. Registration and live company-login verification remain pending that step. No credentials or temporary setup links are stored in this document.
 
 The user asked why Microsoft setup is needed: Entra will let staff sign in using their company Microsoft accounts. A separate, mailbox-restricted mailer registration will later support Outlook notifications through Microsoft Graph. These are separate implementation steps; neither is configured at this checkpoint.
 

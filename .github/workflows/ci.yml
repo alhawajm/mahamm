@@ -89,6 +89,9 @@ jobs:
       - name: Run English and Arabic smoke tests
         run: pnpm e2e
 
+      - name: Verify local test sign-in and session revocation
+        run: pnpm e2e:auth
+
       - name: Upload test reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
