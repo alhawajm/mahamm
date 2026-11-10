@@ -115,4 +115,8 @@ The [first dependency-update run](https://github.com/alhawajm/mahamm/actions/run
 
 ## Separate design preview
 
+The implemented UI kit is available during `pnpm dev` at `http://localhost:3000/dev/components`, with a small My Day composition at `/dev/preview`. These routes return 404 in production. Their language/theme controls are temporary browser state and never update a staff profile; task examples never call an API or database. Run their eight-way locale/theme/viewport interaction matrix with `pnpm e2e:gallery`. Close other Next dev servers before running the production build/e2e checks; the gallery runner reuses the local server, while CI starts its own anonymous development server.
+
+To deliberately refresh the committed My Day review snapshots, set `UPDATE_UI_SNAPSHOTS=1` and run `pnpm exec playwright test --config playwright.gallery.config.ts tests/gallery/preview.spec.ts`. These are human review artifacts from the local Chromium/font environment, not cross-platform pixel baselines. Normal tests do not rewrite them.
+
 The interactive design artifact remains at <http://127.0.0.1:4180/design/preview/> when its separate server is running. It uses temporary review data and is independent of the Next.js app on port 3000. Start it from the repository root with `python -m http.server 4180 --bind 127.0.0.1`; see [the preview instructions](../design/preview/README.md). Its current review status does not imply implementation or sign-off of the complete application.

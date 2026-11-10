@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   agentRules: false,
   poweredByHeader: false,
   reactStrictMode: true,
+  devIndicators: false,
   // OAuth callbacks and search URLs can carry credentials or private input.
   logging: { incomingRequests: false },
 };

@@ -1,0 +1,611 @@
+"use client";
+
+import { useRef, useState, type PointerEvent, type ReactNode } from "react";
+import * as AvatarPrimitive from "radix-ui/avatar";
+import * as ContextMenu from "radix-ui/context-menu";
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Circle,
+  CircleCheck,
+  CircleDot,
+  CircleX,
+  Eye,
+  Flag,
+  Inbox,
+  OctagonPause,
+} from "lucide-react";
+import { DirectionalIcon } from "../directional-icon";
+import { Button } from "./controls";
+import styles from "./content.module.css";
+
+const statuses = [
+  "TODO",
+  "IN_PROGRESS",
+  "IN_REVIEW",
+  "DONE",
+  "DROPPED",
+] as const;
+export type Status = (typeof statuses)[number];
+export type StatusLabels = Readonly<Record<Status, string>>;
+const statusIcons = {
+  TODO: Circle,
+  IN_PROGRESS: CircleDot,
+  IN_REVIEW: Eye,
+  DONE: CircleCheck,
+  DROPPED: CircleX,
+};
+const statusClasses: Record<Status, string> = {
+  TODO: styles.todo,
+  IN_PROGRESS: styles.progress,
+  IN_REVIEW: styles.review,
+  DONE: styles.done,
+  DROPPED: styles.dropped,
+};
+
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/u).filter(Boolean);
+  return [words[0], words.length > 1 ? words[words.length - 1] : undefined]
+    .filter((word): word is string => Boolean(word))
+    .map((word) => Array.from(word)[0])
+    .join("")
+    .toUpperCase();
+}
+
+export function Avatar({ name }: { name: string }) {
+  const label = name.trim();
+  return (
+    <AvatarPrimitive.Root
+      className={styles.avatar}
+      role={label ? "img" : undefined}
+      aria-label={label || undefined}
+      aria-hidden={label ? undefined : true}
+    >
+      <AvatarPrimitive.Fallback aria-hidden="true">
+        <bdi>{initials(name) || "·"}</bdi>
+      </AvatarPrimitive.Fallback>
+    </AvatarPrimitive.Root>
+  );
+}
+
+export function AvatarGroup({
+  names,
+  overflowLabel,
+}: {
+  names: readonly string[];
+  overflowLabel: string;
+}) {
+  const overflow = Math.max(0, names.length - 3);
+  return (
+    <div className={styles.avatarGroup}>
+      {names.slice(0, 3).map((name, index) => (
+        <Avatar key={`${name}-${index}`} name={name} />
+      ))}
+      {overflow > 0 && (
+        <span className={styles.avatar} role="img" aria-label={overflowLabel}>
+          <bdi aria-hidden="true">+{overflow}</bdi>
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function StatusPill({
+  status,
+  label,
+}: {
+  status: Status;
+  label: string;
+}) {
+  const Icon = statusIcons[status];
+  return (
+    <span className={`${styles.statusPill} ${statusClasses[status]}`}>
+      <Icon aria-hidden="true" size={16} strokeWidth={1.75} />
+      <span>{label}</span>
+    </span>
+  );
+}
+
+export interface StatusButtonProps {
+  status: Status;
+  labels: StatusLabels;
+  menuLabel: string;
+  disabled?: boolean;
+  onCycle?: () => void;
+  onChange?: (status: Status) => void;
+}
+
+export function StatusButton({
+  status,
+  labels,
+  menuLabel,
+  disabled,
+  onCycle,
+  onChange,
+}: StatusButtonProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const Icon = statusIcons[status];
+  const cycle = () => {
+    if (menuOpen) return;
+    if (onCycle) onCycle();
+    else onChange?.(statuses[(statuses.indexOf(status) + 1) % statuses.length]);
+  };
+  return (
+    <ContextMenu.Root onOpenChange={setMenuOpen}>
+      <ContextMenu.Trigger asChild disabled={disabled || !onChange}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="lg"
+          className={`${styles.statusButton} ${statusClasses[status]}`}
+          aria-label={labels[status]}
+          aria-description={onChange ? menuLabel : undefined}
+          aria-haspopup={onChange ? "menu" : undefined}
+          aria-keyshortcuts={onChange ? "Shift+F10" : undefined}
+          disabled={disabled || (!onCycle && !onChange)}
+          onClick={cycle}
+        >
+          <Icon aria-hidden="true" size={22} strokeWidth={1.75} />
+        </Button>
+      </ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Content
+          className={styles.statusMenu}
+          aria-label={menuLabel}
+        >
+          {statuses.map((value) => {
+            const ItemIcon = statusIcons[value];
+            return (
+              <ContextMenu.Item
+                key={value}
+                className={styles.statusMenuItem}
+                disabled={disabled || !onChange}
+                onSelect={() => onChange?.(value)}
+              >
+                <ItemIcon
+                  className={statusClasses[value]}
+                  aria-hidden="true"
+                  size={18}
+                  strokeWidth={1.75}
+                />
+                <span>{labels[value]}</span>
+                {value === status && <Check aria-hidden="true" size={16} />}
+              </ContextMenu.Item>
+            );
+          })}
+        </ContextMenu.Content>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  );
+}
+
+export interface TaskRowProps {
+  title: string;
+  status: Status;
+  labels: StatusLabels;
+  menuLabel: string;
+  meta?: ReactNode;
+  owner?: string;
+  selected?: boolean;
+  blockedLabel?: string;
+  priorityLabel?: string;
+  onOpen?: () => void;
+  onCycle?: () => void;
+  onStatusChange?: (status: Status) => void;
+  onComplete?: () => void;
+  onSchedule?: () => void;
+  completeLabel?: string;
+  scheduleLabel?: string;
+}
+
+export function TaskRow({
+  title,
+  status,
+  labels,
+  menuLabel,
+  meta,
+  owner,
+  selected,
+  blockedLabel,
+  priorityLabel,
+  onOpen,
+  onCycle,
+  onStatusChange,
+  onComplete,
+  onSchedule,
+  completeLabel,
+  scheduleLabel,
+}: TaskRowProps) {
+  const gesture = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    rtl: boolean;
+  } | null>(null);
+  const swiped = useRef(false);
+  const [offset, setOffset] = useState(0);
+  const canSchedule = Boolean(onSchedule && scheduleLabel);
+  const start = (event: PointerEvent<HTMLDivElement>) => {
+    if (
+      event.pointerType !== "touch" ||
+      !event.isPrimary ||
+      (!onComplete && !canSchedule) ||
+      !(event.target instanceof Element)
+    )
+      return;
+    const interactive = event.target.closest("button,a,input,select,textarea");
+    if (interactive && !interactive.hasAttribute("data-task-open")) return;
+    gesture.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      rtl: getComputedStyle(event.currentTarget).direction === "rtl",
+    };
+    swiped.current = false;
+  };
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    const current = gesture.current;
+    if (!current || current.id !== event.pointerId) return;
+    const delta = event.clientX - current.x;
+    const vertical = event.clientY - current.y;
+    if (Math.abs(vertical) > Math.max(12, Math.abs(delta))) {
+      gesture.current = null;
+      setOffset(0);
+      return;
+    }
+    if (Math.abs(delta) > 8) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+      setOffset(Math.max(-96, Math.min(96, delta)));
+    }
+  };
+  const finish = (event: PointerEvent<HTMLDivElement>) => {
+    const current = gesture.current;
+    gesture.current = null;
+    setOffset(0);
+    if (!current || current.id !== event.pointerId) return;
+    const delta = event.clientX - current.x;
+    if (Math.abs(delta) < 64 || Math.abs(event.clientY - current.y) > 32)
+      return;
+    const towardEnd = (current.rtl ? -delta : delta) > 0;
+    if (towardEnd && onComplete) {
+      swiped.current = true;
+      onComplete();
+    } else if (!towardEnd && canSchedule) {
+      swiped.current = true;
+      onSchedule?.();
+    }
+  };
+  const arabicTitle = /\p{Script=Arabic}/u.test(title);
+  const inProgress = status === "IN_PROGRESS";
+  const hasMetadata = Boolean(
+    meta || blockedLabel || priorityLabel || inProgress,
+  );
+  const titleClass = [
+    styles.taskTitle,
+    arabicTitle && styles.arabicText,
+    status === "DROPPED" && !arabicTitle && styles.struckTitle,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return (
+    <div className={styles.taskShell}>
+      <div
+        className={styles.taskRow}
+        data-selected={selected || undefined}
+        data-status={status}
+        data-dragging={offset !== 0 || undefined}
+        style={{ transform: `translateX(${offset}px)` }}
+        onPointerDown={start}
+        onPointerMove={move}
+        onPointerUp={finish}
+        onPointerCancel={() => {
+          gesture.current = null;
+          setOffset(0);
+        }}
+      >
+        <StatusButton
+          status={status}
+          labels={labels}
+          menuLabel={menuLabel}
+          onCycle={onCycle}
+          onChange={onStatusChange}
+        />
+        <div className={styles.taskBody}>
+          {onOpen ? (
+            <button
+              type="button"
+              className={styles.taskOpen}
+              data-task-open=""
+              onClick={(event) => {
+                if (swiped.current) {
+                  event.preventDefault();
+                  swiped.current = false;
+                } else onOpen();
+              }}
+            >
+              <bdi dir="auto" className={titleClass}>
+                {title}
+              </bdi>
+            </button>
+          ) : (
+            <bdi dir="auto" className={titleClass}>
+              {title}
+            </bdi>
+          )}
+          {hasMetadata && (
+            <div className={styles.taskMeta}>
+              {meta}
+              {inProgress && (
+                <span className={styles.workingLabel}>
+                  {labels.IN_PROGRESS}
+                </span>
+              )}
+              {priorityLabel && (
+                <span className={styles.priorityLabel}>
+                  <Flag aria-hidden="true" size={14} />
+                  <span>{priorityLabel}</span>
+                </span>
+              )}
+              {blockedLabel && (
+                <span className={styles.blockedLabel}>
+                  <OctagonPause aria-hidden="true" size={14} />
+                  <span>{blockedLabel}</span>
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+        {owner && <Avatar name={owner} />}
+        {(onComplete || canSchedule) && (
+          <div className={styles.taskActions}>
+            {onComplete && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                aria-label={completeLabel || labels.DONE}
+                onClick={onComplete}
+              >
+                <Check aria-hidden="true" size={18} />
+              </Button>
+            )}
+            {canSchedule && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                aria-label={scheduleLabel}
+                onClick={onSchedule}
+              >
+                <CalendarDays aria-hidden="true" size={18} />
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function Card({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={[styles.card, className].filter(Boolean).join(" ")}>
+      {children}
+    </div>
+  );
+}
+
+export function SectionHeader({
+  title,
+  count,
+  collapsed = false,
+  onToggle,
+  action,
+}: {
+  title: string;
+  count?: number;
+  collapsed?: boolean;
+  onToggle?: () => void;
+  action?: ReactNode;
+}) {
+  const content = (
+    <>
+      <span>{title}</span>
+      {count !== undefined && (
+        <bdi className={styles.sectionCount}>{count}</bdi>
+      )}
+    </>
+  );
+  return (
+    <div className={styles.sectionHeader}>
+      <h2 className={styles.sectionTitle}>
+        {onToggle ? (
+          <button
+            type="button"
+            className={styles.sectionToggle}
+            aria-expanded={!collapsed}
+            onClick={onToggle}
+          >
+            {collapsed ? (
+              <DirectionalIcon
+                name="chevron-right"
+                aria-hidden="true"
+                size={18}
+              />
+            ) : (
+              <ChevronDown aria-hidden="true" size={18} />
+            )}
+            {content}
+          </button>
+        ) : (
+          <span className={styles.sectionLabel}>{content}</span>
+        )}
+      </h2>
+      {action}
+    </div>
+  );
+}
+
+export function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className={styles.emptyState}>
+      <Inbox
+        aria-hidden="true"
+        className={styles.emptyIcon}
+        size={40}
+        strokeWidth={1.25}
+      />
+      <h3>{title}</h3>
+      <p>{description}</p>
+      {action}
+    </div>
+  );
+}
+
+export function Skeleton({
+  kind,
+  label,
+}: {
+  kind: "row" | "tile" | "chart";
+  label: string;
+}) {
+  return (
+    <div
+      role="status"
+      aria-label={label}
+      aria-busy="true"
+      className={`${styles.skeleton} ${styles[`skeleton-${kind}`]}`}
+    >
+      <span aria-hidden="true" />
+      <span aria-hidden="true" />
+      <span aria-hidden="true" />
+    </div>
+  );
+}
+
+export function StatTile({
+  label,
+  value,
+  delta,
+  trend = "neutral",
+  onClick,
+}: {
+  label: string;
+  value: string | number;
+  delta?: string;
+  trend?: "up" | "down" | "neutral";
+  onClick?: () => void;
+}) {
+  const content = (
+    <>
+      <span className={styles.statLabel}>{label}</span>
+      <bdi className={styles.statValue}>{value}</bdi>
+      {delta && (
+        <span className={styles.statDelta}>
+          {trend === "up" ? (
+            <ArrowUp aria-hidden="true" size={14} />
+          ) : trend === "down" ? (
+            <ArrowDown aria-hidden="true" size={14} />
+          ) : null}
+          <span>{delta}</span>
+        </span>
+      )}
+    </>
+  );
+  return onClick ? (
+    <button type="button" className={styles.statTile} onClick={onClick}>
+      {content}
+    </button>
+  ) : (
+    <div className={styles.statTile}>{content}</div>
+  );
+}
+
+export function SegmentedProgress({
+  total,
+  done,
+  progress,
+  review,
+  label,
+  labels,
+}: {
+  total: number;
+  done: number;
+  progress: number;
+  review: number;
+  label: string;
+  labels: { done: string; progress: string; review: string; todo: string };
+}) {
+  const finite = (value: number) =>
+    Number.isFinite(value) ? Math.max(0, value) : 0;
+  const maximum = finite(total);
+  const completed = Math.min(maximum, finite(done));
+  const inProgress = Math.min(maximum - completed, finite(progress));
+  const inReview = Math.min(maximum - completed - inProgress, finite(review));
+  const todo = Math.max(0, maximum - completed - inProgress - inReview);
+  const parts = [
+    { key: "done", count: completed, label: labels.done, Icon: CircleCheck },
+    {
+      key: "progress",
+      count: inProgress,
+      label: labels.progress,
+      Icon: CircleDot,
+    },
+    { key: "review", count: inReview, label: labels.review, Icon: Eye },
+    { key: "todo", count: todo, label: labels.todo, Icon: Circle },
+  ] as const;
+  return (
+    <div className={styles.segmentedProgress}>
+      <div className={styles.progressLabel}>{label}</div>
+      <div
+        className={styles.progressTrack}
+        role="progressbar"
+        aria-label={label}
+        aria-valuetext={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={
+          maximum > 0 ? Math.round((completed / maximum) * 100) : 0
+        }
+      >
+        {parts.map((part) => (
+          <span
+            key={part.key}
+            aria-hidden="true"
+            className={styles[`segment-${part.key}`]}
+            style={{
+              flexBasis: `${maximum > 0 ? (part.count / maximum) * 100 : 0}%`,
+            }}
+          />
+        ))}
+      </div>
+      <ul className={styles.progressLegend}>
+        {parts.map(({ key, count, label: partLabel, Icon }) => (
+          <li key={key}>
+            <Icon aria-hidden="true" size={14} />
+            <span>{partLabel}</span>
+            <bdi>{count}</bdi>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

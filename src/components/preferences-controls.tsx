@@ -1,13 +1,24 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, type ChangeEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+  type ChangeEvent,
+} from "react";
 import type { PreferencesPatch } from "../lib/preferences";
 import { usePreferences } from "./preferences-provider";
+
+const subscribe = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
 
 export function PreferencesControls() {
   const t = useTranslations("Preferences");
   const { preferences, saving, saved, error, update, retry } = usePreferences();
+  const hydrated = useSyncExternalStore(subscribe, clientReady, serverReady);
+  const busy = !hydrated || saving;
   const lastControl = useRef<HTMLSelectElement | null>(null);
   useEffect(() => {
     if (
@@ -26,13 +37,13 @@ export function PreferencesControls() {
     await update(patch);
   };
   return (
-    <div className="preferences-controls" aria-busy={saving}>
+    <div className="preferences-controls" aria-busy={busy}>
       <label className="preference-field" htmlFor="preference-language">
         <span>{t("language")}</span>
         <select
           id="preference-language"
           value={preferences.locale}
-          disabled={saving}
+          disabled={busy}
           onChange={(event) =>
             void change(event, {
               locale: event.currentTarget.value === "ar" ? "ar" : "en",
@@ -52,7 +63,7 @@ export function PreferencesControls() {
         <select
           id="preference-theme"
           value={preferences.theme}
-          disabled={saving}
+          disabled={busy}
           onChange={(event) =>
             void change(event, {
               theme:

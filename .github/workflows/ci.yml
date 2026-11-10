@@ -92,6 +92,9 @@ jobs:
       - name: Verify local test sign-in and session revocation
         run: pnpm e2e:auth
 
+      - name: Verify bilingual UI kit and preview
+        run: pnpm e2e:gallery
+
       - name: Upload test reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

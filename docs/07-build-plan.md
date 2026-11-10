@@ -50,7 +50,7 @@ Hand-off: share Figma links in the PR description; Codex implements from the Fig
 - Brand assets wired: favicon and PWA icons generated from `design/brand/raedat-app-icon.svg`; sidebar wordmark swaps to the white variant in dark mode.
 - **Done when:** switching language flips layout without reload glitches; in a mixed sentence Arabic letters render in Tajawal and Latin letters/digits in Montserrat; theme persists per user; Lighthouse shows no layout shift from fonts on the shell; a page with mixed Arabic/English user text renders correctly.
 
-**P0-06 · UI kit** (needs D-01)
+**P0-06 · UI kit** (needs D-01; D-43 records the temporary local review path while Figma is capped)
 - shadcn/ui components restyled with tokens, list in `04` §5 items 1–16 (charts can stub), all states; `/dev/components` kitchen sink (404 in production).
 - **Done when:** kitchen sink renders every component × state in light/dark × ltr/rtl; axe: zero serious/critical; visual snapshot committed.
 
