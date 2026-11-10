@@ -27,18 +27,22 @@
     "check:rtl": "node tools/check-rtl-classes.mjs",
     "build": "prisma generate && pnpm check:design && pnpm check:rtl && next build",
     "e2e": "playwright test",
-    "e2e:auth": "playwright test --config playwright.auth.config.ts"
+    "e2e:auth": "playwright test --config playwright.auth.config.ts",
+    "e2e:gallery": "playwright test --config playwright.gallery.config.ts"
   },
   "dependencies": {
     "@date-fns/tz": "1.5.0",
+    "@daypicker/react": "10.0.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "cmdk": "1.1.1",
     "date-fns": "4.4.0",
     "lucide-react": "1.70.0",
     "next": "16.4.5",
     "next-auth": "5.0.0-beta.32",
     "next-intl": "4.14.9",
     "pg": "8.23.1",
+    "radix-ui": "1.8.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "0.0.1",
