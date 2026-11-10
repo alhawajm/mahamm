@@ -47,12 +47,14 @@ The P0-03 helper API takes validated calendar strings (`YYYY-MM-DD`, years 0001�
 | Personal stats of others | ❌ | ✅ | ✅ | ✅ |
 | Make decisions in Weekly Review on others' tasks | ❌ | ✅ | ✅ | ✅ |
 | Edit templates | ❌ | ✅ | ❌ | ✅ |
+| Change language/theme preferences | own only | own only | own only | own only |
 | Users, roles, holidays, thresholds, system | ❌ | ❌ | ❌ | ✅ |
 
 - Mohamed: `admin` (admin includes all manager capabilities).
 - Chairman: `executive`. Heads of BD and Marketing: `manager`. Everyone else: `member`.
 - **Enforced on the server** in one place: `src/server/auth/permissions.ts` (`can(user, action, resource)`). Every query that returns tasks goes through a `visibleTasksWhere(user)` filter so private tasks can never leak through lists, search, counts or dashboards.
 - Private tasks are excluded from **everyone else's** counts and charts, including managers'. They appear only in the owner's own views and own stats.
+- Preference updates derive their target from the current active actor; the API accepts only locale/theme, never a user ID or role. The update also requires the stored user to remain active.
 
 ---
 
