@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { defineConfig } from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:3000";
@@ -7,7 +8,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  workers: 2,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: { baseURL, trace: "retain-on-failure" },
   projects: [
@@ -17,7 +18,19 @@ export default defineConfig({
   webServer: {
     command: "pnpm start",
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 120000,
+    env: {
+      AUTH_URL: baseURL,
+      AUTH_SECRET: randomBytes(32).toString("hex"),
+      AUTH_TEST_MODE: "0",
+      AUTH_MICROSOFT_ENTRA_ID_ID: "",
+      AUTH_MICROSOFT_ENTRA_ID_SECRET: "",
+      AUTH_MICROSOFT_ENTRA_ID_ISSUER: "",
+      ADMIN_EMAILS: "",
+      ADMIN_MICROSOFT_OIDS: "",
+      DATABASE_URL: "",
+      DIRECT_URL: "",
+    },
   },
 });
