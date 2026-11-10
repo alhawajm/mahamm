@@ -48,11 +48,13 @@ The authorized Raedat Microsoft session was accepted and the Mahamm registration
 | Local configuration | Real credentials stored privately in ignored `.env`; fixture sign-in is off |
 | Development secret | Expected expiry **9 May 2027**; the value is not recorded here |
 | Saved Entra settings | **Unverified**: conflicting browser-automation reports and no reliable full manifest export |
-| Real Microsoft sign-in | **Not yet verified** |
+| Real Microsoft sign-in | **Blocked**: the verified ID-token profile is missing the required `acct` member claim |
 
 Before treating company login as working, obtain authoritative readback of the single-tenant audience, localhost Web callback, the four expected delegated scopes and optional ID-token `acct` claim; confirm the approved user's bootstrap email/object ID and complete a real member login. See `development.md` for the required configuration. Private local values and automated fixture tests do not establish those live settings.
 
 The local outgoing sign-in request was checked for the expected tenant/client, callback, scopes and S256 PKCE, with only the Microsoft provider enabled. Remote browser verification ended with a connection-refused error and no usable callback. A local browser sign-in is still required; this attempt did not verify a Microsoft token or app session.
+
+Subsequent local browser attempts reached the application's identity check but ended in Access Denied. Temporary development diagnostics confirmed matching issuer/tenant, a valid Microsoft object ID and a contact field, with **no `acct` claim**; the diagnostics were then removed. The database is reachable and the intended bootstrap identity has no inactive record or email conflict. The Entra Token configuration UI reported `acct` added for ID tokens, but a fresh sign-in still omitted it. Obtain the actual saved manifest before another configuration change; no missing-claim bypass or guest access has been introduced.
 
 Entra lets staff sign in using their company Microsoft accounts. The separate, mailbox-restricted mailer registration for Outlook notifications remains unconfigured P1-11 work. Production redirects and real-account deployment verification remain P0-08. No credentials, authentication codes or temporary setup links are stored in this document.
 

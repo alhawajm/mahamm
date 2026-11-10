@@ -20,6 +20,8 @@ The private setup helper accepts one JSON line through stdin, validates identifi
 
 The configured local server exposes only the Microsoft provider. Its outgoing authorization request uses the expected tenant/client, exact localhost callback, four requested scopes and S256 PKCE. A remote browser attempt ended with `ERR_CONNECTION_REFUSED` and returned no usable callback; no code exchange, Microsoft token validation or real-user session was verified by that attempt.
 
+Local user attempts subsequently reached `resolveMicrosoftIdentity` with the raw SDK-validated ID-token profile. Temporary boolean-only diagnostics confirmed the tenant/issuer and object-ID shape checks pass, but `acct` is absent. Access Denied is therefore expected under D-39; no user session is established. The Entra UI reported the ID-token claim added, yet a fresh attempt still omitted it. The temporary instrumentation is removed, the policy remains unchanged, and effective claim configuration awaits authoritative manifest readback.
+
 ## Review groups
 
 - Identity/permissions: `identity.ts`, `permissions.ts`, fixture persona boundary, isolated PostgreSQL tests and permission matrix.
