@@ -1,4 +1,8 @@
 {
+  "Auth": {
+    "developmentProvider": "Development personas",
+    "developmentPersona": "Seed persona"
+  },
   "App": {
     "name": "Mahamm",
     "description": "Your team’s work, clear and on time.",
