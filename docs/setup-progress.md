@@ -6,7 +6,7 @@ Verified handoff for the authorized design, infrastructure preparation and initi
 
 The active project folder is now **`C:\Project\Mahamm`**. On 10 November the user requested copying the original Desktop checkout into the open workspace and continuing here. Git history and all 135 tracked/untracked project paths were copied and SHA-256 checked; the original folder remains intact as a point-in-time copy. Dependencies and generated output are rebuilt in this workspace. Local PostgreSQL continues using the same named Docker volume and loopback port 5433.
 
-P0-01 through P0-04 are merged. The [development guide](development.md) covers the scaffold, database, calendar and authentication/permission foundations, verified by their automated checks, local fixture sign-in and isolated privacy tests. Real company Microsoft sign-in and the approved ADMIN bootstrap are now verified locally. The application route remains a branded scaffold; no task lifecycle API or production service has been introduced. See the task-specific validation notes for the current checks.
+P0-01 through P0-05 are implemented. The [development guide](development.md) covers the scaffold, database, calendar, authentication/permissions and presentation preferences. Real company Microsoft sign-in and the approved ADMIN bootstrap are verified locally. The branded scaffold now includes reusable language/appearance controls with profile persistence, device-only anonymous choices, immediate RTL/theme changes, local fonts and brand icons. [P0-05 validation](p0-05-validation.md) records 640 unit/database tests, 53 browser/auth checks, eight visual combinations and zero Lighthouse layout shift. Task lifecycle screens and production services remain their build-plan work.
 
 ## GitHub
 

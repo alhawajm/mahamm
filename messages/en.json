@@ -7,5 +7,24 @@
     "name": "Mahamm",
     "description": "Your team’s work, clear and on time.",
     "brand": "Raedat"
+  },
+  "Preferences": {
+    "language": "Language",
+    "appearance": "Appearance",
+    "english": "English",
+    "arabic": "العربية",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "retry": "Retry",
+    "errors": {
+      "invalidInput": "Choose a language and appearance from the available options.",
+      "unauthenticated": "Sign in again to save your choices.",
+      "forbidden": "Couldn’t save your choices. Try again.",
+      "conflict": "Your account changed. Sign in again and retry.",
+      "unavailable": "Couldn’t save your choices. Try again."
+    }
   }
 }

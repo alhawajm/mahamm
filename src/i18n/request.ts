@@ -1,9 +1,10 @@
-import { cookies } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
+import { getPresentation } from "../server/presentation";
 
 export default getRequestConfig(async () => {
-  const locale =
-    (await cookies()).get("NEXT_LOCALE")?.value === "ar" ? "ar" : "en";
+  const {
+    preferences: { locale },
+  } = await getPresentation();
 
   return {
     locale,

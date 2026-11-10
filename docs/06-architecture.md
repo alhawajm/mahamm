@@ -130,7 +130,9 @@ P0-02 uses Prisma **7.10.1**, its matching `@prisma/adapter-pg` and generated `p
 
 ## 5. Internationalization & RTL
 
-- Locales `en`, `ar`. Locale = user profile; before login, browser language (cookie). Changing language updates profile and reloads the shell.
+- Locales `en`, `ar`. An active profile is authoritative; before login, use a valid preference cookie, then negotiate `Accept-Language`, then English. Theme follows the profile or device cookie, defaulting to `SYSTEM`; preserve that choice rather than storing the resolved light/dark appearance.
+- `PATCH /api/me/preferences` accepts a strict, nonempty locale/theme patch for the authenticated actor only. Require same-origin JSON requests, keep responses uncached and mirror cookies only after the active-user update succeeds. Anonymous choices write device cookies only. Client translations/direction/theme update immediately, failures roll back with Retry, and a server refresh reconciles the profile without a full document reload.
+- A fixed, credential-free head script resolves System before paint; the client follows later OS changes. Font subsets and brand icons are local. Full Welcome and Settings screens remain their named build-plan tasks.
 - `<html lang dir>` set in the root layout from the locale.
 - All UI strings in `messages/*.json` with ICU syntax. **No hardcoded user-facing strings** (lint rule `no-literal-strings` for JSX text in `src/app`, `src/components`, `src/features`, with an allowlist for symbols).
 - Dates/numbers via `Intl` with `numberingSystem: "latn"`; relative times via `Intl.RelativeTimeFormat`.

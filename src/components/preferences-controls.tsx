@@ -1,0 +1,90 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useEffect, useRef, type ChangeEvent } from "react";
+import type { PreferencesPatch } from "../lib/preferences";
+import { usePreferences } from "./preferences-provider";
+
+export function PreferencesControls() {
+  const t = useTranslations("Preferences");
+  const { preferences, saving, saved, error, update, retry } = usePreferences();
+  const lastControl = useRef<HTMLSelectElement | null>(null);
+  useEffect(() => {
+    if (
+      !saving &&
+      lastControl.current &&
+      document.activeElement === document.body
+    ) {
+      lastControl.current.focus({ preventScroll: true });
+    }
+  }, [saving]);
+  const change = async (
+    event: ChangeEvent<HTMLSelectElement>,
+    patch: PreferencesPatch,
+  ) => {
+    lastControl.current = event.currentTarget;
+    await update(patch);
+  };
+  return (
+    <div className="preferences-controls" aria-busy={saving}>
+      <label className="preference-field" htmlFor="preference-language">
+        <span>{t("language")}</span>
+        <select
+          id="preference-language"
+          value={preferences.locale}
+          disabled={saving}
+          onChange={(event) =>
+            void change(event, {
+              locale: event.currentTarget.value === "ar" ? "ar" : "en",
+            })
+          }
+        >
+          <option value="en" lang="en">
+            {t("english")}
+          </option>
+          <option value="ar" lang="ar">
+            {t("arabic")}
+          </option>
+        </select>
+      </label>
+      <label className="preference-field" htmlFor="preference-theme">
+        <span>{t("appearance")}</span>
+        <select
+          id="preference-theme"
+          value={preferences.theme}
+          disabled={saving}
+          onChange={(event) =>
+            void change(event, {
+              theme:
+                event.currentTarget.value === "DARK"
+                  ? "DARK"
+                  : event.currentTarget.value === "LIGHT"
+                    ? "LIGHT"
+                    : "SYSTEM",
+            })
+          }
+        >
+          <option value="SYSTEM">{t("system")}</option>
+          <option value="LIGHT">{t("light")}</option>
+          <option value="DARK">{t("dark")}</option>
+        </select>
+      </label>
+      <div className="preference-feedback">
+        {error ? (
+          <div role="alert" className="text-app-danger">
+            <p>{t(`errors.${error}`)}</p>
+            <button
+              type="button"
+              className="preference-retry"
+              onClick={() => void retry()}
+            >
+              {t("retry")}
+            </button>
+          </div>
+        ) : (
+          <p role="status">{saving ? t("saving") : saved ? t("saved") : ""}</p>
+        )}
+      </div>
+    </div>
+  );
+}

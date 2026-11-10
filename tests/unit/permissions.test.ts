@@ -44,6 +44,18 @@ interface PermissionCase {
 // Expected outcomes are the product permission table, not role ranking.
 const matrix: readonly PermissionCase[] = [
   {
+    name: "update own language and theme",
+    action: "preferences.update",
+    resource: self,
+    allowed: allRoles,
+  },
+  {
+    name: "cannot update another person's preferences",
+    action: "preferences.update",
+    resource: otherPerson,
+    allowed: [],
+  },
+  {
     name: "change public task owner directly",
     action: "task.changeOwner",
     resource: publicTask,
@@ -222,6 +234,7 @@ describe.each(allRoles)("permission table for %s", (role) => {
       "project.archive",
       "team.counts.read",
       "stats.read",
+      "preferences.update",
       "review.decide",
     ] as const) {
       expect(can(actor(role), action)).toBe(false);
@@ -357,6 +370,13 @@ describe("deny-by-default boundaries", () => {
       ).toBe(false);
       expect(
         can(actor("ADMIN"), "stats.read", invalid as unknown as UserTarget),
+      ).toBe(false);
+      expect(
+        can(
+          actor("ADMIN"),
+          "preferences.update",
+          invalid as unknown as UserTarget,
+        ),
       ).toBe(false);
     },
   );

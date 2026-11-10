@@ -1,0 +1,45 @@
+{
+  "scope": "Local anonymous production-build scaffold with mobile simulation",
+  "runs": [
+    {
+      "locale": "en",
+      "preference": "LIGHT",
+      "measuredAt": "2026-11-10T10:28:41.285Z",
+      "version": "13.6.0",
+      "viewport": {
+        "mobile": true,
+        "width": 375,
+        "height": 844,
+        "deviceScaleFactor": 1,
+        "disabled": false
+      },
+      "throttlingMethod": "simulate",
+      "cls": 0,
+      "accessibility": 100,
+      "performance": 94,
+      "lcpMs": 2964,
+      "imagePriority": 1,
+      "runtimeError": null
+    },
+    {
+      "locale": "ar",
+      "preference": "DARK",
+      "measuredAt": "2026-11-10T10:29:59.120Z",
+      "version": "13.6.0",
+      "viewport": {
+        "mobile": true,
+        "width": 375,
+        "height": 844,
+        "deviceScaleFactor": 1,
+        "disabled": false
+      },
+      "throttlingMethod": "simulate",
+      "cls": 0,
+      "accessibility": 100,
+      "performance": 95,
+      "lcpMs": 2923,
+      "imagePriority": 1,
+      "runtimeError": null
+    }
+  ]
+}

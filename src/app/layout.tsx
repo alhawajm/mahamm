@@ -1,9 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { cookies } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
-
+import iconSource from "../../public/icons/source.json";
+import { PreferencesProvider } from "../components/preferences-provider";
+import { getPresentation } from "../server/presentation";
 import { montserrat, tajawal } from "./fonts";
+import { themeBootstrap } from "./theme-bootstrap";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -12,7 +14,30 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t("name"),
     description: t("description"),
-    icons: { icon: "/brand/raedat-app-icon.svg" },
+    icons: {
+      icon: [
+        { url: "/icons/favicon.ico", sizes: "16x16 32x32 48x48" },
+        { url: "/brand/raedat-app-icon.svg", type: "image/svg+xml" },
+      ],
+      apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+    },
+  };
+}
+
+export async function generateViewport(): Promise<Viewport> {
+  const { preferences } = await getPresentation();
+  const light = iconSource.colors.backgroundColor;
+  const dark = iconSource.colors.darkBackgroundColor;
+  return {
+    themeColor:
+      preferences.theme === "SYSTEM"
+        ? [
+            { media: "(prefers-color-scheme: light)", color: light },
+            { media: "(prefers-color-scheme: dark)", color: dark },
+          ]
+        : preferences.theme === "DARK"
+          ? dark
+          : light,
   };
 }
 
@@ -20,18 +45,35 @@ export default async function RootLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
   const locale = await getLocale();
-  const preference = (await cookies()).get("MAHAMM_THEME")?.value;
+  const { preferences, authenticated } = await getPresentation();
   const theme =
-    preference === "light" || preference === "dark" ? preference : undefined;
+    preferences.theme === "SYSTEM"
+      ? undefined
+      : preferences.theme.toLowerCase();
 
   return (
     <html
       lang={locale}
       dir={locale === "ar" ? "rtl" : "ltr"}
       data-theme={theme}
+      data-theme-preference={preferences.theme}
+      suppressHydrationWarning
       className={`${tajawal.variable} ${montserrat.variable}`}
     >
-      <body>{children}</body>
+      <head>
+        <script
+          id="theme-bootstrap"
+          dangerouslySetInnerHTML={{ __html: themeBootstrap }}
+        />
+      </head>
+      <body>
+        <PreferencesProvider
+          initial={preferences}
+          authenticated={authenticated}
+        >
+          {children}
+        </PreferencesProvider>
+      </body>
     </html>
   );
 }
