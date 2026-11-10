@@ -1,0 +1,86 @@
+{
+  "source": "design/brand/raedat-app-icon.svg",
+  "sourceSha256": "a508c10a46841f887c38f39f3129b57523c03897aff41636c91b762dc796fa6a",
+  "tokensSource": "design/tokens.css",
+  "colors": {
+    "themeColor": "#5818D3",
+    "backgroundColor": "#F6F5F8",
+    "darkBackgroundColor": "#0F0F0F"
+  },
+  "colorTokens": {
+    "themeColor": "--brand-purple",
+    "backgroundColor": "--color-bg",
+    "darkBackgroundColor": "--brand-black"
+  },
+  "renderer": {
+    "sharp": "0.35.5",
+    "librsvg": "2.63.2",
+    "libvips": "8.18.7",
+    "png": "1.6.58"
+  },
+  "recipe": {
+    "png": {
+      "compressionLevel": 9,
+      "adaptiveFiltering": false,
+      "palette": false
+    },
+    "ordinary": "Render the supplied SVG at the exact output dimensions; retain its transparent corners.",
+    "maskable": "Center an even-sized source artboard no larger than 80% of the canvas on an opaque brand-purple square.",
+    "favicon": "ICO directory containing exact 16/32/48 PNG renders; no timestamps or metadata."
+  },
+  "files": [
+    {
+      "file": "icon-192.png",
+      "format": "png",
+      "width": 192,
+      "height": 192,
+      "purpose": "any",
+      "opaque": false,
+      "bytes": 4103,
+      "sha256": "93404a3c7620ac35b025608a7e01d8d29487c7ac984a25c618d9113e5f4f3dac"
+    },
+    {
+      "file": "icon-512.png",
+      "format": "png",
+      "width": 512,
+      "height": 512,
+      "purpose": "any",
+      "opaque": false,
+      "bytes": 13229,
+      "sha256": "23eb79c61fb36c5f6c235270640a326d0d70e1e8f167c3a7ffe04dc5778bb2aa"
+    },
+    {
+      "file": "icon-maskable-512.png",
+      "format": "png",
+      "width": 512,
+      "height": 512,
+      "purpose": "maskable",
+      "opaque": true,
+      "sourceArtboardSize": 408,
+      "padding": 52,
+      "bytes": 6823,
+      "sha256": "8821652b022e832c50f7588aac5a272456f8346b6aa322c4dc2384c0a3db98d7"
+    },
+    {
+      "file": "apple-touch-icon.png",
+      "format": "png",
+      "width": 180,
+      "height": 180,
+      "purpose": "apple-touch",
+      "opaque": true,
+      "sourceArtboardSize": 144,
+      "padding": 18,
+      "bytes": 2180,
+      "sha256": "af2f353e8146063d5c2690cd47b074b8e60f304e25e6e6f5e7f1d31b5e25c450"
+    },
+    {
+      "file": "favicon.ico",
+      "format": "ico",
+      "sizes": [16, 32, 48],
+      "purpose": "favicon",
+      "encoding": "32-bit PNG entries",
+      "bytes": 2350,
+      "sha256": "ae1b13e7ed1e48a6b5975c9732a89574c0388efe3bcd40a7f085dab1d12462da"
+    }
+  ]
+}
