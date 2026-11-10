@@ -1,5 +1,5 @@
 import { readdirSync, statSync } from "node:fs";
-import { extname, join } from "node:path";
+import { extname, join, resolve } from "node:path";
 
 const extensions = new Set([
   ".ts",
@@ -19,11 +19,20 @@ export function sourceFiles(root) {
     throw new Error(`Source directory is not a directory: ${root}`);
   /** @type {string[]} */
   const files = [];
-  for (const item of readdirSync(root, { withFileTypes: true })) {
-    if (item.name.startsWith(".") || item.name === "node_modules") continue;
-    const path = join(root, item.name);
-    if (item.isDirectory()) files.push(...sourceFiles(path));
-    else if (item.isFile() && extensions.has(extname(path))) files.push(path);
+  const generatedClient = resolve(root, "generated", "prisma");
+
+  /** @param {string} directory */
+  function walk(directory) {
+    for (const item of readdirSync(directory, { withFileTypes: true })) {
+      if (item.name.startsWith(".") || item.name === "node_modules") continue;
+      const path = join(directory, item.name);
+      // Only the top-level generated client is excluded, not nested authored code.
+      if (resolve(path) === generatedClient) continue;
+      if (item.isDirectory()) walk(path);
+      else if (item.isFile() && extensions.has(extname(path))) files.push(path);
+    }
   }
+
+  walk(root);
   return files.sort();
 }

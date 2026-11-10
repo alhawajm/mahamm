@@ -5,6 +5,8 @@ playwright-report/
 test-results/
 pnpm-lock.yaml
 next-env.d.ts
+src/generated/prisma/
+prisma/migrations/
 design/.local/
 design/brand/
 design/preview/fonts/

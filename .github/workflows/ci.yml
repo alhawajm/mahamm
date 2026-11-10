@@ -20,6 +20,23 @@ jobs:
     timeout-minutes: 30
     env:
       NEXT_TELEMETRY_DISABLED: "1"
+      DATABASE_URL: postgresql://mahamm:mahamm-ci-local-only@127.0.0.1:5432/mahamm_test?schema=public
+      DIRECT_URL: postgresql://mahamm:mahamm-ci-local-only@127.0.0.1:5432/mahamm_test?schema=public
+      TEST_DATABASE_URL: postgresql://mahamm:mahamm-ci-local-only@127.0.0.1:5432/mahamm_test?schema=public
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: mahamm_test
+          POSTGRES_USER: mahamm
+          POSTGRES_PASSWORD: mahamm-ci-local-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U mahamm -d mahamm_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - name: Check out repository
@@ -55,7 +72,12 @@ jobs:
       - name: Check RTL classes
         run: node tools/check-rtl-classes.mjs
 
-      - name: Run unit tests
+      - name: Validate schema and apply migrations
+        run: |
+          pnpm db:validate
+          pnpm db:migrate:deploy
+
+      - name: Run unit and database integration tests
         run: pnpm test
 
       - name: Build production app

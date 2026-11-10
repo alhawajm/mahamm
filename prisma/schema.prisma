@@ -1,0 +1,366 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  MEMBER
+  MANAGER
+  EXECUTIVE
+  ADMIN
+}
+
+enum Locale {
+  ar
+  en
+}
+
+enum ThemePref {
+  SYSTEM
+  LIGHT
+  DARK
+}
+
+enum ProjectType {
+  STANDARD
+  EVENT
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+  DROPPED
+}
+
+enum Acceptance {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+enum DeclineReason {
+  NOT_MINE
+  NO_CAPACITY
+  NEED_INFO
+  OTHER
+}
+
+enum Priority {
+  NORMAL
+  HIGH
+  URGENT
+}
+
+model User {
+  id                 String             @id @default(cuid())
+  microsoftOid       String             @unique
+  email              String             @unique
+  nameEn             String
+  nameAr             String?
+  avatarUrl          String?
+  role               Role               @default(MEMBER)
+  departmentId       String?
+  locale             Locale             @default(en)
+  theme              ThemePref          @default(SYSTEM)
+  notificationPrefs  Json               @default("{}")
+  digestEnabled      Boolean            @default(true)
+  digestTime         String             @default("07:30")
+  quietStart         String             @default("19:00")
+  quietEnd           String             @default("07:00")
+  active             Boolean            @default(true)
+  onboardedAt        DateTime?          @db.Timestamptz(3)
+  createdAt          DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime           @updatedAt @db.Timestamptz(3)
+  department         Department?        @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  ownedProjects      Project[]          @relation("ProjectOwner")
+  ownedTasks         Task[]             @relation("TaskOwner")
+  createdTasks       Task[]             @relation("TaskCreator")
+  requestedTasks     Task[]             @relation("TaskRequester")
+  reviewTasks        Task[]             @relation("TaskReviewer")
+  projectPins        ProjectPin[]
+  taskHelpers        TaskHelper[]
+  comments           Comment[]
+  dayPlans           DayPlan[]
+  notifications      Notification[]     @relation("NotificationRecipient")
+  actedNotifications Notification[]     @relation("NotificationActor")
+  pushSubscriptions  PushSubscription[]
+  templates          Template[]
+  weeklyReviews      WeeklyReview[]
+  attachments        Attachment[]
+  recurrences        Recurrence[]
+}
+
+model Department {
+  id       String    @id @default(cuid())
+  slug     String    @unique
+  nameEn   String
+  nameAr   String
+  users    User[]
+  projects Project[]
+}
+
+model Project {
+  id            String         @id @default(cuid())
+  name          String
+  description   String?
+  searchText    String         @default("")
+  type          ProjectType    @default(STANDARD)
+  eventDate     DateTime?      @db.Date
+  ownerId       String
+  status        ProjectStatus  @default(ACTIVE)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
+  owner         User           @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  departments   Department[]
+  pins          ProjectPin[]
+  tasks         Task[]
+  notifications Notification[]
+  recurrences   Recurrence[]
+
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Project_searchText_trgm_idx")
+}
+
+model ProjectPin {
+  userId    String
+  projectId String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([userId, projectId])
+}
+
+model Task {
+  id             String          @id @default(cuid())
+  title          String
+  description    String?
+  searchText     String          @default("")
+  projectId      String?
+  ownerId        String
+  creatorId      String
+  requesterId    String
+  reviewerId     String?
+  status         TaskStatus      @default(TODO)
+  acceptance     Acceptance      @default(ACCEPTED)
+  declineReason  DeclineReason?
+  declineNote    String?
+  priority       Priority        @default(NORMAL)
+  // A suggested date may be absent while PENDING; acceptance is validated by services.
+  dueDate        DateTime?       @db.Date
+  dueTime        String?
+  plannedDate    DateTime?       @db.Date
+  isPrivate      Boolean         @default(false)
+  isBlocked      Boolean         @default(false)
+  blockedReason  String?
+  blockedSince   DateTime?       @db.Timestamptz(3)
+  rolloverCount  Int             @default(0)
+  lastActivityAt DateTime        @default(now()) @db.Timestamptz(3)
+  startedAt      DateTime?       @db.Timestamptz(3)
+  completedAt    DateTime?       @db.Timestamptz(3)
+  droppedAt      DateTime?       @db.Timestamptz(3)
+  dropReason     String?
+  duplicateOfId  String?
+  templateItemId String?
+  recurrenceId   String?
+  sortKey        String?
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(3)
+  project        Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  owner          User            @relation("TaskOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  creator        User            @relation("TaskCreator", fields: [creatorId], references: [id], onDelete: Restrict)
+  requester      User            @relation("TaskRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  reviewer       User?           @relation("TaskReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+  duplicateOf    Task?           @relation("TaskDuplicate", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+  duplicates     Task[]          @relation("TaskDuplicate")
+  templateItem   TemplateItem?   @relation(fields: [templateItemId], references: [id], onDelete: SetNull)
+  recurrence     Recurrence?     @relation(fields: [recurrenceId], references: [id], onDelete: SetNull)
+  helpers        TaskHelper[]
+  checklist      ChecklistItem[]
+  comments       Comment[]
+  notifications  Notification[]
+  attachments    Attachment[]
+
+  @@index([ownerId, status])
+  @@index([projectId, status])
+  @@index([dueDate])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Task_searchText_trgm_idx")
+}
+
+model TaskHelper {
+  taskId String
+  userId String
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([taskId, userId])
+}
+
+model ChecklistItem {
+  id      String  @id @default(cuid())
+  taskId  String
+  text    String
+  done    Boolean @default(false)
+  sortKey String
+  task    Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  taskId    String
+  authorId  String
+  body      String
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  editedAt  DateTime? @db.Timestamptz(3)
+  task      Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  // Immutable historical identifiers deliberately have no foreign keys.
+  // Creator-window hard deletion must neither delete audit rows nor rewrite them to null.
+  taskId    String?
+  projectId String?
+  actorId   String?
+  type      String
+  data      Json     @default("{}")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([taskId, createdAt])
+  @@index([type, createdAt])
+}
+
+model DayPlan {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime @db.Date
+  plannedAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, date])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String
+  taskId    String?
+  projectId String?
+  actorId   String?
+  data      Json      @default("{}")
+  dedupeKey String    @unique
+  pushedAt  DateTime? @db.Timestamptz(3)
+  emailedAt DateTime? @db.Timestamptz(3)
+  readAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  user      User      @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Restrict)
+  actor     User?     @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Restrict)
+  task      Task?     @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([userId, readAt])
+}
+
+model PushSubscription {
+  id            String    @id @default(cuid())
+  userId        String
+  endpoint      String    @unique
+  p256dh        String
+  auth          String
+  userAgent     String?
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  lastSuccessAt DateTime? @db.Timestamptz(3)
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Holiday {
+  date   DateTime @id @db.Date
+  nameEn String
+  nameAr String
+}
+
+model Setting {
+  key   String @id
+  value Json
+}
+
+model Template {
+  id          String         @id @default(cuid())
+  nameEn      String
+  nameAr      String
+  description String?
+  createdById String
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  createdBy   User           @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  items       TemplateItem[]
+}
+
+model TemplateItem {
+  id         String   @id @default(cuid())
+  templateId String
+  title      String
+  offsetDays Int
+  checklist  Json     @default("[]")
+  sortKey    String
+  template   Template @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  tasks      Task[]
+}
+
+model WeeklyReview {
+  id            String    @id @default(cuid())
+  weekStart     DateTime  @unique @db.Date
+  facilitatorId String
+  startedAt     DateTime  @default(now()) @db.Timestamptz(3)
+  completedAt   DateTime? @db.Timestamptz(3)
+  facilitator   User      @relation(fields: [facilitatorId], references: [id], onDelete: Restrict)
+}
+
+model JobRun {
+  id         String    @id @default(cuid())
+  job        String
+  runKey     String    @unique
+  startedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  finishedAt DateTime? @db.Timestamptz(3)
+  ok         Boolean?
+  details    Json?
+}
+
+model Attachment {
+  id         String   @id @default(cuid())
+  taskId     String
+  uploaderId String
+  fileName   String
+  mime       String
+  size       Int
+  storageKey String
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploader   User     @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
+}
+
+model Recurrence {
+  id          String   @id @default(cuid())
+  ownerId     String
+  projectId   String?
+  title       String
+  checklist   Json     @default("[]")
+  weekdays    Int[]
+  everyNWeeks Int      @default(1)
+  nextDate    DateTime @db.Date
+  active      Boolean  @default(true)
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  project     Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  tasks       Task[]
+}

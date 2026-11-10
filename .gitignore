@@ -12,6 +12,7 @@ playwright-report/
 test-results/
 *.tsbuildinfo
 next-env.d.ts
+src/generated/prisma/
 
 # Local environment and secret files
 .env

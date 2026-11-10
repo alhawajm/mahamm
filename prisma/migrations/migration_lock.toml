@@ -1,0 +1,2 @@
+# Keep migrations on the PostgreSQL provider specified by the project contract.
+provider = "postgresql"

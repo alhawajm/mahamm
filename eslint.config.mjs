@@ -14,6 +14,7 @@ export default defineConfig([
     "playwright-report/**",
     "test-results/**",
     "design/**",
+    "src/generated/prisma/**",
   ]),
   { rules: { "import/order": "error" } },
   {
