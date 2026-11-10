@@ -20,8 +20,12 @@ Time bugs are the classic way reminders fire at 3 a.m. These rules are absolute.
   - `workingDaysBetween(a, b, holidays)` (exclusive of `a`, inclusive of `b`)
   - `endOfWorkWeek(date)` → the Thursday of that work week (Fri/Sat map to the **next** Thursday)
   - `startOfWorkWeek(date)` → the Sunday of that work week (Fri/Sat map to the **next** Sunday)
+  - `deadlineInstant(dueDate, dueTime?)` → a UTC instant for the date at `HH:mm` Bahrain time, defaulting to exactly 23:59:00
+
 - **Railway cron runs in UTC.** One cron entry, every 5 minutes, runs `pnpm jobs:tick`. The tick decides what's due by checking business time and idempotency keys. Never schedule business logic with separate UTC cron expressions.
 - Library: `date-fns` + `@date-fns/tz`. Tests freeze time with an injected clock.
+
+The P0-03 helper API takes validated calendar strings (`YYYY-MM-DD`, years 0001–9999) and explicit holiday sets (`ReadonlySet<string>`). `addWorkingDays` accepts signed safe-integer offsets; zero returns the input date. `workingDaysBetween` accepts an ordered interval (`a <= b`), excludes `a` and includes `b`; reversed intervals are rejected as invalid API input. Holiday dates do not shift the Sunday/Thursday week anchors. Invalid dates, instants and times fail explicitly instead of being normalized silently. Rule services inject a `Clock`; only `systemClock.now()` reads the wall clock, and `fixedClock(Date)` copies its input/output instants.
 
 ---
 

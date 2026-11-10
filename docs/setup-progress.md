@@ -6,7 +6,7 @@ Verified handoff for the authorized design, infrastructure preparation and initi
 
 The active project folder is now **`C:\Project\Mahamm`**. On 10 November the user requested copying the original Desktop checkout into the open workspace and continuing here. Git history and all 135 tracked/untracked project paths were copied and SHA-256 checked; the original folder remains intact as a point-in-time copy. Dependencies and generated output are rebuilt in this workspace. Local PostgreSQL continues using the same named Docker volume and loopback port 5433.
 
-P0-01 is merged with green [scaffold CI](https://github.com/alhawajm/mahamm/actions/runs/42618976094). The [development guide](development.md) now includes P0-02 schema/migration/seed setup and isolated database tests. The application route remains a branded scaffold; no task API, authentication, production service or real staff data has been introduced. See the task-specific validation notes for the current checks.
+P0-01 and P0-02 are merged with green [scaffold CI](https://github.com/alhawajm/mahamm/actions/runs/42618976094) and [database CI](https://github.com/alhawajm/mahamm/actions/runs/42763280788). The [development guide](development.md) includes schema/migration/seed setup, isolated database tests and the P0-03 time/clock contracts. The application route remains a branded scaffold; no task API, authentication, production service or real staff data has been introduced. See the task-specific validation notes for the current checks.
 
 ## GitHub
 

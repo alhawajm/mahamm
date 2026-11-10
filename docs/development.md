@@ -85,6 +85,12 @@ CI runs these gates on pull requests and pushes to `main`. Check the actual work
 - **Fonts:** `src/app/fonts.ts` uses `next/font/local` with the existing Tajawal/Montserrat WOFF2 subsets from `design/preview/fonts/`. Their licenses, provenance and checksums stay alongside the files. This reuses the committed assets and avoids external font downloads during builds. [Next font module](https://nextjs.org/docs/app/api-reference/components/font)
 - **Locale/theme smoke wiring:** `NEXT_LOCALE=ar` selects Arabic; other values fall back to English. `MAHAMM_THEME=light` or `dark` sets an explicit theme; otherwise CSS follows the system. These cookies exercise scaffold rendering. Profile-backed preferences, settings controls and full P0-05 behavior are still pending.
 
+## Time helpers
+
+`src/lib/time.ts` is the shared boundary for business dates; its functions take explicit dates/instants and holiday sets. `src/lib/clock.ts` supplies `systemClock` for application boundaries and `fixedClock` for tests. Services must receive a clock rather than reading ambient time themselves. Calendar strings are `YYYY-MM-DD`; database adapters should preserve the date column's calendar value instead of interpreting it as a user's local instant. The detailed validation and interval contracts are in `05-data-model-and-rules.md` §1.
+
+`date-fns@4.4.0` and `@date-fns/tz@1.5.0` are pinned from the documented stack. Explicit timezone contexts prevent the development/CI host from changing business dates. Built-in Monday–Friday business-day helpers are unsuitable for Bahrain's Sunday–Thursday calendar. Primary references: [timezone API](https://github.com/date-fns/tz), [date-fns timezone support](https://blog.date-fns.org/v40-with-time-zone-support/), [default business-day semantics](https://date-fns.org/v4.4.0/docs/addBusinessDays).
+
 ## Dependency maintenance
 
 Dependabot keeps weekly grouped minor/patch updates. Major version updates for `typescript` and `@types/node` are deferred for manual compatibility review: the current compiler is TypeScript 6, and Node types must match the Node 24 runtime (D-29/D-32). The groups' `update-types` setting controls grouping only; the explicit `ignore` entries prevent those two major upgrade attempts. Other dependency and security-update settings remain unchanged.

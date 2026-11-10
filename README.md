@@ -10,7 +10,7 @@ Name and app fonts are confirmed: **Mahamm · مهام**, **Tajawal + Montserrat
 - [Interactive My Day and Capture review](design/preview/README.md): bilingual, light/dark, phone/desktop design preview with self-hosted fonts.
 - [Readiness review](docs/readiness-review.md): specification findings, unresolved behavior decisions, and the proposed P0-01 implementation boundary.
 
-The **P0-01 Next.js scaffold/CI and P0-02 database schema/seed are implemented**. Follow [development setup](docs/development.md) to install, migrate and seed local Postgres, and run the app/checks. See [P0-02 validation](docs/p0-02-validation.md) for its exact data checks. Task services, authentication, user preferences, and production deployment remain their named build-plan tasks. Figma's Starter tool allowance was reached after the foundation/component work; the local preview continues the first screen review. D-01/D-02 remain in progress.
+The **P0-01 scaffold/CI, P0-02 database schema/seed, and P0-03 time/clock foundation are implemented**. Follow [development setup](docs/development.md) to install, migrate and seed local Postgres, and run the app/checks. See [database validation](docs/p0-02-validation.md) and [time validation](docs/p0-03-validation.md) for the exact checks. Task services, authentication, user preferences, and production deployment remain their named build-plan tasks. Figma's Starter tool allowance was reached after the foundation/component work; the local preview continues the first screen review. D-01/D-02 remain in progress.
 
 ## What's inside
 
