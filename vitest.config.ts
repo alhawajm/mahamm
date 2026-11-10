@@ -8,6 +8,8 @@ if (existsSync(localEnv)) loadEnvFile(localEnv);
 export default defineConfig({
   test: {
     environment: "node",
+    // Fixture-owning files share one isolated Postgres database.
+    fileParallelism: false,
     include: ["tests/unit/**/*.test.ts", "tests/integration/**/*.test.ts"],
     coverage: {
       provider: "v8",

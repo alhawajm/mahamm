@@ -1,5 +1,5 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { afterAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { PrismaClient, type Prisma } from "../../src/generated/prisma/client";
 import { fixedClock } from "../../src/lib/clock";
@@ -58,6 +58,11 @@ const database = new PrismaClient({
 });
 
 class RollbackFixture extends Error {}
+
+// Connect during setup so rule-test deadlines do not include cold client startup.
+beforeAll(async () => {
+  await database.$queryRaw`SELECT 1`;
+}, 30_000);
 
 async function isolated(
   work: (transaction: Prisma.TransactionClient) => Promise<void>,

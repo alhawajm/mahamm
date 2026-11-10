@@ -1,5 +1,7 @@
 import { TZDate, tzOffset } from "@date-fns/tz";
-import { addDays, differenceInCalendarDays, getDay } from "date-fns";
+import { addDays } from "date-fns/addDays";
+import { differenceInCalendarDays } from "date-fns/differenceInCalendarDays";
+import { getDay } from "date-fns/getDay";
 
 export const BUSINESS_TZ = "Asia/Bahrain";
 
