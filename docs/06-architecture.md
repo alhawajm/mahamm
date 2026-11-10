@@ -36,6 +36,8 @@ Chosen for: a ten-person team, near-zero budget, a team building with Codex, Ara
 
 Use the latest stable versions at project start; pin them in the lockfile; upgrade deliberately.
 
+P0-02 uses Prisma **7.10.1**, its matching `@prisma/adapter-pg` and generated `prisma-client` ESM TypeScript output. `pg`/`@types/pg` provide PostgreSQL driver plumbing, `tsx` runs the seed, and `server-only` protects `src/server/db.ts` from client imports (D-33). `prisma.config.ts` loads the ignored local environment with Node 24's native loader; no dotenv dependency is needed. `DIRECT_URL` selects migration connectivity, `DATABASE_URL` selects application connectivity, and `TEST_DATABASE_URL` must select an isolated `_test` database. Generate without credentials during install/typecheck/build; apply migrations explicitly against the selected database. Generated client files are ignored and excluded from authored-code lint/design checks, not committed.
+
 ---
 
 ## 2. Repository layout

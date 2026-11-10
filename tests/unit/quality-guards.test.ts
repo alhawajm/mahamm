@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve, sep } from "node:path";
 import { RuleTester } from "eslint";
@@ -140,6 +140,54 @@ describe("logical layout guard", () => {
 });
 
 describe("command-line quality gates", () => {
+  it.each(["check-design-tokens.mjs", "check-rtl-classes.mjs"])(
+    "%s ignores only the top-level generated client and still checks nested authored code",
+    (tool) => {
+      const tempRoot = resolve(tmpdir());
+      const fixture = mkdtempSync(join(tempRoot, "mahamm-guard-test-"));
+      const generatedDirectory = join(fixture, "generated", "prisma");
+      const authoredDirectory = join(
+        fixture,
+        "components",
+        "generated",
+        "prisma",
+      );
+      const generatedFile = join(generatedDirectory, "client.tsx");
+      const authoredFile = join(authoredDirectory, "panel.tsx");
+      const runGuard = () =>
+        spawnSync(process.execPath, [resolve("tools", tool), fixture], {
+          encoding: "utf8",
+        });
+
+      try {
+        mkdirSync(generatedDirectory, { recursive: true });
+        writeFileSync(generatedFile, '<div className="bg-blue-500 ml-4" />');
+        writeFileSync(
+          join(fixture, "page.tsx"),
+          '<div className="bg-primary ms-4" />',
+        );
+        expect(runGuard().status).toBe(0);
+
+        mkdirSync(authoredDirectory, { recursive: true });
+        writeFileSync(authoredFile, '<div className="bg-blue-500 ml-4" />');
+        const rejected = runGuard();
+        expect(rejected.status).toBe(1);
+        expect(rejected.stderr).toContain(authoredFile);
+        expect(rejected.stderr).not.toContain(generatedFile);
+
+        writeFileSync(authoredFile, '<div className="bg-primary ms-4" />');
+        expect(runGuard().status).toBe(0);
+      } finally {
+        if (
+          !resolve(fixture).startsWith(tempRoot + sep) ||
+          !basename(fixture).startsWith("mahamm-guard-test-")
+        )
+          throw new Error("Unexpected test fixture path");
+        rmSync(fixture, { recursive: true, force: true });
+      }
+    },
+  );
+
   it("rejects palette/physical fixtures, accepts tokens, and fails missing directories", () => {
     const tempRoot = resolve(tmpdir());
     const fixture = mkdtempSync(join(tempRoot, "mahamm-guard-test-"));

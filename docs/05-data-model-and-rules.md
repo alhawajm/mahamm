@@ -200,6 +200,8 @@ model Recurrence { id String @id @default(cuid()); ownerId String; projectId Str
 
 ## 4. Rule thresholds (Settings, admin-editable, these are defaults)
 
+Storage implementation (P0-02): all instant fields use PostgreSQL `timestamptz(3)` and calendar dates use `date`. Task/Project add `searchText` with `pg_trgm` GIN indexes. The initial migration enables the extension; later services maintain normalized search content. Activity's nullable reference IDs are historical scalars without foreign keys (D-34), so creator-window task deletion cannot cascade-delete or rewrite audit records. All task/audit reads still require the service permission checks; no application read endpoints are introduced by the schema task.
+
 | Key | Default | Meaning |
 |---|---|---|
 | `digest.time` | `07:30` | Morning digest (working days only) |
@@ -438,6 +440,8 @@ All metrics exclude private tasks unless the viewer is the owner, and exclude PE
 ---
 
 ## 10. Seed data (development & tests)
+
+The implemented fixture is fixed at **2026-10-28T07:00:00Z**, independent of the wall clock. It uses synthetic `.invalid` addresses and explicit stable IDs/timestamps. Repeated seeding upserts only its fixture rows in one transaction, appending missing audit entries without editing existing ones. It never truncates or deletes unrelated data. Production/Railway environments are refused; the CLI also restricts targets to local hosts. Tests require a separately migrated PostgreSQL database whose name ends in `_test`, with no fallback to the application URL (D-35). Sample holidays are explicitly labeled development examples, not an official Bahrain calendar.
 
 `pnpm db:seed` creates, deterministically:
 - Departments: Management, Technology, Marketing, Business Development.

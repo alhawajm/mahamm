@@ -1,6 +1,12 @@
-# Mahamm setup progress · 9 November 2026
+# Mahamm setup progress · 10 November 2026
 
-Verified handoff for the authorized design and infrastructure preparation. This is a checkpoint, not a claim that the application, deployment, or full design deliverables are complete. Confirmed product choices are recorded in `08-decisions-log.md`; remaining behavior questions stay open in `readiness-review.md`.
+Verified handoff for the authorized design, infrastructure preparation and initial implementation. This is a checkpoint, not a claim that the application, deployment, or full design deliverables are complete. Confirmed product choices are recorded in `08-decisions-log.md`; remaining behavior questions stay open in `readiness-review.md`.
+
+## Implementation checkpoint
+
+The active project folder is now **`C:\Project\Mahamm`**. On 10 November the user requested copying the original Desktop checkout into the open workspace and continuing here. Git history and all 135 tracked/untracked project paths were copied and SHA-256 checked; the original folder remains intact as a point-in-time copy. Dependencies and generated output are rebuilt in this workspace. Local PostgreSQL continues using the same named Docker volume and loopback port 5433.
+
+P0-01 is merged with green [scaffold CI](https://github.com/alhawajm/mahamm/actions/runs/42618976094). The [development guide](development.md) now includes P0-02 schema/migration/seed setup and isolated database tests. The application route remains a branded scaffold; no task API, authentication, production service or real staff data has been introduced. See the task-specific validation notes for the current checks.
 
 ## GitHub
 
@@ -63,7 +69,7 @@ Official Lucide SVG sources used for local design preparation are recorded under
 
 - Complete the required design foundations, component states, and screen concepts; review both locales, both themes, phone and desktop layouts, and interaction targets.
 - Keep unresolved product behavior separate from the design preparation, especially executive assignment and member visibility of workload numbers.
-- Define the P0-01 scaffold boundary before application implementation; local source preparation does not establish green CI or a working app.
+- Continue the build plan from the verified scaffold and database foundation; full design dependencies and product behavior questions remain for their affected tasks.
 - Configure Entra when implementing company login, and the separate Graph mailer when implementing Outlook delivery.
 - Provision Railway services and prove backups/restoration in the deployment task, rather than treating the empty project as deployed infrastructure.
 

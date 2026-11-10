@@ -1,6 +1,6 @@
-# Local development · P0-01
+# Local development
 
-P0-01 establishes the Next.js repository, design guards and CI. The root page is a bilingual brand scaffold. Authentication, task services and the product screens remain later build-plan tasks. Database migrations and seed data arrive in P0-02; the scheduler arrives in P0-08. The `db:migrate`, `db:seed` and `jobs:tick` commands in `AGENTS.md` describe those future tasks and are not implemented yet.
+P0-01 establishes the Next.js repository, design guards and CI. P0-02 adds the PostgreSQL schema, migrations and deterministic development/test seed. The root page remains a bilingual brand scaffold; authentication, task services and product screens are later build-plan tasks. The scheduler and `jobs:tick` remain P0-08.
 
 ## Start a fresh clone
 
@@ -18,12 +18,43 @@ Copy `.env.example` to `.env` (`Copy-Item .env.example .env` in PowerShell, or `
 
 ```sh
 docker compose up -d db
+pnpm db:migrate:deploy
+pnpm db:seed
 pnpm dev
 ```
 
 Open <http://localhost:3000>. The ignored `.env` contains public local-development database fixtures and empty placeholders for future credentials. No Microsoft credentials are needed to run this scaffold.
 
 Postgres 16 is bound to loopback at **127.0.0.1:5433**, leaving any existing service on port 5432 alone. The initial local container reports PostgreSQL 16.14; Compose tracks the `postgres:16-alpine` image line. If 5433 is occupied, change `POSTGRES_PORT` and both `DATABASE_URL` and `DIRECT_URL` in `.env` together. `docker compose ps` shows container health. The current scaffold does not query the database.
+
+## Database workflow
+
+`pnpm install` generates the Prisma client from the committed schema. Generation and production builds work without database credentials; queries and database commands require their explicit URLs. `pnpm db:migrate` creates development migrations when changing the schema; use `pnpm db:migrate:deploy` to apply the committed migration history. Never use `db push` as a deployment substitute.
+
+The seed is a fixed **28 October 2026, 10:00 Bahrain** fixture: four departments, nine placeholder people, three projects, sixty tasks, a seventeen-item event template and sample 2026 holidays. It is for local development and tests. Its synthetic emails and Microsoft IDs are not real staff accounts. Re-running it restores named fixtures without deleting unrelated rows; activity records are inserted only when absent. Do not use fixtures as production onboarding. Seed execution rejects production/Railway environments; the CLI also rejects remote database hosts. Sample holidays must be replaced with the official calendar before rollout.
+
+Integration tests require `TEST_DATABASE_URL` and a database name ending in `_test`. They never fall back to `DATABASE_URL`. Create the local test database once:
+
+```sh
+docker compose exec -T db createdb -U mahamm mahamm_test
+```
+
+Apply the committed migrations to that database before `pnpm test`. In PowerShell, temporarily select the explicit test URL for both Prisma URL variables, preserving the caller's environment:
+
+```powershell
+$savedDatabaseUrl = $env:DATABASE_URL
+$savedDirectUrl = $env:DIRECT_URL
+try {
+  $env:DATABASE_URL = 'postgresql://mahamm:mahamm-local-only@127.0.0.1:5433/mahamm_test?schema=public'
+  $env:DIRECT_URL = $env:DATABASE_URL
+  pnpm.cmd db:migrate:deploy
+} finally {
+  $env:DATABASE_URL = $savedDatabaseUrl
+  $env:DIRECT_URL = $savedDirectUrl
+}
+```
+
+On POSIX shells, prefix that command with `DATABASE_URL='<test URL>' DIRECT_URL='<test URL>'`. If local Docker credentials or port change, use the matching URL from your ignored `.env`. Existing database creation can be skipped; no reset or drop is needed. CI uses a fresh PostgreSQL 16 service, applies migrations, and runs the same real database integration tests.
 
 ## Run the checks
 
