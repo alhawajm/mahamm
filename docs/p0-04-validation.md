@@ -1,6 +1,6 @@
 # P0-04 · Authentication and permissions validation
 
-The authentication foundation adds a single-tenant Microsoft provider, immutable-oid identity resolution, current database session state, a fixture-only local provider and central permission/query filters. Live Microsoft registration remains a separate configuration step; no production company login is claimed from local tests.
+The authentication foundation adds a single-tenant Microsoft provider, immutable-oid identity resolution, current database session state, a fixture-only local provider and central permission/query filters. The company registration now exists; its saved authentication settings and real Microsoft login remain unverified. Local tests do not establish company login.
 
 | Acceptance criterion | Verification |
 |---|---|
@@ -12,7 +12,13 @@ The authentication foundation adds a single-tenant Microsoft provider, immutable
 | Sign-in works locally | Eight serial API tests run the actual Next development server and Auth.js routes: CSRF cookie/token flow, valid Ali identity, forged identity/role fields, invalid personas, invalid CSRF, fresh preferences/roles and deactivation. Fixtures are restored; the dedicated server is stopped afterward. |
 | No unsolicited Graph calls | Provider profile mapping is pure and returns no photo; unit tests stub fetch and prove it is not called. No real Microsoft/Graph credentials or tokens are used by automated tests. |
 
-Local gates pass frozen install, lint/format, types, production build, all **485 unit/integration tests**, eight production scaffold browser tests and eight local auth HTTP tests. Auth policy modules have 100% statement/function/line coverage and 98.97% branch coverage; a permanent 95% gate covers these modules. All 76 enumerated token-contrast checks continue to pass. Hosted CI runs these gates on the task PR.
+The merged foundation passed frozen install, lint/format, types, production build, all **485 unit/integration tests**, eight production scaffold browser tests and eight local auth HTTP tests. Auth policy modules have 100% statement/function/line coverage and 98.97% branch coverage; a permanent 95% gate covers these modules. All 76 enumerated token-contrast checks passed. Hosted CI runs these gates on task PRs.
+
+The live-setup follow-up adds twelve helper tests; all **497 unit/integration tests** pass, along with lint, formatting and type checks. This is automated-test evidence, separate from the pending live Entra verification.
+
+The private setup helper accepts one JSON line through stdin, validates identifiers/credential shape, preserves unrelated environment settings and the existing cookie secret, disables fixture login, and protects the replacement `.env` before writing it. Errors do not echo input. Development request-URL logging is disabled so callback codes and private search input are not written to Next's incoming-request log.
+
+The configured local server exposes only the Microsoft provider. Its outgoing authorization request uses the expected tenant/client, exact localhost callback, four requested scopes and S256 PKCE. A remote browser attempt ended with `ERR_CONNECTION_REFUSED` and returned no usable callback; no code exchange, Microsoft token validation or real-user session was verified by that attempt.
 
 ## Review groups
 
@@ -24,4 +30,4 @@ The change is split into focused commits under one task ID. No session/account m
 
 The user delegated the Chairman policy to established task-tool practice. [ClickUp permissions](https://help.clickup.com/hc/en-us/articles/6309221065495-Permissions-in-detail), [Planner assignment](https://support.microsoft.com/en-gb/planner/assign-people-to-tasks), and [Asana's official task schema](https://raw.githubusercontent.com/Asana/openapi/master/defs/asana_oas.yaml) support direct assignment without an executive-only approval gate. D-40 therefore gives managers/executives/admins the same explicit capability while preserving Mahamm's ordinary Inbox capture and due-date/notification rules. Actual creation/lifecycle behavior remains the task-service work.
 
-The added Arabic strings are developer-only provider/persona labels. Branded entry screens, app-wide route protection and product navigation remain P0-07. Real Entra registration, member claim configuration and initial admin object IDs require the authorized company admin session; Microsoft mailer/Graph delivery remains later work. No task lifecycle API or production deployment is introduced here.
+The added Arabic strings are developer-only provider/persona labels. Branded entry screens, app-wide route protection and product navigation remain P0-07. The authorized company session and app Overview identifiers are verified, and private local credentials are configured with fixture login off. Authoritative readback of the audience, callback, delegated scopes and member claim remains pending after conflicting automation reports; bootstrap identity and an actual member login still need verification. [Setup progress](setup-progress.md) records public identifiers and expected secret expiry. Microsoft mailer/Graph delivery remains later work. No task lifecycle API or production deployment is introduced here.
