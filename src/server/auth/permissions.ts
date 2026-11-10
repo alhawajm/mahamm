@@ -37,6 +37,7 @@ export type Action =
   | "stats.read"
   | "review.decide"
   | "template.edit"
+  | "preferences.update"
   | "admin.manage";
 
 type Resource = TaskResource | ProjectResource | UserTarget;
@@ -170,6 +171,8 @@ export function can(
       );
     case "template.edit":
       return actor.role === "MANAGER" || actor.role === "ADMIN";
+    case "preferences.update":
+      return userTarget(resource) && resource.userId === actor.id;
     case "admin.manage":
       return actor.role === "ADMIN";
     default:
