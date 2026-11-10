@@ -120,11 +120,11 @@ P0-02 uses Prisma **7.10.1**, its matching `@prisma/adapter-pg` and generated `p
 
 1. Register a **single-tenant** app in Entra ID ("Mahamm"). Redirect URI `https://<domain>/api/auth/callback/microsoft-entra-id` (+ localhost for dev). Delegated permissions: `openid profile email User.Read`.
 2. Env: `AUTH_SECRET`, `AUTH_MICROSOFT_ENTRA_ID_ID`, `AUTH_MICROSOFT_ENTRA_ID_SECRET`, `AUTH_MICROSOFT_ENTRA_ID_ISSUER=https://login.microsoftonline.com/<tenantId>/v2.0`.
-3. `signIn` callback: reject if the token's tenant id ≠ company tenant; upsert `User` by `oid`; reject `active = false` users.
-4. First admins come from env `ADMIN_EMAILS` (comma-separated) and are applied on first sign-in only.
+3. `signIn` callback: reject unless verified ID-token `iss`/`tid` match the company tenant, `oid` is valid and optional member claim `acct` is `0`; resolve/create `User` by `oid`; reject `active = false` users. Configure `acct` as an ID-token optional claim in Entra. Guest or missing-member claims fail closed (D-39).
+4. First admins must match both comma-separated `ADMIN_EMAILS` and immutable `ADMIN_MICROSOFT_OIDS`, on first sign-in only (D-39). Email is contact/display data, not an identity or authorization key. Existing app roles/profile/preferences are preserved; email collisions never link identities.
 5. Sessions: database or JWT, Codex's choice, but session must carry `userId`, `role`, `locale`, `theme`; role changes take effect on next request (re-read role server-side for permission checks, never trust the token alone).
 6. **Test mode:** a credentials provider exists only when `AUTH_TEST_MODE=1` **and** `NODE_ENV !== "production"`. A unit test asserts it is absent in production config.
-7. Avatars: initials in Phase 1; Microsoft profile photos (via Graph `/me/photo`, cached small) in Phase 2.
+7. Avatars: initials in Phase 1; Microsoft profile photos remain Phase 3 per D-17. Override Auth.js's default provider photo fetch so sign-in makes no Graph photo request.
 
 ---
 

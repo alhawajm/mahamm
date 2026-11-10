@@ -1,0 +1,66 @@
+import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
+import { loadEnvFile } from "node:process";
+import { defineConfig } from "@playwright/test";
+
+const localEnv = new URL("./.env", import.meta.url);
+if (existsSync(localEnv)) loadEnvFile(localEnv);
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+if (!databaseUrl)
+  throw new Error("TEST_DATABASE_URL is required for auth HTTP tests.");
+let testDatabase: URL;
+try {
+  testDatabase = new URL(databaseUrl);
+  if (!decodeURIComponent(testDatabase.pathname.slice(1)).endsWith("_test")) {
+    throw new Error("Invalid test database.");
+  }
+} catch {
+  throw new Error(
+    "Auth HTTP tests require a dedicated PostgreSQL database ending in _test.",
+  );
+}
+if (!["postgres:", "postgresql:"].includes(testDatabase.protocol)) {
+  throw new Error("TEST_DATABASE_URL must use PostgreSQL.");
+}
+
+const baseURL = "http://localhost:3104";
+
+export default defineConfig({
+  testDir: "./tests/auth",
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  forbidOnly: Boolean(process.env.CI),
+  timeout: 60_000,
+  outputDir: "test-results/auth",
+  reporter: process.env.CI
+    ? [
+        ["github"],
+        ["html", { open: "never", outputFolder: "playwright-report/auth" }],
+      ]
+    : "list",
+  // Do not retain CSRF tokens or session cookies in request traces.
+  use: { baseURL, trace: "off" },
+  projects: [{ name: "auth-api" }],
+  webServer: {
+    command: "pnpm exec next dev --hostname localhost --port 3104",
+    url: baseURL + "/api/auth/csrf",
+    reuseExistingServer: false,
+    timeout: 180_000,
+    env: {
+      NODE_ENV: "development",
+      AUTH_URL: baseURL,
+      AUTH_TEST_MODE: "1",
+      AUTH_SECRET: randomBytes(32).toString("hex"),
+      DATABASE_URL: databaseUrl,
+      DIRECT_URL: databaseUrl,
+      // This suite must never initialize real Microsoft/Graph sign-in.
+      AUTH_MICROSOFT_ENTRA_ID_ID: "",
+      AUTH_MICROSOFT_ENTRA_ID_SECRET: "",
+      AUTH_MICROSOFT_ENTRA_ID_ISSUER: "",
+      ADMIN_EMAILS: "",
+      ADMIN_MICROSOFT_OIDS: "",
+    },
+  },
+});

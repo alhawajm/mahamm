@@ -14,6 +14,7 @@ export default defineConfig({
       include: [
         "src/lib/**/*.ts",
         "src/server/services/**/*.ts",
+        "src/server/auth/{config,environment,identity,permissions,test-personas}.ts",
         "tools/design-guards.mjs",
         "tools/eslint-rules.mjs",
       ],
@@ -29,6 +30,12 @@ export default defineConfig({
           branches: 85,
           functions: 85,
           lines: 85,
+        },
+        "src/server/auth/**": {
+          statements: 95,
+          branches: 95,
+          functions: 95,
+          lines: 95,
         },
       },
     },

@@ -1,4 +1,8 @@
 {
+  "Auth": {
+    "developmentProvider": "شخصيات الاختبار",
+    "developmentPersona": "الشخصية التجريبية"
+  },
   "App": {
     "name": "مهام",
     "description": "عمل فريقك، واضح وفي وقته.",
