@@ -21,6 +21,7 @@ export function BrandWordmark({
         width={125}
         height={80}
         priority={priority}
+        fetchPriority={priority ? "high" : undefined}
         unoptimized
       />
       <Image
@@ -30,6 +31,7 @@ export function BrandWordmark({
         width={125}
         height={80}
         priority={priority}
+        fetchPriority={priority ? "high" : undefined}
         unoptimized
       />
     </span>
