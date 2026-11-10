@@ -270,6 +270,22 @@ for (const locale of ["en", "ar"] as const) {
       }
     });
     await page.goto("/");
+    // Finish a real client interaction/refresh before inserting DOM-only probes.
+    const appearance = page.locator("#preference-theme");
+    const theme = (await appearance.inputValue()) === "DARK" ? "LIGHT" : "DARK";
+    await appearance.selectOption(theme);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-theme-preference",
+      theme,
+    );
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-theme",
+      theme.toLowerCase(),
+    );
+    await expect(page.getByRole("status")).toHaveText(
+      locale === "ar" ? "تم الحفظ" : "Saved",
+    );
+    await expect(appearance).toBeEnabled();
     await page.evaluate(async () => {
       const sentence = document.createElement("p");
       sentence.id = "font-acceptance-sentence";
