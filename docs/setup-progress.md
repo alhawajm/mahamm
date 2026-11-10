@@ -6,7 +6,7 @@ Verified handoff for the authorized design, infrastructure preparation and initi
 
 The active project folder is now **`C:\Project\Mahamm`**. On 10 November the user requested copying the original Desktop checkout into the open workspace and continuing here. Git history and all 135 tracked/untracked project paths were copied and SHA-256 checked; the original folder remains intact as a point-in-time copy. Dependencies and generated output are rebuilt in this workspace. Local PostgreSQL continues using the same named Docker volume and loopback port 5433.
 
-P0-01 through P0-03 are merged with green scaffold/database/calendar CI. The [development guide](development.md) also covers the P0-04 authentication and permission foundation, verified by local fixture sign-in and isolated privacy tests. The application route remains a branded scaffold; no task lifecycle API, production service or real staff data has been introduced. See the task-specific validation notes for the current checks.
+P0-01 through P0-04 are merged. The [development guide](development.md) covers the scaffold, database, calendar and authentication/permission foundations, verified by their automated checks, local fixture sign-in and isolated privacy tests. Live company sign-in remains unverified. The application route remains a branded scaffold; no task lifecycle API or production service has been introduced. See the task-specific validation notes for the current checks.
 
 ## GitHub
 
@@ -37,9 +37,24 @@ An empty Railway project does not establish a production URL, Microsoft sign-in,
 
 ## Microsoft Entra and Outlook
 
-No Mahamm Entra application registration has been created yet. On 10 November the P0-04 application code/local tests are ready; a fresh check found no usable saved Microsoft session. Secure manual profile setup has been requested so the authorized company admin can sign in. Registration and live company-login verification remain pending that step. No credentials or temporary setup links are stored in this document.
+The authorized Raedat Microsoft session was accepted and the Mahamm registration's client/object IDs were verified on its Overview page on 10 November. This establishes the app's identity, not its saved authentication settings.
 
-The user asked why Microsoft setup is needed: Entra will let staff sign in using their company Microsoft accounts. A separate, mailbox-restricted mailer registration will later support Outlook notifications through Microsoft Graph. These are separate implementation steps; neither is configured at this checkpoint.
+| Item | Recorded state |
+|---|---|
+| Microsoft tenant domain | `raedat.online`; the brand website remains `raedat.bh` |
+| Directory (tenant) ID | `83699bad-90b4-492d-ae12-5b104a808c98` |
+| Application (client) ID | `f8a5a9bc-c5da-49db-a9d6-42dc385b0052` |
+| Application object ID | `c1cd67bf-92d5-4739-bc6a-f76a8951adaa` |
+| Local configuration | Real credentials stored privately in ignored `.env`; fixture sign-in is off |
+| Development secret | Expected expiry **9 May 2027**; the value is not recorded here |
+| Saved Entra settings | **Unverified**: conflicting browser-automation reports and no reliable full manifest export |
+| Real Microsoft sign-in | **Not yet verified** |
+
+Before treating company login as working, obtain authoritative readback of the single-tenant audience, localhost Web callback, the four expected delegated scopes and optional ID-token `acct` claim; confirm the approved user's bootstrap email/object ID and complete a real member login. See `development.md` for the required configuration. Private local values and automated fixture tests do not establish those live settings.
+
+The local outgoing sign-in request was checked for the expected tenant/client, callback, scopes and S256 PKCE, with only the Microsoft provider enabled. Remote browser verification ended with a connection-refused error and no usable callback. A local browser sign-in is still required; this attempt did not verify a Microsoft token or app session.
+
+Entra lets staff sign in using their company Microsoft accounts. The separate, mailbox-restricted mailer registration for Outlook notifications remains unconfigured P1-11 work. Production redirects and real-account deployment verification remain P0-08. No credentials, authentication codes or temporary setup links are stored in this document.
 
 ## Figma
 
@@ -68,9 +83,9 @@ Official Lucide SVG sources used for local design preparation are recorded under
 ## Remaining handoff
 
 - Complete the required design foundations, component states, and screen concepts; review both locales, both themes, phone and desktop layouts, and interaction targets.
-- Keep unresolved product behavior separate from the design preparation, especially executive assignment and member visibility of workload numbers.
+- Keep unresolved product behavior separate from the design preparation, including member visibility of workload numbers. Executive assignment is recorded in D-40.
 - Continue the build plan from the verified scaffold and database foundation; full design dependencies and product behavior questions remain for their affected tasks.
-- Configure Entra when implementing company login, and the separate Graph mailer when implementing Outlook delivery.
+- Verify the saved Entra configuration and real company login; configure the separate Graph mailer when implementing Outlook delivery.
 - Provision Railway services and prove backups/restoration in the deployment task, rather than treating the empty project as deployed infrastructure.
 
 Temporary sign-in links, browser profile identifiers, credentials, private keys, and client secrets are intentionally absent from this handoff.
