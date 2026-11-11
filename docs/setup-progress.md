@@ -16,6 +16,8 @@ P0-08 provides a healthy [hosted application](https://web-production-ba935f0e.up
 
 P0-09 adds the pure bilingual capture parser with original UTF-16 ranges, explicit identity/time context, unresolved reference candidates and calendar warnings. The user chose unresolved selection for competing people/projects (D-51) and highest priority for competing markers (D-52). [Parser validation](p0-09-validation.md) records tests and the performance gate; the task service and capture UI remain Phase 1 work. Full Phase 0 sign-off and unfinished Figma deliverables are separate from this parser milestone.
 
+The P0-07 follow-up responds to the owner's Add task feedback while preserving milestone order: unavailable capture is now plain status rather than an inert field or empty sheet. [Phase 0 review](phase-0-review.md) provides the component-review gate and fresh visual artifacts; [UX research](ux-method.md) documents the requested Double Diamond process, source provenance and future staff testing. P1-01 source work waits for the remaining foundation sign-off and its explicitly identified lifecycle policy decisions.
+
 ## GitHub
 
 | Item               | Verified state                                                                                                                                                                                                                                                           |

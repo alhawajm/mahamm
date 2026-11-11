@@ -20,6 +20,8 @@ The **P0-01 scaffold/CI, P0-02 database schema/seed, P0-03 time/clock, P0-04 aut
 
 **P0-09 adds the deterministic English/Arabic capture engine.** It returns inferred fields, exact source ranges, unresolved choices and weekend/holiday warnings without network calls or saving data. [Parser validation](docs/p0-09-validation.md) records the verbatim examples, extra cases and sub-millisecond benchmark (`pnpm check:capture`). The capture interface and task persistence remain P1-03/P1-01; this milestone does not replace the current route placeholders.
 
+The [Phase 0 foundation review](docs/phase-0-review.md) is the next gate before P1-01. Its P0-07 follow-up makes unavailable task entry explicit, provides updated shell images and adopts a [research-based Double Diamond loop](docs/ux-method.md). Staff usability sessions and owner sign-off are not inferred from automated checks. [P1-01 policy proposals](docs/p1-01-readiness.md) are prepared for the affected permission decisions.
+
 ## What's inside
 
 | File                                 | What it is                                                                                        | Who reads it                 |

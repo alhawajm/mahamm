@@ -69,6 +69,8 @@ Hand-off: share Figma links in the PR description; Codex implements from the Fig
 
 **Phase 0 gate:** all CI gates green; production deployed; backups proven; Mohamed signs off on the kitchen sink in both languages and themes.
 
+The [foundation review pack](phase-0-review.md) provides the local component library, eight-way shell images, capability map and evidence boundaries. Its publication does not itself record sign-off. [UX research and validation](ux-method.md) describes the Double Diamond loop used for subsequent UI milestones; [P1-01 readiness](p1-01-readiness.md) lists the unresolved lifecycle policies before implementation.
+
 ---
 
 ## Phase 1 · The core loop → **Tech team starts using it daily**

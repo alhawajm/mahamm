@@ -24,6 +24,8 @@ Rule for every screen: **one thing leads.** If you can't say in one sentence wha
 - Sheets slide up from the bottom for capture, plan, decline reasons, date pickers.
 - Minimum touch target 44 × 44 px.
 
+Foundation availability (D-53): until P1-03 connects working capture, the desktop capture area and phone center slot show a plain “coming soon” status. They are not a read-only field, disabled Add button or empty form. Capture shortcuts become available with the working capture flow; Welcome currently focuses My Day content.
+
 ### Keyboard shortcuts (desktop)
 | Key | Action |
 |---|---|
