@@ -32,7 +32,6 @@ export default defineRailway(() => {
     networking: { privateNetworkEndpoint: "postgres" },
     volumeMounts: { "/var/lib/postgresql/data": data },
     deploy: {
-      restartPolicyType: "ON_FAILURE",
       restartPolicyMaxRetries: 3,
       limitOverride: limit(512),
     },
@@ -55,7 +54,6 @@ export default defineRailway(() => {
     healthcheck: "/api/health",
     healthcheckTimeout: 120,
     deploy: {
-      restartPolicyType: "ON_FAILURE",
       restartPolicyMaxRetries: 3,
       limitOverride: limit(1024),
     },

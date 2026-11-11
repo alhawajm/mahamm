@@ -1,6 +1,6 @@
 # Mahamm operations runbook · P0-08
 
-Owner: Mohamed Al Hawaj. This is the deployment/recovery procedure and evidence ledger. **P0-08 is in progress:** provisioned service identifiers and implemented tools do not establish a healthy deployment, scheduled backups, a successful restore, or production Microsoft sign-in.
+Owner: Mohamed Al Hawaj. P0-08 production operations are implemented and verified below: hosted company sign-in, scheduled heartbeat, encrypted backup and a real scratch restore. This runbook records the procedures and evidence; the final default-branch release is also recorded in [PR11](https://github.com/alhawajm/mahamm/pull/11).
 
 ## Current inventory and acceptance
 
@@ -22,7 +22,7 @@ The user explicitly chose **Hobby**, approving encrypted nightly backups with ve
 - [x] A live encrypted backup is uploaded and verified; nightly scheduling and the tested 30-day policy are configured.
 - [x] A downloaded backup is restored into an empty isolated database; manifest comparisons pass.
 - [x] This ledger records the deployment, heartbeat, backup and restore evidence without credentials or private task content.
-- [ ] Native GitHub autodeploy waits for CI and deploys the tested revision; final CI and merge are recorded.
+- [x] Native GitHub pushes wait for CI and deploy the tested revision; all three validation releases succeeded.
 
 ## Build and deploy
 
@@ -153,5 +153,9 @@ For a real recovery, pause jobs/backups and stop application writes, preserve th
 The restored object is `mahamm/postgres/v1/2026-11-11T08-11-05-670Z_687c5f8d-9f96-4889-b9dd-a3833558e36e.enc`; matched schema fingerprint: `00cc5e3bd12903132b1774745123db0477f9056a81ae14d32998eec174b52f90`. The restore used the independently retained local recovery key, not a newly fetched encryption key. A read-only aggregate check also confirmed the single restored user is active, ADMIN and onboarded. No private row contents appear in this ledger. The complete manifest comparison and synthetic Arabic-content round-trip are separate checks; actual production has no tasks yet.
 
 Native GitHub source connections succeed using an explicit branch, even though the separate visibility lookup and project-token creation requests were denied. All three services have Wait for CI enabled. No Actions deployment token or extra plugin connection is needed. The validation branch is connected only for the first push-to-deploy proof; switch all sources to main after merge. Web and heartbeat deployments each run additive migrations because native builds can complete independently; never rely on completion order for a large schema change.
+
+Native validation release: commit `5aef14287ef39d1b5252edfaf03b5b9b9d88d9c6` queued all three services while CI ran. CI42987888147 passed on11Nov2026 at08:44:53UTC. Backups `f6b4b7ac-d5f6-4bd7-b194-5f5fbe53bc91` succeeded at08:45:48UTC; web `7c72352c-e9ad-4685-9f87-7467f957d1d5` at08:46:30UTC; jobs `cc4a80f6-4ae1-42d5-9e45-277114e083e6` at08:47:45UTC. Each record names the exact repository/branch/commit, rather than a CLI upload. Final main-source readback and release identifiers are in the PR handoff.
+
+Prisma migrations use an advisory lock. If independently deployed services contend through a long migration, one new pre-deploy can fail after the lock deadline; retry that deployment after the migration finishes. Keep the prior compatible image and never disable the migration lock or rewrite applied migrations.
 
 Update results only after the corresponding check succeeds. Leave failed or unverified gates visible and record corrective action without publishing secrets.

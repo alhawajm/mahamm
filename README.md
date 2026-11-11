@@ -16,7 +16,7 @@ The **P0-01 scaffold/CI, P0-02 database schema/seed, P0-03 time/clock, P0-04 aut
 
 **P0-07 adds the application shell and entry journey.** [Open Mahamm locally](http://localhost:3000/) during `pnpm dev`: company sign-in leads first-time users through language and appearance setup, then into the responsive navigation. Completed users return straight to My Day. [Validation and scope](docs/p0-07-validation.md) cover permission guards, onboarding persistence and the truthful route placeholders. Task creation, filtering and delivery remain their later milestones.
 
-**P0-08 has a working [hosted application](https://web-production-ba935f0e.up.railway.app), real company sign-in, five-minute heartbeat and verified encrypted-backup restoration.** The user retained Hobby; encrypted nightly dumps with 30-day retention replace Pro-only volume backups. Long account names now remain contained across phone/rail/sidebar layouts. [Operational evidence](docs/p0-08-validation.md) and the [runbook](docs/runbook.md) track final CI and native GitHub autodeploy verification; the milestone is not yet marked complete.
+**P0-08 has a working [hosted application](https://web-production-ba935f0e.up.railway.app), real company sign-in, five-minute heartbeat and verified encrypted-backup restoration.** The user retained Hobby; encrypted nightly dumps with 30-day retention replace Pro-only volume backups. Long account names now remain contained across phone/rail/sidebar layouts. [Operational evidence](docs/p0-08-validation.md) and the [runbook](docs/runbook.md) record verified operations and CI-gated native GitHub deployments. Final release identifiers are in PR11. The next build task is P0-09, the deterministic bilingual capture parser.
 
 ## What's inside
 

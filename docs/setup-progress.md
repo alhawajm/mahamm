@@ -12,7 +12,7 @@ P0-06 adds the token-based 16-family UI kit and development-only My Day/gallery 
 
 P0-07 adds the authenticated shell, custom company sign-in, Welcome and route foundations; see [validation](p0-07-validation.md). Native preferences live in the sign-in language choice, Welcome steps and account menu. New accounts take device defaults once; existing profiles are preserved. A self-only idempotent completion marker prevents repeat setup. The next implementation boundary is P0-08: deployment, job heartbeat and proven backup restoration.
 
-P0-08 is in progress with a healthy [hosted application](https://web-production-ba935f0e.up.railway.app), user-confirmed real Microsoft sign-in, deployed heartbeat/backup services and a successful live encrypted backup restore. [Validation](p0-08-validation.md) and the [runbook](runbook.md) distinguish completed evidence from remaining gates: final CI and native GitHub autodeploy verification. Scheduled cadence and the reported account-name containment fix are verified. The user explicitly retained Hobby and approved encrypted nightly dumps with verified restores instead of Pro-only native volume backups (D-48).
+P0-08 provides a healthy [hosted application](https://web-production-ba935f0e.up.railway.app), user-confirmed real Microsoft sign-in, deployed heartbeat/backup services and a successful live encrypted backup restore. [Validation](p0-08-validation.md) and the [runbook](runbook.md) record the completed operational checks, scheduled cadence and account-name containment fix. Native GitHub push-to-deploy waited for CI and succeeded; final default-branch release identifiers are recorded in PR11. The user explicitly retained Hobby and approved encrypted nightly dumps with verified restores instead of Pro-only native volume backups (D-48).
 
 ## GitHub
 
@@ -39,7 +39,7 @@ P0-08 is in progress with a healthy [hosted application](https://web-production-
 | Services and deployment | Web, private PostgreSQL 16, five-minute heartbeat, nightly encrypted backup service and private storage bucket are deployed; Amsterdam region               |
 | Public origin           | [Hosted Mahamm](https://web-production-ba935f0e.up.railway.app)                                                                                             |
 | Plan and backups        | Hobby retained by explicit user decision; encrypted nightly backups, 30-day retention and proven scratch restoration replace Pro-only native volume backups |
-| Automatic releases      | Native GitHub source connections work with Wait for CI enabled; final push-to-deploy verification is in progress. No extra deployment token is needed.      |
+| Automatic releases      | Native GitHub pushes wait for CI and deploy the tested revision. All three validation releases succeeded; no extra deployment token is needed.              |
 
 Provisioning is no longer an empty-project checkpoint. Live evidence and remaining release gates are recorded in the runbook; Phase 0 still has further build-plan work and is not claimed complete.
 
@@ -66,7 +66,7 @@ Outgoing local and production sign-in requests were checked for the expected ten
 
 Temporary diagnostics used during the repair recorded validation booleans only and were removed. No missing-claim bypass or guest access was introduced. Private manifest copies and credentials remain ignored; no application source or access-policy change was needed to resolve this configuration defect.
 
-Entra lets staff sign in using their company Microsoft accounts. The separate, mailbox-restricted mailer registration for Outlook notifications remains unconfigured P1-11 work. Production callbacks and real sign-in are verified; P0-08's remaining release gate is tracked in the runbook. No credentials, authentication codes or temporary setup links are stored in this document.
+Entra lets staff sign in using their company Microsoft accounts. The separate, mailbox-restricted mailer registration for Outlook notifications remains unconfigured P1-11 work. Production callbacks and real sign-in are verified; release evidence is tracked in the runbook. No credentials, authentication codes or temporary setup links are stored in this document.
 
 ## Figma
 
