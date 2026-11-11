@@ -80,6 +80,9 @@ jobs:
       - name: Run unit and database integration tests
         run: pnpm test
 
+      - name: Check capture performance
+        run: pnpm check:capture
+
       - name: Build production app
         run: pnpm build
 

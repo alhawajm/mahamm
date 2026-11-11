@@ -14,6 +14,8 @@ P0-07 adds the authenticated shell, custom company sign-in, Welcome and route fo
 
 P0-08 provides a healthy [hosted application](https://web-production-ba935f0e.up.railway.app), user-confirmed real Microsoft sign-in, deployed heartbeat/backup services and a successful live encrypted backup restore. [Validation](p0-08-validation.md) and the [runbook](runbook.md) record the completed operational checks, scheduled cadence and account-name containment fix. Native GitHub push-to-deploy waited for CI and succeeded; final default-branch release identifiers are recorded in PR11. The user explicitly retained Hobby and approved encrypted nightly dumps with verified restores instead of Pro-only native volume backups (D-48).
 
+P0-09 adds the pure bilingual capture parser with original UTF-16 ranges, explicit identity/time context, unresolved reference candidates and calendar warnings. The user chose unresolved selection for competing people/projects (D-51) and highest priority for competing markers (D-52). [Parser validation](p0-09-validation.md) records tests and the performance gate; the task service and capture UI remain Phase 1 work. Full Phase 0 sign-off and unfinished Figma deliverables are separate from this parser milestone.
+
 ## GitHub
 
 | Item               | Verified state                                                                                                                                                                                                                                                           |
