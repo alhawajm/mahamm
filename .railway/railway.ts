@@ -1,6 +1,7 @@
 import {
   bucket,
   defineRailway,
+  github,
   image,
   preserve,
   project,
@@ -9,6 +10,7 @@ import {
 } from "railway/iac";
 
 const region = "europe-west4-drams3a";
+const repo = "alhawajm/mahamm";
 const origin = "https://web-production-ba935f0e.up.railway.app";
 const limit = (memoryMB: number) => ({
   containers: { cpu: 1, memoryBytes: memoryMB * 1024 * 1024 },
@@ -45,6 +47,7 @@ export default defineRailway(() => {
     },
   });
   const web = service("web", {
+    source: github(repo, { branch: "main", checkSuites: true }),
     build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile" },
     replicas: { [region]: 1 },
     start: "pnpm start --hostname 0.0.0.0",
@@ -74,9 +77,11 @@ export default defineRailway(() => {
     },
   });
   const jobs = service("jobs", {
+    source: github(repo, { branch: "main", checkSuites: true }),
     build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile" },
     replicas: { [region]: 1 },
     start: "pnpm jobs:tick",
+    preDeploy: "pnpm db:migrate:deploy",
     deploy: {
       cronSchedule: "*/5 * * * *",
       restartPolicyType: "NEVER",
@@ -85,6 +90,7 @@ export default defineRailway(() => {
     env: { NODE_ENV: "production", DATABASE_URL: database.env.DATABASE_URL },
   });
   const backups = service("backups", {
+    source: github(repo, { branch: "main", checkSuites: true }),
     build: { builder: "DOCKERFILE", dockerfilePath: "infra/backup.Dockerfile" },
     replicas: { [region]: 1 },
     start: "node tools/backup-cli.mjs",
