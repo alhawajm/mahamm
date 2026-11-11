@@ -205,15 +205,6 @@ async function verifyShellPlaceholders(
       title: messages.Shell.notificationsTitle,
       description: messages.Shell.notificationsDescription,
     },
-    ...(width < 640
-      ? [
-          {
-            label: messages.Shell.captureLabel,
-            title: messages.Shell.captureTitle,
-            description: messages.Shell.captureDescription,
-          },
-        ]
-      : []),
   ];
   for (const placeholder of placeholders) {
     const trigger = page.getByRole("button", {
@@ -246,7 +237,7 @@ async function verifyShellPlaceholders(
     });
     await expect(navigation).toBeVisible();
     await expect(navigation.locator(":scope > a, :scope > button")).toHaveCount(
-      5,
+      4,
     );
     const more = page.getByRole("button", {
       name: messages.Shell.more,
@@ -264,37 +255,48 @@ async function verifyShellPlaceholders(
     await expect(dialog.locator('a[href="/overview"]')).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
-  } else {
-    const capture = page.locator("#shell-capture");
-    await expect(capture).toHaveAttribute("readonly", "");
-    await expect(capture).toHaveAttribute("aria-disabled", "true");
-    await expect(capture).toHaveAccessibleDescription(
-      messages.Shell.captureSoon,
-    );
-    await page.keyboard.press("n");
-    await expect(capture).toBeFocused();
-    for (const [code, key] of [
-      ["KeyN", "ى"],
-      ["Slash", "ظ"],
-    ]) {
-      await page.locator("#main-content").focus();
-      await page
-        .locator("#main-content")
-        .dispatchEvent("keydown", { code, key, bubbles: true });
-      await expect(capture).toBeFocused();
-    }
-    await page.locator("#main-content").focus();
-    await page.locator("#main-content").dispatchEvent("keydown", {
-      code: "Slash",
-      key: "?",
-      shiftKey: true,
-      bubbles: true,
-    });
-    await expect(page.locator("#main-content")).toBeFocused();
-    await page.keyboard.press("n");
-    await page.keyboard.type("an unsaved task");
-    await expect(capture).toHaveValue("");
   }
+  const availability = page.locator(
+    width < 640 ? "#phone-capture-availability" : "#shell-capture-availability",
+  );
+  await expect(availability).toBeVisible();
+  await expect(availability).not.toHaveAttribute("tabindex", /.*/);
+  await expect(
+    page.getByRole("button", {
+      name: messages.Shell.captureLabel,
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("textbox", {
+      name: messages.Shell.captureLabel,
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  if (width < 640) {
+    await expect(availability).toHaveAccessibleName(
+      messages.Shell.captureAvailability,
+    );
+    await expect(availability).toHaveAttribute("role", "note");
+    await expect(availability).toContainText(messages.Shell.captureLabel);
+    await expect(availability).toContainText(messages.Shell.captureSoonShort);
+  } else
+    await expect(availability).toContainText(
+      messages.Shell.captureAvailability,
+    );
+  // Unavailable capture must not create a dead keyboard destination.
+  const main = page.locator("#main-content");
+  await main.focus();
+  for (const [code, key] of [
+    ["KeyN", "n"],
+    ["KeyN", "ى"],
+    ["Slash", "/"],
+    ["Slash", "ظ"],
+  ]) {
+    await main.dispatchEvent("keydown", { code, key, bubbles: true });
+    await expect(main).toBeFocused();
+  }
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(writes).toEqual([]);
   expect(
     await page.evaluate(() =>
@@ -437,11 +439,7 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
               "#account-menu-trigger:visible, #phone-account-menu-trigger:visible",
             ),
           ).toBeVisible();
-          await expect(
-            page.locator(
-              width < 640 ? "#phone-capture-trigger" : "#shell-capture",
-            ),
-          ).toBeFocused();
+          await expect(page.locator("#main-content")).toBeFocused();
           const user = await database.user.findUniqueOrThrow({
             where: { id: SEED_IDS.users.ali },
             select: { onboardedAt: true, locale: true, theme: true },
@@ -472,7 +470,7 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
           await expectAccessible(page, locale);
           await captureReview(
             page,
-            "design/review/p0-07",
+            "design/review/phase-0",
             `my-day-${locale}-${theme.toLowerCase()}-${width < 640 ? "phone" : "desktop"}.png`,
           );
         });
@@ -615,11 +613,21 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
         if (width < 640) {
           await expect(sidebar).toBeHidden();
           await expect(more).toBeVisible();
-          await expect(page.locator("#shell-capture")).toBeHidden();
+          await expect(
+            page.locator("#shell-capture-availability"),
+          ).toBeHidden();
+          await expect(
+            page.locator("#phone-capture-availability"),
+          ).toBeVisible();
         } else {
           await expect(sidebar).toBeVisible();
           await expect(more).toBeHidden();
-          await expect(page.locator("#shell-capture")).toBeVisible();
+          await expect(
+            page.locator("#shell-capture-availability"),
+          ).toBeVisible();
+          await expect(
+            page.locator("#phone-capture-availability"),
+          ).toBeHidden();
           await expect(sidebar).toHaveCSS(
             "width",
             width < 1024 ? "64px" : "240px",

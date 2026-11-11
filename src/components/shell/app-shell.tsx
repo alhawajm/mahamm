@@ -1,17 +1,17 @@
 "use client";
 
-import { Bell, ChevronDown, Search, X } from "lucide-react";
+import { Bell, ChevronDown, FileText, Search, X } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import * as Direction from "radix-ui/direction";
 import * as Popover from "radix-ui/popover";
 import * as Tooltip from "radix-ui/tooltip";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { BrandWordmark } from "../brand-wordmark";
 import { PreferencesControls } from "../preferences-controls";
 import { usePreferences } from "../preferences-provider";
 import { Avatar } from "../ui/content";
-import { Button, Input } from "../ui/controls";
+import { Button } from "../ui/controls";
 import {
   FeaturePlaceholder,
   ShellHint,
@@ -129,8 +129,6 @@ export function AppShell({
 }: AppShellProps) {
   const t = useTranslations("Shell");
   const { preferences } = usePreferences();
-  const capture = useRef<HTMLInputElement>(null);
-  const helperId = useId();
   useEffect(() => {
     let requested = false;
     try {
@@ -139,38 +137,8 @@ export function AppShell({
     } catch {
       /* Entry still works without a transient focus hint. */
     }
-    if (requested) {
-      const target = window.matchMedia("(min-width: 640px)").matches
-        ? capture.current
-        : document.getElementById("phone-capture-trigger");
-      target?.focus({ preventScroll: true });
-    }
-  }, []);
-  useEffect(() => {
-    const focusCapture = (event: KeyboardEvent) => {
-      if (
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey ||
-        event.isComposing ||
-        !(event.code === "KeyN" || (event.code === "Slash" && !event.shiftKey))
-      )
-        return;
-      const target = event.target;
-      if (
-        target instanceof Element &&
-        target.closest(
-          'input, textarea, select, [contenteditable], [role="textbox"]',
-        )
-      )
-        return;
-      if (document.querySelector('[role="dialog"], [role="menu"]')) return;
-      if (!capture.current?.getClientRects().length) return;
-      event.preventDefault();
-      capture.current.focus();
-    };
-    document.addEventListener("keydown", focusCapture);
-    return () => document.removeEventListener("keydown", focusCapture);
+    if (requested)
+      document.getElementById("main-content")?.focus({ preventScroll: true });
   }, []);
 
   return (
@@ -197,20 +165,12 @@ export function AppShell({
                 <span>{t("productName")}</span>
               </div>
               <div className={styles.captureArea}>
-                <Input
-                  id="shell-capture"
-                  dir={preferences.locale === "ar" ? "rtl" : "ltr"}
-                  ref={capture}
-                  className={styles.captureInput}
-                  readOnly
-                  aria-disabled="true"
-                  aria-label={t("captureLabel")}
-                  aria-describedby={helperId}
-                  aria-keyshortcuts="N /"
-                  placeholder={t("capturePlaceholder")}
-                />
-                <p id={helperId} className={styles.captureHelp}>
-                  {t("captureSoon")}
+                <p
+                  id="shell-capture-availability"
+                  className={styles.captureAvailability}
+                >
+                  <FileText size={20} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{t("captureAvailability")}</span>
                 </p>
               </div>
               <div className={styles.topbarActions}>

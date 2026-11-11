@@ -47,17 +47,24 @@
   justify-content: center;
   block-size: var(--touch-min);
 }
-.captureCircle {
+.captureAvailability {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  inline-size: calc(var(--space-12) + var(--space-2));
-  block-size: calc(var(--space-12) + var(--space-2));
+  gap: var(--space-1);
+  min-inline-size: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: inherit;
+  text-align: center;
+  cursor: default;
+}
+.captureAvailability > svg {
   flex-shrink: 0;
-  margin-block-start: calc(var(--space-3) * -1);
-  border-radius: var(--radius-full);
-  color: var(--color-on-accent);
-  background: var(--color-accent-fill);
+}
+.captureSoon {
+  font-weight: var(--weight-medium);
 }
 .badge {
   display: inline-flex;
