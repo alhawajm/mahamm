@@ -26,6 +26,7 @@ The eight-combination J1 matrix covers English/Arabic, light/dark, 375 px/1440 p
 - Authentication suite: 37 cases pass, including 19 J1 cases and the existing preference/session coverage.
 - Component gallery/preview regression suite: 56 cases pass. Together the three browser/API suites contain 141 cases.
 - The complete browser gates run 100 axe scans across entry, shell and component states, with zero violations.
+- CI exposed an accessibility audit racing the separately streamed translated document title after a preference refresh. J1 now waits for the exact expected title and settled Welcome state before auditing; every axe rule remains enabled, so a missing or incorrect title still fails explicitly.
 - Eight My Day shell images were reviewed in `design/review/p0-07`. Welcome review captures remain ignored local artifacts. The Arabic desktop capture alignment was corrected and both Arabic desktop J1 cases rerun successfully; all four desktop J1 cases also pass after checking physical keyboard shortcuts with Arabic key values.
 
 ## File groups

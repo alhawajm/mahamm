@@ -112,6 +112,15 @@ async function expectStep(page: Page, step: number) {
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("");
 }
 
+async function expectAccessible(page: Page, locale: "en" | "ar") {
+  // Next streams translated metadata separately from preference refreshes.
+  // Audit the settled document, including its exact title, without relaxing axe.
+  await expect(page).toHaveTitle((locale === "ar" ? ar : en).App.name, {
+    timeout: refreshTimeout,
+  });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+}
+
 async function captureReview(page: Page, folder: string, name: string) {
   if (process.env.UPDATE_SHELL_SNAPSHOTS !== "1") return;
   const directory = resolve(folder);
@@ -222,7 +231,7 @@ async function verifyShellPlaceholders(
     await expect(dialog.locator("input, textarea, select")).toHaveCount(0);
     await expect(dialog.getByRole("button")).toHaveCount(1);
     if (placeholder.label === messages.Shell.search)
-      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      await expectAccessible(page, locale);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
@@ -354,9 +363,7 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
           await page.locator("#test-persona").selectOption("ali");
           await page.locator("#test-sign-in").click();
           await expectStep(page, 1);
-          expect((await new AxeBuilder({ page }).analyze()).violations).toEqual(
-            [],
-          );
+          await expectAccessible(page, startLocale);
           // Existing profile preferences take precedence over stale device choices.
           await expect(page.locator("#preference-language")).toHaveValue(
             startLocale,
@@ -380,15 +387,17 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
           await expect(page.locator("#preference-theme")).toBeEnabled({
             timeout: refreshTimeout,
           });
+          await expect(page.locator("#welcome-step")).toHaveAttribute(
+            "aria-busy",
+            "false",
+          );
           await expect(page.locator("#welcome-theme-preview")).toBeVisible();
           await captureReview(
             page,
             "design/.local/p0-07-entry",
             `welcome-${locale}-${theme.toLowerCase()}-${width < 640 ? "phone" : "desktop"}.png`,
           );
-          expect((await new AxeBuilder({ page }).analyze()).violations).toEqual(
-            [],
-          );
+          await expectAccessible(page, locale);
           await page.locator("#welcome-back").click();
           await expectStep(page, 1);
           await expect(page.locator("#welcome-heading")).toBeFocused();
@@ -409,9 +418,7 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
               Reflect.get(window, "__mahammPermissionRequests"),
             ),
           ).toBe(0);
-          expect((await new AxeBuilder({ page }).analyze()).violations).toEqual(
-            [],
-          );
+          await expectAccessible(page, locale);
           const finish = page.waitForResponse(
             (response) =>
               new URL(response.url()).pathname === completionPath &&
@@ -459,9 +466,7 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
           ).toBe(true);
           expect(pageErrors).toEqual([]);
           await verifyShellPlaceholders(page, width, locale);
-          expect((await new AxeBuilder({ page }).analyze()).violations).toEqual(
-            [],
-          );
+          await expectAccessible(page, locale);
           await captureReview(
             page,
             "design/review/p0-07",
