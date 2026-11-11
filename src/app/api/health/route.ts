@@ -7,8 +7,9 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   let health: HealthStatus = { status: "unavailable" };
   try {
-    const { db } = await import("../../../server/db");
-    health = await getHealth(db);
+    const { getHealthDatabase } =
+      await import("../../../server/health-database");
+    health = await getHealth(getHealthDatabase());
   } catch {
     // Missing configuration and connection errors have the same public response.
   }

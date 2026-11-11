@@ -7,18 +7,17 @@ import {
 describe("database-backed public readiness", () => {
   test("probes connectivity with a parameter-free SELECT rather than reading company data", async () => {
     const query = vi.fn().mockResolvedValue([{ "?column?": 1 }]);
-    const database = { $queryRaw: query } as unknown as HealthDatabase;
+    const database: HealthDatabase = { check: query };
     expect(await getHealth(database)).toEqual({ status: "ok" });
-    const call = query.mock.calls[0];
-    expect(call).toHaveLength(1);
-    expect([...call[0]]).toEqual(["SELECT 1"]);
+    expect(query).toHaveBeenCalledOnce();
+    expect(query).toHaveBeenCalledWith();
   });
   test("reveals no database details when the connectivity probe fails", async () => {
     const query = vi
       .fn()
       .mockRejectedValue(new Error("private PostgreSQL connection details"));
-    expect(
-      await getHealth({ $queryRaw: query } as unknown as HealthDatabase),
-    ).toEqual({ status: "unavailable" });
+    expect(await getHealth({ check: query })).toEqual({
+      status: "unavailable",
+    });
   });
 });

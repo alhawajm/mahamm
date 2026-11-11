@@ -5,11 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { PrismaClient } from "../../src/generated/prisma/client";
 import { fixedClock } from "../../src/lib/clock";
 import { tick } from "../../src/server/jobs/tick";
 import { getHealth } from "../../src/server/services/health";
+import { createHealthDatabase } from "../../src/server/health-database";
+
+vi.mock("server-only", () => ({}));
 
 function requireTestDatabase(): string {
   const value = process.env.TEST_DATABASE_URL;
@@ -30,6 +33,7 @@ function requireTestDatabase(): string {
   return value;
 }
 const connectionString = requireTestDatabase();
+const healthDatabase = createHealthDatabase(connectionString);
 const database = new PrismaClient({
   adapter: new PrismaPg({ connectionString, connectionTimeoutMillis: 5000 }),
   log: [],
@@ -52,6 +56,7 @@ beforeAll(async () => {
   await database.$queryRaw`SELECT 1`;
 }, 30_000);
 afterAll(async () => {
+  await healthDatabase.close();
   await database.$disconnect();
   rmdirSync(cwd);
 });
@@ -74,7 +79,7 @@ async function isolatedHeartbeats(work: () => Promise<void>) {
 
 describe("real PostgreSQL scheduler and health", () => {
   test("reports readiness through a real read-only database probe", async () => {
-    expect(await getHealth(database)).toEqual({ status: "ok" });
+    expect(await getHealth(healthDatabase)).toEqual({ status: "ok" });
   });
   test("overlapping ticks create exactly one successful heartbeat and preserve it on retry", async () => {
     await isolatedHeartbeats(async () => {

@@ -4,13 +4,17 @@ import type { getHealth } from "../../src/server/services/health";
 
 const dependencies = vi.hoisted(() => ({
   getHealth: vi.fn<typeof getHealth>(),
+  getHealthDatabase: vi.fn(() => ({})),
 }));
 vi.mock("../../src/server/services/health", () => ({
   getHealth: dependencies.getHealth,
 }));
-vi.mock("../../src/server/db", () => ({ db: {} }));
+vi.mock("../../src/server/health-database", () => ({
+  getHealthDatabase: dependencies.getHealthDatabase,
+}));
 beforeEach(() => {
   dependencies.getHealth.mockReset().mockResolvedValue({ status: "ok" });
+  dependencies.getHealthDatabase.mockReset().mockReturnValue({});
 });
 describe("anonymous health GET", () => {
   test("returns uncached readiness only after the database probe succeeds", async () => {
@@ -29,11 +33,12 @@ describe("anonymous health GET", () => {
     expect(await response.json()).toEqual({ status: "unavailable" });
   });
   test("sanitizes unexpected initialization failures without stack or credentials", async () => {
-    dependencies.getHealth.mockRejectedValue(
-      new Error("private credentials and query details"),
-    );
+    dependencies.getHealthDatabase.mockImplementation(() => {
+      throw new Error("private credentials and query details");
+    });
     const response = await GET();
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ status: "unavailable" });
+    expect(dependencies.getHealth).not.toHaveBeenCalled();
   });
 });
