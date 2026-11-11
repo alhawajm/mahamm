@@ -6,7 +6,7 @@ import en from "../../messages/en.json" with { type: "json" };
 
 for (const locale of ["en", "ar"] as const) {
   for (const theme of ["light", "dark"] as const) {
-    test(`${locale} / ${theme}: branded, accessible scaffold`, async ({
+    test(`${locale} / ${theme}: branded, accessible public sign-in`, async ({
       context,
       page,
     }) => {
@@ -17,7 +17,7 @@ for (const locale of ["en", "ar"] as const) {
       ]);
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
-      const response = await page.goto("/");
+      const response = await page.goto("/sign-in");
 
       expect(response?.status()).toBe(200);
       await expect(page.locator("html")).toHaveAttribute("lang", locale);
@@ -33,6 +33,11 @@ for (const locale of ["en", "ar"] as const) {
       await expect(
         page.getByRole("img", { name: messages.App.brand }),
       ).toBeVisible();
+      await expect(page.locator("#preference-language")).toHaveValue(locale);
+      await expect(page.locator("#preference-theme")).toHaveCount(0);
+      await expect(
+        page.locator('input[type="email"], input[type="password"]'),
+      ).toHaveCount(0);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,

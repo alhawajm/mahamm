@@ -38,12 +38,7 @@ async function expectPreferences(
   await expect(
     page.getByRole("combobox", { name: labels[locale].language, exact: true }),
   ).toHaveValue(locale);
-  await expect(
-    page.getByRole("combobox", {
-      name: labels[locale].appearance,
-      exact: true,
-    }),
-  ).toHaveValue(theme);
+  await expect(page.locator("#preference-theme")).toHaveCount(0);
   await expect(page.locator("html")).toHaveCSS(
     "background-color",
     backgrounds[effective],
@@ -52,18 +47,17 @@ async function expectPreferences(
 
 for (const locale of ["en", "ar"] as const) {
   for (const theme of ["SYSTEM", "LIGHT", "DARK"] as const) {
-    test(`${locale} / ${theme}: anonymous preferences persist and remain accessible`, async ({
+    test(`${locale} / ${theme}: public language persists with device appearance and remains accessible`, async ({
       baseURL,
       context,
       page,
     }) => {
       const origin = requireOrigin(baseURL);
-      const initial: Theme = theme === "SYSTEM" ? "LIGHT" : "SYSTEM";
       const system = theme === "DARK" ? "light" : "dark";
       await page.emulateMedia({ colorScheme: system });
       await context.addCookies([
         { name: "NEXT_LOCALE", value: locale, url: origin },
-        { name: "MAHAMM_THEME", value: initial.toLowerCase(), url: origin },
+        { name: "MAHAMM_THEME", value: theme.toLowerCase(), url: origin },
       ]);
       const errors: string[] = [];
       let preferenceRequests = 0;
@@ -73,13 +67,10 @@ for (const locale of ["en", "ar"] as const) {
           preferenceRequests++;
         }
       });
-      await page.goto("/");
-      await page
-        .getByRole("combobox", {
-          name: labels[locale].appearance,
-          exact: true,
-        })
-        .selectOption(theme);
+      await page.goto("/sign-in");
+      const language = page.locator("#preference-language");
+      await language.selectOption(locale === "ar" ? "en" : "ar");
+      await language.selectOption(locale);
       const effective = theme === "SYSTEM" ? system : theme.toLowerCase();
       if (effective !== "light" && effective !== "dark") {
         throw new Error("Unexpected effective theme in browser fixture.");
@@ -88,10 +79,14 @@ for (const locale of ["en", "ar"] as const) {
       await expect
         .poll(async () => {
           const cookies = await context.cookies(origin);
-          return cookies.find((cookie) => cookie.name === "MAHAMM_THEME")
-            ?.value;
+          return cookies.find((cookie) => cookie.name === "NEXT_LOCALE")?.value;
         })
-        .toBe(theme.toLowerCase());
+        .toBe(locale);
+      expect(
+        (await context.cookies(origin)).find(
+          (cookie) => cookie.name === "MAHAMM_THEME",
+        )?.value,
+      ).toBe(theme.toLowerCase());
       await page.reload();
       await expectPreferences(page, locale, theme, effective);
       expect(preferenceRequests).toBe(0);
@@ -101,7 +96,7 @@ for (const locale of ["en", "ar"] as const) {
         ),
       ).toBe(true);
       expect(errors).toEqual([]);
-      for (const id of ["preference-language", "preference-theme"]) {
+      for (const id of ["preference-language"]) {
         const target = await page.locator(`#${id}`).boundingBox();
         expect(target).not.toBeNull();
         expect(target?.width).toBeGreaterThanOrEqual(44);
@@ -113,12 +108,12 @@ for (const locale of ["en", "ar"] as const) {
   }
 }
 
-test("language and appearance work by keyboard without losing focus", async ({
+test("public language works by keyboard without losing focus", async ({
   baseURL,
   context,
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/sign-in");
   const language = page.locator("#preference-language");
   await language.focus();
   await page.keyboard.press("End");
@@ -149,30 +144,32 @@ test("language and appearance work by keyboard without losing focus", async ({
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   await expect(language).toBeFocused();
 
-  const appearance = page.locator("#preference-theme");
-  await appearance.focus();
-  await page.keyboard.press("End");
-  await page.keyboard.press("Enter");
-  await expect(appearance).toHaveValue("DARK");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(appearance).toBeFocused();
+  await expect(page.locator("#preference-theme")).toHaveCount(0);
 });
 
 test("System follows live OS changes while explicit appearance remains fixed", async ({
+  baseURL,
+  context,
   page,
 }) => {
+  const origin = requireOrigin(baseURL);
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/");
-  await page.locator("#preference-theme").selectOption("SYSTEM");
+  await page.goto("/sign-in");
   await expectPreferences(page, "en", "SYSTEM", "light");
   await page.emulateMedia({ colorScheme: "dark" });
   await expectPreferences(page, "en", "SYSTEM", "dark");
-  await page.locator("#preference-theme").selectOption("LIGHT");
+  await context.addCookies([
+    { name: "MAHAMM_THEME", value: "light", url: origin },
+  ]);
+  await page.reload();
   await expectPreferences(page, "en", "LIGHT", "light");
   await page.emulateMedia({ colorScheme: "light" });
   await page.emulateMedia({ colorScheme: "dark" });
   await expectPreferences(page, "en", "LIGHT", "light");
-  await page.locator("#preference-theme").selectOption("DARK");
+  await context.addCookies([
+    { name: "MAHAMM_THEME", value: "dark", url: origin },
+  ]);
+  await page.reload();
   await page.emulateMedia({ colorScheme: "light" });
   await expectPreferences(page, "en", "DARK", "dark");
 });
@@ -227,7 +224,7 @@ for (const preference of ["SYSTEM", "LIGHT", "DARK"] as const) {
     await page.route(/\/_next\/static\/.*\.js(?:\?|$)/, (route) =>
       route.abort(),
     );
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto("/sign-in", { waitUntil: "domcontentloaded" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", expected);
     await expect(page.locator("html")).toHaveCSS(
       "background-color",
@@ -269,23 +266,17 @@ for (const locale of ["en", "ar"] as const) {
         externalFonts.push(new URL(request.url()).origin);
       }
     });
-    await page.goto("/");
+    await page.goto("/sign-in");
     // Finish a real client interaction/refresh before inserting DOM-only probes.
-    const appearance = page.locator("#preference-theme");
-    const theme = (await appearance.inputValue()) === "DARK" ? "LIGHT" : "DARK";
-    await appearance.selectOption(theme);
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-theme-preference",
-      theme,
-    );
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-theme",
-      theme.toLowerCase(),
-    );
+    const language = page.locator("#preference-language");
+    await language.selectOption(locale === "en" ? "ar" : "en");
+    await expect(language).toBeEnabled();
+    await language.selectOption(locale);
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
     await expect(page.getByRole("status")).toHaveText(
       locale === "ar" ? "تم الحفظ" : "Saved",
     );
-    await expect(appearance).toBeEnabled();
+    await expect(language).toBeEnabled();
     await page.evaluate(async () => {
       const sentence = document.createElement("p");
       sentence.id = "font-acceptance-sentence";
@@ -340,14 +331,19 @@ for (const locale of ["en", "ar"] as const) {
 }
 
 test("wordmarks follow appearance without mirroring the brand", async ({
+  baseURL,
+  context,
   page,
 }) => {
-  await page.goto("/");
-  await page.locator("#preference-theme").selectOption("LIGHT");
+  await context.addCookies([
+    { name: "MAHAMM_THEME", value: "system", url: requireOrigin(baseURL) },
+  ]);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/sign-in");
   await expect(page.locator(".brand-wordmark--light")).toBeVisible();
   await expect(page.locator(".brand-wordmark--dark")).toBeHidden();
   await page.locator("#preference-language").selectOption("ar");
-  await page.locator("#preference-theme").selectOption("DARK");
+  await page.emulateMedia({ colorScheme: "dark" });
   const wordmark = page.locator(".brand-wordmark--dark");
   await expect(wordmark).toBeVisible();
   await expect(page.locator(".brand-wordmark--light")).toBeHidden();
