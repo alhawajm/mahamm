@@ -2,7 +2,7 @@
 
 An in-house, bilingual (Arabic/English) task tool for Raedat's ten-person team, in Raedat's brand, designed so that **nothing silently piles up**. This package is everything Codex and your design team need to build it.
 
-## Preparation checkpoint · 10 November 2026
+## Preparation checkpoint · 11 November 2026
 
 Name and app fonts are confirmed: **Mahamm · مهام**, **Tajawal + Montserrat**. Design preparation has begun for a simple interface aimed at staff with little technical experience.
 
@@ -13,6 +13,8 @@ Name and app fonts are confirmed: **Mahamm · مهام**, **Tajawal + Montserrat
 The **P0-01 scaffold/CI, P0-02 database schema/seed, P0-03 time/clock, P0-04 authentication/permissions, and P0-05 language/fonts/theme foundations are implemented**. Follow [development setup](docs/development.md) to install, migrate and seed local Postgres, and run the app/checks. Validation notes cover the [database](docs/p0-02-validation.md), [calendar](docs/p0-03-validation.md), [authentication](docs/p0-04-validation.md), and [presentation preferences](docs/p0-05-validation.md). Real company Microsoft sign-in and the approved active ADMIN bootstrap are verified locally. Language and appearance now switch live and persist to the signed-in profile; anonymous choices stay on the device. Task services, product screens and deployment remain their named build-plan tasks. Figma's Starter tool allowance was reached after the foundation/component work; local review continues under D-43. D-01/D-02 remain in progress.
 
 **P0-06 adds the reusable UI kit**, with its [validation record](docs/p0-06-validation.md). During `pnpm dev`, open [My Day component preview](http://localhost:3000/dev/preview) or [component gallery](http://localhost:3000/dev/components). Both support English/Arabic and light/dark; their examples stay in browser memory and both routes return 404 in production. The app shell and entry screens are next in P0-07.
+
+**P0-07 adds the application shell and entry journey.** [Open Mahamm locally](http://localhost:3000/) during `pnpm dev`: company sign-in leads first-time users through language and appearance setup, then into the responsive navigation. Completed users return straight to My Day. [Validation and scope](docs/p0-07-validation.md) cover permission guards, onboarding persistence and the truthful route placeholders. Task creation, filtering and delivery remain their later milestones.
 
 ## What's inside
 

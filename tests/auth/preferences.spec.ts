@@ -108,6 +108,13 @@ async function expectPreferences(page: Page, locale: Locale, theme: Theme) {
     "data-theme-preference",
     theme,
   );
+  if (!(await page.locator("#preference-language").isVisible())) {
+    await page
+      .locator(
+        "#account-menu-trigger:visible, #phone-account-menu-trigger:visible",
+      )
+      .click();
+  }
   await expect(
     page.getByRole("combobox", { name: labels[locale].language, exact: true }),
   ).toHaveValue(locale);
@@ -297,6 +304,40 @@ test.describe("self-only profile preferences through isolated fixture sign-in", 
     await expect(page.locator("#preference-language")).toHaveValue("en");
     await expectPreferences(page, "en", "LIGHT");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  });
+
+  test("account-menu appearance supports keyboard, live System changes and explicit overrides", async ({
+    context,
+    page,
+  }) => {
+    await database.user.update({
+      where: { id: SEED_IDS.users.ali },
+      data: { locale: "en", theme: "SYSTEM" },
+    });
+    await page.emulateMedia({ colorScheme: "light" });
+    await signIn(context.request);
+    await page.goto("/");
+    await expectPreferences(page, "en", "SYSTEM");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const appearance = page.locator("#preference-theme");
+    await appearance.focus();
+    const save = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === preferencePath &&
+        response.request().method() === "PATCH",
+    );
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    expect((await save).status()).toBe(200);
+    await expect(appearance).toHaveValue("DARK");
+    await expect(appearance).toBeEnabled({ timeout: refreshTimeout });
+    await expect(appearance).toBeFocused();
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    expect(await preferences(SEED_IDS.users.ali)).toMatchObject({
+      theme: "DARK",
+    });
   });
 
   for (const locale of ["en", "ar"] as const) {

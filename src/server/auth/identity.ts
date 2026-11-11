@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { Prisma } from "../../generated/prisma/client";
 import type { Clock } from "../../lib/clock";
+import type { Preferences } from "../../lib/preferences";
 
 const guidSchema = z
   .string()
@@ -62,6 +63,7 @@ export async function resolveMicrosoftIdentity(
   claims: unknown,
   policy: IdentityPolicy,
   clock: Clock,
+  defaults: Preferences = { locale: "en", theme: "SYSTEM" },
 ): Promise<SessionIdentity | null> {
   const tenant = guidSchema.safeParse(policy.tenantId.trim());
   const profile = microsoftClaimsSchema.safeParse(claims);
@@ -110,6 +112,8 @@ export async function resolveMicrosoftIdentity(
         email,
         nameEn: name || email,
         role: emailApproved && oidApproved ? "ADMIN" : "MEMBER",
+        locale: defaults.locale,
+        theme: defaults.theme,
         createdAt: instant,
         updatedAt: instant,
       },

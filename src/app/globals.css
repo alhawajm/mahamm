@@ -271,6 +271,10 @@
   font-size: var(--text-sm);
 }
 
+.preferences-controls[data-single-field] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .preference-field select {
   inline-size: 100%;
   padding-inline: var(--space-3);

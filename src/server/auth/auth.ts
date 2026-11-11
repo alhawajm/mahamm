@@ -1,6 +1,8 @@
 import "server-only";
 import NextAuth from "next-auth";
+import { cookies, headers } from "next/headers";
 import { systemClock } from "../../lib/clock";
+import { resolvePreferences } from "../../lib/preferences";
 import { createAuthConfig } from "./config";
 import { readAuthEnvironment } from "./environment";
 import { getActiveIdentity, resolveMicrosoftIdentity } from "./identity";
@@ -13,11 +15,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth(
   createAuthConfig(environment, {
     async resolveMicrosoft(profile) {
       if (!environment.microsoft) return null;
+      const [jar, requestHeaders] = await Promise.all([cookies(), headers()]);
+      const defaults = resolvePreferences({
+        localeCookie: jar.get("NEXT_LOCALE")?.value,
+        themeCookie: jar.get("MAHAMM_THEME")?.value,
+        acceptLanguage: requestHeaders.get("accept-language"),
+      });
       return resolveMicrosoftIdentity(
         await database(),
         profile,
         environment.microsoft,
         systemClock,
+        defaults,
       );
     },
     async getActiveIdentity(id) {

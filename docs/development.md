@@ -115,6 +115,12 @@ The [first dependency-update run](https://github.com/alhawajm/mahamm/actions/run
 
 ## Separate design preview
 
+P0-07's actual entry is `http://localhost:3000/`. Anonymous visitors reach `/sign-in`; first-time users reach `/welcome`, and completed users get the application shell. The main app uses real authentication; existing Microsoft registration/credentials are unchanged. In isolated nonproduction `AUTH_TEST_MODE=1` only, the sign-in page exposes Ali/Sara fixture choices. The production config never exposes this UI/provider.
+
+The shell provides actual navigation and self-scoped Inbox/pin data. Task editors, search and notification behavior remain later work. The language/theme controls moved from the temporary scaffold into S01/Welcome/account preferences; old preference tests now exercise those real entry points. Use `pnpm e2e:auth` for the full fixture J1 and role suite (separate `_test` database; no simultaneous unit DB tests).
+
+Opt-in `UPDATE_SHELL_SNAPSHOTS=1` with the J1 auth spec refreshes My Day images under `design/review/p0-07` and saves temporary Welcome review images under ignored `design/.local/p0-07-entry`. Normal checks do not rewrite snapshots. Persistent Turbopack development caching is disabled for reliable structural edits; production build caching remains enabled.
+
 The implemented UI kit is available during `pnpm dev` at `http://localhost:3000/dev/components`, with a small My Day composition at `/dev/preview`. These routes return 404 in production. Their language/theme controls are temporary browser state and never update a staff profile; task examples never call an API or database. Run their eight-way locale/theme/viewport interaction matrix with `pnpm e2e:gallery`. Close other Next dev servers before running the production build/e2e checks; the gallery runner reuses the local server, while CI starts its own anonymous development server.
 
 To deliberately refresh the committed My Day review snapshots, set `UPDATE_UI_SNAPSHOTS=1` and run `pnpm exec playwright test --config playwright.gallery.config.ts tests/gallery/preview.spec.ts`. These are human review artifacts from the local Chromium/font environment, not cross-platform pixel baselines. Normal tests do not rewrite them.

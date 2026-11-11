@@ -19,15 +19,13 @@ for (const locale of ["en", "ar"] as const) {
       await route.continue();
     });
     try {
-      await page.goto("/", { waitUntil: "commit" });
+      await page.goto("/sign-in", { waitUntil: "commit" });
       const language = page.locator("#preference-language");
-      const appearance = page.locator("#preference-theme");
       await expect(language).toBeVisible();
       await expect(language).toBeDisabled();
-      await expect(appearance).toBeDisabled();
+      await expect(page.locator("#preference-theme")).toHaveCount(0);
       release();
       await expect(language).toBeEnabled();
-      await expect(appearance).toBeEnabled();
       const target = locale === "en" ? "ar" : "en";
       await language.focus();
       await language.selectOption(target);
