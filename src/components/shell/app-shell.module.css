@@ -1,0 +1,200 @@
+.shell {
+  display: flex;
+  min-block-size: 100dvh;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+.workspace {
+  flex: 1;
+  min-inline-size: 0;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-block-size: calc(var(--space-16) + var(--space-4));
+  padding: var(--space-3) var(--space-4);
+  border-block-end: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.phoneBrand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.phoneWordmark {
+  inline-size: var(--space-12);
+  block-size: auto;
+}
+.phoneWordmark img {
+  inline-size: 100%;
+  block-size: auto;
+}
+.captureArea {
+  display: none;
+}
+.topbarActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.topbarActions > button {
+  inline-size: var(--touch-min);
+}
+.topbarActions > button > span {
+  padding-inline: 0;
+}
+.main {
+  max-inline-size: var(--content-max);
+  margin-inline: auto;
+  padding: var(--space-6) var(--space-4)
+    calc(var(--space-16) + var(--space-12) + env(safe-area-inset-bottom));
+  outline: none;
+}
+.skipLink {
+  position: fixed;
+  z-index: 100;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  transform: translateY(-200%);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+.skipLink:focus {
+  transform: translateY(0);
+}
+.accountTrigger {
+  inline-size: var(--touch-min);
+  min-inline-size: var(--touch-min);
+}
+.accountTrigger > span {
+  gap: var(--space-2);
+  padding-inline: 0;
+  max-inline-size: 100%;
+}
+.accountName {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.accountChevron {
+  display: none;
+}
+.accountContent {
+  z-index: 70;
+  inline-size: calc(var(--space-16) * 5);
+  max-inline-size: calc(100vw - var(--space-8));
+  max-block-size: var(--radix-popover-content-available-height);
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-2);
+}
+.accountHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.accountHeader h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+.accountDescription {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+.signOut {
+  inline-size: 100%;
+  margin-block-start: var(--space-2);
+}
+.error {
+  margin-block: var(--space-3) 0;
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+@media (min-width: 40rem) {
+  .phoneBrand,
+  .phoneAccount {
+    display: none;
+  }
+  .captureArea {
+    display: grid;
+    flex: 1;
+    gap: var(--space-1);
+    max-inline-size: calc(var(--space-16) * 12);
+  }
+  .captureInput {
+    background: var(--color-surface-2);
+  }
+  .captureHelp {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+  }
+  .topbar {
+    padding-inline: var(--space-6);
+  }
+  .main {
+    padding: var(--space-8) var(--space-6);
+  }
+}
+@media (min-width: 64rem) {
+  .topbar {
+    padding-inline: var(--space-8);
+  }
+  .main {
+    padding-inline: var(--space-8);
+  }
+  :global(aside:not([data-collapsed])) .accountTrigger {
+    inline-size: 100%;
+  }
+  :global(aside:not([data-collapsed])) .accountTrigger > span {
+    inline-size: 100%;
+    padding-inline: var(--space-2);
+  }
+  :global(aside:not([data-collapsed])) .accountName {
+    display: block;
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    margin: 0;
+    clip-path: none;
+    flex: 1;
+    min-inline-size: 0;
+    text-align: start;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-sm);
+  }
+  :global(aside:not([data-collapsed])) .accountChevron {
+    display: block;
+    flex-shrink: 0;
+  }
+}
+.offline {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+  border-block-end: 1px solid var(--color-border-strong);
+  font-size: var(--text-sm);
+}
