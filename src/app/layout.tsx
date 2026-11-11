@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
 import iconSource from "../../public/icons/source.json";
 import { PreferencesProvider } from "../components/preferences-provider";
@@ -45,6 +46,7 @@ export default async function RootLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
   const locale = await getLocale();
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const { preferences, authenticated } = await getPresentation();
   const theme =
     preferences.theme === "SYSTEM"
@@ -63,6 +65,7 @@ export default async function RootLayout({
       <head>
         <script
           id="theme-bootstrap"
+          nonce={nonce}
           dangerouslySetInnerHTML={{ __html: themeBootstrap }}
         />
       </head>
