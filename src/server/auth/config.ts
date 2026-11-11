@@ -95,6 +95,7 @@ export function createAuthConfig(
     providers,
     session: { strategy: "jwt" },
     debug: false,
+    pages: { signIn: "/sign-in", error: "/sign-in" },
     logger: {
       // Auth errors may carry claims or request bodies; log only the error type.
       error() {

@@ -103,6 +103,61 @@ async function createExisting(
 afterAll(async () => database.$disconnect());
 
 describe("Microsoft identity persistence on isolated PostgreSQL transactions", () => {
+  test("uses validated device defaults only on first account creation", async () => {
+    await isolated(async (transaction) => {
+      const identity = await resolveMicrosoftIdentity(
+        transaction,
+        profile,
+        policy,
+        clock,
+        { locale: "ar", theme: "DARK" },
+      );
+      expect(identity).toMatchObject({
+        locale: "ar",
+        theme: "DARK",
+        role: "MEMBER",
+      });
+      const created = await transaction.user.findUniqueOrThrow({
+        where: { microsoftOid: oid },
+      });
+      expect(created.onboardedAt).toBeNull();
+      const later = fixedClock(new Date("2026-10-29T07:00:00.000Z"));
+      expect(
+        await resolveMicrosoftIdentity(transaction, profile, policy, later, {
+          locale: "en",
+          theme: "LIGHT",
+        }),
+      ).toEqual(identity);
+      expect(
+        await transaction.user.findUniqueOrThrow({
+          where: { microsoftOid: oid },
+        }),
+      ).toEqual(created);
+    });
+  });
+
+  test("preserves an existing app-controlled profile and completion marker despite different device defaults", async () => {
+    await isolated(async (transaction) => {
+      const existing = await createExisting(transaction);
+      await transaction.user.update({
+        where: { id: existing.id },
+        data: { onboardedAt: reference, updatedAt: reference },
+      });
+      const before = await transaction.user.findUniqueOrThrow({
+        where: { id: existing.id },
+      });
+      await resolveMicrosoftIdentity(transaction, profile, policy, clock, {
+        locale: "en",
+        theme: "LIGHT",
+      });
+      expect(
+        await transaction.user.findUniqueOrThrow({
+          where: { id: existing.id },
+        }),
+      ).toEqual(before);
+    });
+  });
+
   test.each([
     null,
     { ...profile, iss: undefined },
