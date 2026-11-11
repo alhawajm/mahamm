@@ -75,6 +75,30 @@ export function isWorkingDay(
   return isWorkingCalendarDate(calendarDate(date), holidayDates(holidays));
 }
 
+/** Calendar offsets do not skip weekends or holidays. */
+export function addCalendarDays(date: string, days: number): string {
+  if (!Number.isSafeInteger(days))
+    throw new RangeError("Calendar-day amount must be a safe integer.");
+  return calendarString(addDays(calendarDate(date), days));
+}
+
+/** Sunday = 0, Saturday = 6, independent of the execution host's time zone. */
+export function calendarWeekday(date: string): number {
+  return getDay(calendarDate(date));
+}
+
+/** Construct and validate a Gregorian date without normalizing invalid fields. */
+export function calendarDateFromParts(
+  year: number,
+  month: number,
+  day: number,
+): string {
+  if (![year, month, day].every(Number.isSafeInteger))
+    throw new RangeError("Calendar fields must be safe integers.");
+  const value = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return calendarString(calendarDate(value));
+}
+
 /** Count working dates after a through b, requiring a <= b. */
 export function workingDaysBetween(
   a: string,
