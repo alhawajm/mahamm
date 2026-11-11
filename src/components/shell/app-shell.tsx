@@ -54,7 +54,7 @@ function AccountMenu({
             className={styles.accountTrigger}
             aria-description={t("accountMenu")}
           >
-            <span aria-hidden="true">
+            <span className={styles.accountAvatar} aria-hidden="true">
               <Avatar name={name} />
             </span>
             <span className={styles.accountName}>

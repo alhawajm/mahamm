@@ -16,9 +16,10 @@
     "db:seed": "prisma db seed",
     "dev": "next dev",
     "start": "next start",
+    "jobs:tick": "tsx tools/jobs-tick.mjs",
     "lint": "eslint . && pnpm check:design && pnpm check:rtl",
-    "format": "prettier --write src messages prisma tests tools *.json *.ts *.mjs .github docker-compose.yml pnpm-workspace.yaml",
-    "format:check": "prettier --check src messages prisma tests tools *.json *.ts *.mjs .github docker-compose.yml pnpm-workspace.yaml",
+    "format": "prettier --write src messages prisma tests tools *.json *.ts *.mjs .github .railway docker-compose.yml pnpm-workspace.yaml",
+    "format:check": "prettier --check src messages prisma tests tools *.json *.ts *.mjs .github .railway docker-compose.yml pnpm-workspace.yaml",
     "typecheck": "prisma generate && next typegen && tsc --noEmit",
     "test": "vitest run --coverage",
     "test:watch": "vitest",
@@ -31,6 +32,7 @@
     "e2e:gallery": "playwright test --config playwright.gallery.config.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1166.0",
     "@date-fns/tz": "1.5.0",
     "@daypicker/react": "10.0.2",
     "@prisma/adapter-pg": "7.10.1",
@@ -62,6 +64,7 @@
     "postcss": "8.5.32",
     "prettier": "3.9.10",
     "prisma": "7.10.1",
+    "railway": "3.16.0",
     "tailwindcss": "4.3.5",
     "tsx": "4.23.15",
     "typescript": "6.0.3",

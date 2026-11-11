@@ -115,11 +115,14 @@ test("public language works by keyboard without losing focus", async ({
 }) => {
   await page.goto("/sign-in");
   const language = page.locator("#preference-language");
+  await expect(language).toBeEnabled();
   await language.focus();
+  await expect(language).toBeFocused();
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   await expect(page.locator("html")).toHaveAttribute("lang", "ar");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(language).toBeEnabled();
   await expect(language).toBeFocused();
   await expect(language).toHaveAccessibleName(labels.ar.language);
   expect(
@@ -137,11 +140,14 @@ test("public language works by keyboard without losing focus", async ({
   );
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+  await expect(language).toBeEnabled();
   await language.focus();
+  await expect(language).toBeFocused();
   await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(language).toBeEnabled();
   await expect(language).toBeFocused();
 
   await expect(page.locator("#preference-theme")).toHaveCount(0);

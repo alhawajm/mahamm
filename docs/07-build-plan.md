@@ -59,7 +59,7 @@ Hand-off: share Figma links in the PR description; Codex implements from the Fig
 - **Done when:** e2e J1 (minus notifications step) passes in en + ar on phone and desktop viewports.
 
 **P0-08 · Deployment, jobs skeleton, backups**
-- Railway: web service, Postgres, cron service (`pnpm jobs:tick` every 5 min, writes a heartbeat `JobRun`), `/api/health`, Railway volume backups (daily + weekly), nightly `pg_dump` to a bucket, `docs/runbook.md` (deploy, rollback, restore, rotate secrets).
+- Railway: web service, Postgres, cron service (`pnpm jobs:tick` every 5 min, writes a heartbeat `JobRun`), `/api/health`, encrypted nightly `pg_dump` to a private bucket with 30-day retention, `docs/runbook.md` (deploy, rollback, restore, rotate secrets). D-48 records the user's Hobby-plan choice replacing Pro-only daily/weekly volume backups with encrypted dumps and verified restores.
 - **Done when:** production URL signs in with real Microsoft accounts; heartbeat runs every 5 min; **restore drill performed and recorded** in the runbook.
 
 **P0-09 · Capture parser**

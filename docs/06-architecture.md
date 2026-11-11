@@ -179,11 +179,11 @@ P0-02 uses Prisma **7.10.1**, its matching `@prisma/adapter-pg` and generated `p
 | Production | Railway project "mahamm" | Web service, Postgres, cron service, bucket |
 | Staging (optional, later) | Railway environment | Only if the team wants pre-release testing; costs extra |
 
-- **Deploy:** push to `main` → Railway builds → pre-deploy command `pnpm prisma migrate deploy` → start. Migrations must be backward-compatible with the previous release (expand → migrate → contract).
+- **Deploy:** push to `main` → Railway's native GitHub integration waits for CI → build the connected revision → `pnpm db:migrate:deploy` before web/jobs activation → web health check. Current infrastructure is `.railway/railway.ts`; secrets stay in provider variables. No Actions deployment credential is required. Both web and jobs verify migrations because their native builds can finish independently; large migrations require a controlled rollout rather than assuming service order. Migrations must be backward-compatible with the previous release (expand → migrate → contract).
 - **Health:** `GET /api/health` checks DB connectivity; Railway health check uses it.
 - **Backups (mandatory before Phase 1 rollout):**
-  1. Railway Postgres volume backups: daily (kept 6 days) + weekly (kept 1 month).
-  2. Nightly `pg_dump` (custom format, compressed) by a small Railway cron service, uploaded to a Railway storage bucket (or any S3-compatible bucket outside the project), kept 30 days.
+  1. D-48: the user chose to keep Hobby after Railway rejected native volume backups as Pro-only. Encrypted nightly dumps and verified scratch restores replace the original daily/weekly volume-backup requirement; no subscription upgrade is authorized.
+  2. Nightly `pg_dump` (custom format, compressed, client-side AES-256-GCM encrypted) by a small Railway cron service, uploaded to a private Railway storage bucket, kept 30 days by prefix-scoped pruning only after uploaded bytes are downloaded and verified.
   3. **Restore drill**: restore the latest dump into a scratch database and spot-check rows. Document the steps in `docs/runbook.md` (Codex writes it in Phase 0). Repeat quarterly.
 - Railway plan: Hobby to start if one person manages deployments; Pro if several developers need dashboard access (check current Railway terms).
 

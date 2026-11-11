@@ -104,7 +104,10 @@ async function signIn(request: APIRequestContext, persona = "ali") {
 }
 
 async function expectStep(page: Page, step: number) {
-  await expect(page).toHaveURL(origin + "/welcome");
+  // The isolated development server compiles this route on its first sign-in.
+  await expect(page).toHaveURL(origin + "/welcome", {
+    timeout: refreshTimeout,
+  });
   await expect(page.locator("#welcome-step")).toHaveAttribute(
     "data-step",
     String(step),

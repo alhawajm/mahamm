@@ -73,11 +73,18 @@
 .accountTrigger {
   inline-size: var(--touch-min);
   min-inline-size: var(--touch-min);
+  max-inline-size: 100%;
+  grid-template-columns: minmax(0, 1fr);
 }
 .accountTrigger > span {
+  min-inline-size: 0;
   gap: var(--space-2);
   padding-inline: 0;
   max-inline-size: 100%;
+}
+.accountAvatar {
+  display: inline-flex;
+  flex: none;
 }
 .accountName {
   position: absolute;
@@ -91,6 +98,13 @@
 }
 .accountChevron {
   display: none;
+}
+.accountName > bdi {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .accountContent {
   z-index: 70;
