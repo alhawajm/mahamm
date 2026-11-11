@@ -1,0 +1,15 @@
+.git
+.next
+.railway
+node_modules
+.pnpm-store
+coverage
+test-results
+playwright-report
+design/.local
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo
+src/generated/prisma
