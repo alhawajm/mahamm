@@ -7,7 +7,7 @@ import {
   todayInBusinessTz,
 } from "../time";
 import { findDates } from "./dates";
-import { maskLinks, normalizeText, sourceSpan } from "./normalize";
+import { linkSpans, maskLinks, normalizeText, sourceSpan } from "./normalize";
 import { findPriorities } from "./priorities";
 import { findReferences } from "./references";
 import { findTimes } from "./times";
@@ -102,11 +102,11 @@ export function parseCapture(
   )
     .replace(/\s+/gu, " ")
     .trim();
-  // Trimming a URL's trailing slash/fragment punctuation would corrupt content.
+  // Clamp punctuation trimming so it cannot eat backward into a literal link.
+  const trimmed = remaining.replace(/[\s\p{P}]+$/gu, "").trim();
+  const literalEnd = linkSpans(remaining).at(-1)?.end ?? 0;
   const title =
-    (/(?:^|\s)(?:https?:\/\/|www\.)\S+$/iu.test(remaining)
-      ? remaining
-      : remaining.replace(/[\s\p{P}]+$/gu, "").trim()) || input;
+    remaining.slice(0, Math.max(trimmed.length, literalEnd)).trim() || input;
   const warnings: ParsedCapture["warnings"] = [];
   if (dueDate) {
     if (calendarWeekday(dueDate) >= 5)

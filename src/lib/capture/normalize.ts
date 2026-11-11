@@ -40,12 +40,18 @@ export function normalizeForMatch(input: string): string {
   return normalizeText(input).text;
 }
 
+const linkPattern = /(?:https?:\/\/|www\.)\S+|[^\s@]+@[^\s@]+\.[^\s@]+/giu;
+
+export function linkSpans(text: string): CaptureSpan[] {
+  return [...text.matchAll(linkPattern)].map((match) => ({
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
+}
+
 /** Literal links/emails cannot contain fields or join two sides of an expression. */
 export function maskLinks(text: string): string {
-  return text.replace(
-    /(?:https?:\/\/|www\.)\S+|[^\s@]+@[^\s@]+\.[^\s@]+/gu,
-    (link) => "\uFFFF".repeat(link.length),
-  );
+  return text.replace(linkPattern, (link) => "\uFFFF".repeat(link.length));
 }
 
 export function sourceSpan(

@@ -305,12 +305,38 @@ describe("capture lexical composition", () => {
     ]);
   });
 
+  test.each([
+    "Read (https://example.com/)",
+    'Read "https://example.com/"',
+    "Read (https://example.com/#)",
+  ])(
+    "preserves URL punctuation inside surrounding punctuation: %s",
+    (input) => {
+      const result = parseCapture(input, context);
+      expect(result.title).toBe(input);
+      expect(result.tokens).toEqual([]);
+    },
+  );
+
   test.each(["Call 4pm https://example.com", "Call 4pm tomorrow@example.com"])(
     "literal content after a time is meaningful trailing text: %s",
     (input) => {
       const result = parseCapture(input, context);
       expect(result.title).toBe(input);
       expect(result.dueTime).toBeUndefined();
+      expect(result.tokens).toEqual([]);
+    },
+  );
+
+  test.each([
+    ["Read https://example.com/ .", "Read https://example.com/"],
+    ["Read https://example.com/ ?", "Read https://example.com/"],
+    ["Read (HTTPS://EXAMPLE.COM/)", "Read (HTTPS://EXAMPLE.COM/)"],
+  ])(
+    "trims outside literal links without damaging them: %s",
+    (input, title) => {
+      const result = parseCapture(input, context);
+      expect(result.title).toBe(title);
       expect(result.tokens).toEqual([]);
     },
   );
