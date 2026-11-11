@@ -37,6 +37,17 @@
 .captureArea {
   display: none;
 }
+.captureAvailability {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+.captureAvailability > svg {
+  flex-shrink: 0;
+}
 .topbarActions {
   display: flex;
   align-items: center;
@@ -150,18 +161,9 @@
     display: none;
   }
   .captureArea {
-    display: grid;
+    display: block;
     flex: 1;
-    gap: var(--space-1);
     max-inline-size: calc(var(--space-16) * 12);
-  }
-  .captureInput {
-    background: var(--color-surface-2);
-  }
-  .captureHelp {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
   }
   .topbar {
     padding-inline: var(--space-6);

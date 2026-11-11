@@ -8,10 +8,10 @@ import {
   CalendarDays,
   ChevronDown,
   Ellipsis,
+  FileText,
   Folder,
   Inbox,
   LayoutDashboard,
-  Plus,
   Settings,
   Sun,
   Users,
@@ -74,11 +74,11 @@ export function FeaturePlaceholder({
   kind,
   trigger,
 }: {
-  kind: "capture" | "search" | "notifications";
+  kind: "search" | "notifications";
   trigger: ReactNode;
 }) {
   const t = useTranslations("Shell");
-  const label = t(kind === "capture" ? "captureLabel" : kind);
+  const label = t(kind);
   return (
     <Tooltip.Root>
       <Sheet
@@ -319,22 +319,18 @@ export function ShellNavigation({
             </Link>
           );
         })}
-        <FeaturePlaceholder
-          kind="capture"
-          trigger={
-            <button
-              id="phone-capture-trigger"
-              type="button"
-              className={`${styles.bottomItem} ${styles.capture}`}
-              aria-label={t("captureLabel")}
-            >
-              <span className={styles.captureCircle}>
-                <Plus size={24} strokeWidth={1.75} aria-hidden="true" />
-              </span>
-              <span>{t("captureLabel")}</span>
-            </button>
-          }
-        />
+        <div
+          id="phone-capture-availability"
+          className={styles.captureAvailability}
+          role="note"
+          aria-label={t("captureAvailability")}
+        >
+          <FileText size={20} strokeWidth={1.75} aria-hidden="true" />
+          <span aria-hidden="true">{t("captureLabel")}</span>
+          <span className={styles.captureSoon} aria-hidden="true">
+            {t("captureSoonShort")}
+          </span>
+        </div>
         <Link
           href="/team"
           className={styles.bottomItem}
