@@ -24,6 +24,7 @@
     "test": "vitest run --coverage",
     "test:watch": "vitest",
     "check:contrast": "node tools/check-contrast.mjs",
+    "check:capture": "tsx tools/benchmark-capture.mjs",
     "check:design": "node tools/check-design-tokens.mjs",
     "check:rtl": "node tools/check-rtl-classes.mjs",
     "build": "prisma generate && pnpm check:design && pnpm check:rtl && next build",

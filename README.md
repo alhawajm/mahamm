@@ -18,6 +18,8 @@ The **P0-01 scaffold/CI, P0-02 database schema/seed, P0-03 time/clock, P0-04 aut
 
 **P0-08 has a working [hosted application](https://web-production-ba935f0e.up.railway.app), real company sign-in, five-minute heartbeat and verified encrypted-backup restoration.** The user retained Hobby; encrypted nightly dumps with 30-day retention replace Pro-only volume backups. Long account names now remain contained across phone/rail/sidebar layouts. [Operational evidence](docs/p0-08-validation.md) and the [runbook](docs/runbook.md) record verified operations and CI-gated native GitHub deployments. Final release identifiers are in PR11. The next build task is P0-09, the deterministic bilingual capture parser.
 
+**P0-09 adds the deterministic English/Arabic capture engine.** It returns inferred fields, exact source ranges, unresolved choices and weekend/holiday warnings without network calls or saving data. [Parser validation](docs/p0-09-validation.md) records the verbatim examples, extra cases and sub-millisecond benchmark (`pnpm check:capture`). The capture interface and task persistence remain P1-03/P1-01; this milestone does not replace the current route placeholders.
+
 ## What's inside
 
 | File                                 | What it is                                                                                        | Who reads it                 |

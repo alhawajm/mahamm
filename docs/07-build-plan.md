@@ -65,6 +65,7 @@ Hand-off: share Figma links in the PR description; Codex implements from the Fig
 **P0-09 · Capture parser**
 - `src/lib/capture/` per `05` §6: normalization, lexicon (en + ar), tokens with spans, defaults.
 - **Done when:** the golden table (`05` §6.6) passes verbatim, plus ≥ 100 additional cases (weekends, holidays, ambiguous names, mixed scripts, Arabic-Indic digits, time heuristics); runs < 1 ms per call.
+- Implementation evidence: [P0-09 validation](p0-09-validation.md), including the explicit context API, user-confirmed conflict rules, regression corpus and repeatable CI performance gate. Capture UI and task persistence remain Phase 1 work.
 
 **Phase 0 gate:** all CI gates green; production deployed; backups proven; Mohamed signs off on the kitchen sink in both languages and themes.
 

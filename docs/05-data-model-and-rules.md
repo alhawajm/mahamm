@@ -280,12 +280,13 @@ Storage implementation (P0-02): all instant fields use PostgreSQL `timestamptz(3
 
 ## 6. One-line capture parser
 
-Pure function `parseCapture(input, ctx) → { title, ownerId?, projectId?, dueDate?, dueTime?, priority, tokens[] }` in `src/lib/capture/`. Deterministic, no network, no AI. `ctx` = `{ today (business date), users[], projects[], holidays[], locale }`. Every token returns its character span so the UI can render chips and un-parse them.
+Pure function `parseCapture(input, ctx) → { title, ownerId, projectId?, dueDate?, dueTime?, priority, tokens[], warnings[], needsResolution }` in `src/lib/capture/`. Deterministic, no network, no AI. `ctx` = `{ today (business date), now (explicit instant), currentUserId, users[], projects[], holidays (date set), locale }`. `today` must agree with `now` in `Asia/Bahrain`; the parser never reads the wall clock. Both languages are recognized in either locale. Every token returns a half-open UTF-16 source span (`start`, `end`) and exact original `text`, so the UI can use `input.slice(start, end)` to render chips and un-parse them.
 
 ### 6.1 Normalization (before matching; title keeps original text)
 - Arabic-Indic digits `٠-٩` and Persian digits `۰-۹` → `0-9`.
 - Remove tatweel `ـ`; normalize `أ إ آ` → `ا`, `ى` → `ي`, `ة` → `ه` **for matching only**.
 - Case-insensitive for Latin.
+- Arabic vowel marks are ignored for matching, including the tanween in `غداً`; source text and its spans keep those marks.
 
 ### 6.2 Tokens
 
@@ -296,6 +297,10 @@ Pure function `parseCapture(input, ctx) → { title, ownerId?, projectId?, dueDa
 | Priority | `!` → HIGH, `!!` → URGENT | Standalone token only (surrounded by spaces or line ends). |
 | Date | see 6.3 | Only the **last** date expression in the line is parsed; earlier ones stay in the title. |
 | Time | see 6.4 | Only if attached to/near the parsed date or standalone at the end. |
+
+Person and project prefixes return candidate IDs without selecting among ambiguous matches. D-51 records the user's choice for multiple different people/projects: keep their original text, return unresolved choices and require selection before saving. `needsResolution` is true for unknown or ambiguous references; `ownerId` retains the ordinary self default until a person is resolved, not permission to save an unresolved request. Repeating references that all uniquely identify the same entity does not introduce a conflict. Inactive users and archived projects are not candidates. Full names with spaces use the longest matching prefix; underscores also represent spaces.
+
+D-52 records the user's choice for multiple priority markers: use the highest priority present, so both `! !!` and `!! !` mean URGENT. Each recognized marker retains its own source span.
 
 ### 6.3 Date expressions (English | Arabic)
 
@@ -325,10 +330,14 @@ Resolution rules:
 - `4pm`, `4:30pm`, `16:00`, `at 4`, `الساعة 4`, `4 العصر`, `9 الصبح`, `٤ المساء`.
 - Hour without am/pm or Arabic period word: 1–6 → PM, 7–11 → AM, 12 → PM (office-hours heuristic).
 - A time without a date means **today** if still in the future, otherwise the next working day.
+- Time proximity means directly before/after the selected date with only whitespace, separator punctuation or other capture metadata between, or at the meaningful end of the line. The last eligible time is used; earlier times remain in the title. Bare numbers without a colon, period word or `at`/`الساعة` introducer remain ordinary text. Invalid dates/times are not normalized into a different value.
 
 ### 6.5 Defaults after parsing
 - No person → owner = me. No date → me: `endOfWorkWeek(today)`; someone else: none (they set it on accept). No project → none. No priority → NORMAL.
 - Title = input with recognized tokens removed, collapsed whitespace, trimmed trailing punctuation. Title may not be empty: if empty, use the raw input.
+- The golden input `!` is an explicit exception: it remains raw title text with NORMAL priority. Empty or whitespace-only input still requires validation by the later capture UI/task service; the parser does not invent a title or save a task.
+- Date warnings are machine codes (`weekend`, `holiday`) with their calendar date. They may coexist and never move an explicitly resolved date. All unresolved tokens retain `removed: false`; resolved metadata has `removed: true`. Default fields have no invented source token.
+- URL contents are literal text: fragments such as `https://example.com/#Gala`, query values and trailing URL punctuation are preserved, not interpreted as capture fields. Lexical boundaries also prevent matching pieces of ordinary words or email addresses.
 
 ### 6.6 Golden examples (become unit tests verbatim)
 

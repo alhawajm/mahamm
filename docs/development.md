@@ -64,6 +64,7 @@ pnpm lint
 pnpm typecheck
 pnpm check:contrast
 pnpm test
+pnpm check:capture
 pnpm build
 pnpm exec playwright install chromium
 pnpm e2e
@@ -92,6 +93,12 @@ CI runs these gates on pull requests and pushes to `main`. Check the actual work
 `date-fns@4.4.0` and `@date-fns/tz@1.5.0` are pinned from the documented stack. Explicit timezone contexts prevent the development/CI host from changing business dates. Built-in Monday–Friday business-day helpers are unsuitable for Bahrain's Sunday–Thursday calendar. Primary references: [timezone API](https://github.com/date-fns/tz), [date-fns timezone support](https://blog.date-fns.org/v40-with-time-zone-support/), [default business-day semantics](https://date-fns.org/v4.4.0/docs/addBusinessDays).
 
 The three date-fns helpers use their public function subpaths to keep cold Node probes small. Vitest runs fixture-owning files sequentially against the shared test database; identity/preferences suites establish their connection in setup before timed rule assertions. Existing calendar assertions and rule-test timeouts remain unchanged. [Presentation validation](p0-05-validation.md) records the startup evidence and browser/Lighthouse checks.
+
+## Capture parser
+
+`parseCapture` from `src/lib/capture` is a pure client-safe engine. Supply the current user ID, an explicit `now` instant and matching Bahrain `today`, active user/project lookup data, holiday date set and locale. It recognizes both languages in either locale, preserves original title spelling and returns source ranges plus machine warning codes. Candidate lists and `needsResolution` are inference results; future capture UI/task services must resolve choices, validate the title and enforce permissions before saving. This module performs no queries or writes.
+
+Run `pnpm check:capture` without coverage instrumentation to benchmark a ten-person synthetic dataset. The gate checks the 99th percentile below 1 ms over 20,000 individual calls after warmup; mean and maximum are also reported, with OS scheduling/GC interruptions visible. Golden cases live verbatim in `tests/unit/capture.golden.test.ts`; date, syntax and additional parser tests cover edge cases. See [parser validation](p0-09-validation.md).
 
 ## Sign-in and permissions
 
