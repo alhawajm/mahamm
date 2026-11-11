@@ -14,7 +14,11 @@ const subscribe = () => () => {};
 const clientReady = () => true;
 const serverReady = () => false;
 
-export function PreferencesControls() {
+export function PreferencesControls({
+  fields = ["locale", "theme"],
+}: {
+  fields?: readonly ("locale" | "theme")[];
+}) {
   const t = useTranslations("Preferences");
   const { preferences, saving, saved, error, update, retry } = usePreferences();
   const hydrated = useSyncExternalStore(subscribe, clientReady, serverReady);
@@ -37,49 +41,57 @@ export function PreferencesControls() {
     await update(patch);
   };
   return (
-    <div className="preferences-controls" aria-busy={busy}>
-      <label className="preference-field" htmlFor="preference-language">
-        <span>{t("language")}</span>
-        <select
-          id="preference-language"
-          value={preferences.locale}
-          disabled={busy}
-          onChange={(event) =>
-            void change(event, {
-              locale: event.currentTarget.value === "ar" ? "ar" : "en",
-            })
-          }
-        >
-          <option value="en" lang="en">
-            {t("english")}
-          </option>
-          <option value="ar" lang="ar">
-            {t("arabic")}
-          </option>
-        </select>
-      </label>
-      <label className="preference-field" htmlFor="preference-theme">
-        <span>{t("appearance")}</span>
-        <select
-          id="preference-theme"
-          value={preferences.theme}
-          disabled={busy}
-          onChange={(event) =>
-            void change(event, {
-              theme:
-                event.currentTarget.value === "DARK"
-                  ? "DARK"
-                  : event.currentTarget.value === "LIGHT"
-                    ? "LIGHT"
-                    : "SYSTEM",
-            })
-          }
-        >
-          <option value="SYSTEM">{t("system")}</option>
-          <option value="LIGHT">{t("light")}</option>
-          <option value="DARK">{t("dark")}</option>
-        </select>
-      </label>
+    <div
+      className="preferences-controls"
+      data-single-field={fields.length === 1 || undefined}
+      aria-busy={busy}
+    >
+      {fields.includes("locale") && (
+        <label className="preference-field" htmlFor="preference-language">
+          <span>{t("language")}</span>
+          <select
+            id="preference-language"
+            value={preferences.locale}
+            disabled={busy}
+            onChange={(event) =>
+              void change(event, {
+                locale: event.currentTarget.value === "ar" ? "ar" : "en",
+              })
+            }
+          >
+            <option value="en" lang="en">
+              {t("english")}
+            </option>
+            <option value="ar" lang="ar">
+              {t("arabic")}
+            </option>
+          </select>
+        </label>
+      )}
+      {fields.includes("theme") && (
+        <label className="preference-field" htmlFor="preference-theme">
+          <span>{t("appearance")}</span>
+          <select
+            id="preference-theme"
+            value={preferences.theme}
+            disabled={busy}
+            onChange={(event) =>
+              void change(event, {
+                theme:
+                  event.currentTarget.value === "DARK"
+                    ? "DARK"
+                    : event.currentTarget.value === "LIGHT"
+                      ? "LIGHT"
+                      : "SYSTEM",
+              })
+            }
+          >
+            <option value="SYSTEM">{t("system")}</option>
+            <option value="LIGHT">{t("light")}</option>
+            <option value="DARK">{t("dark")}</option>
+          </select>
+        </label>
+      )}
       <div className="preference-feedback">
         {error ? (
           <div role="alert" className="text-app-danger">

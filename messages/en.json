@@ -154,6 +154,140 @@
       "gallery": "Component gallery"
     }
   },
+  "Shell": {
+    "productName": "Mahamm",
+    "brand": "Raedat",
+    "navigationLabel": "Main navigation",
+    "myDay": "My Day",
+    "inbox": "Inbox",
+    "team": "Team",
+    "projects": "Projects",
+    "pinnedProjects": "Pinned projects",
+    "showPinned": "Show pinned projects",
+    "hidePinned": "Hide pinned projects",
+    "review": "Review",
+    "overview": "Overview",
+    "settings": "Settings",
+    "more": "More",
+    "moreTitle": "More places",
+    "moreDescription": "Projects, the weekly review and your preferences.",
+    "collapseSidebar": "Collapse navigation",
+    "expandSidebar": "Expand navigation",
+    "skipToContent": "Skip to content",
+    "accountMenu": "Open account preferences",
+    "accountTitle": "Your account",
+    "accountDescription": "Choose your language and appearance.",
+    "signOut": "Sign out",
+    "signOutError": "Couldn’t sign out. Try again.",
+    "close": "Close",
+    "captureLabel": "Add a task",
+    "capturePlaceholder": "Add a task…",
+    "captureSoon": "Task creation is coming next.",
+    "captureTitle": "A place to capture your work",
+    "captureDescription": "You’ll soon be able to add a task here in one line.",
+    "search": "Search",
+    "searchTitle": "Find your work",
+    "searchDescription": "Search will bring your tasks, projects and people together here.",
+    "notifications": "Notifications",
+    "notificationsTitle": "Your notifications",
+    "notificationsDescription": "Updates that need your attention will appear here.",
+    "offline": "You’re offline. Reconnect to save changes."
+  },
+  "SignIn": {
+    "title": "Welcome to Mahamm",
+    "button": "Sign in with Microsoft",
+    "unavailable": "Company sign-in is being configured. Please try again later.",
+    "denied": "This account doesn’t have access to Raedat’s workspace. Ask Mohamed to add you.",
+    "error": "Couldn’t sign you in. Please try again.",
+    "testTitle": "Development sign-in",
+    "testDescription": "Test accounts for local development only.",
+    "testPersona": "Test account",
+    "testButton": "Continue with test account",
+    "ali": "Ali",
+    "sara": "Sara"
+  },
+  "Onboarding": {
+    "title": "Make yourself at home",
+    "progress": "Step {step} of {total}",
+    "languageTitle": "Your language",
+    "languageDescription": "Choose the language that feels easiest. You can change it later.",
+    "themeTitle": "A comfortable view",
+    "themeDescription": "Follow your device or choose the appearance you prefer.",
+    "notificationTitle": "Stay in the loop",
+    "notificationDescription": "A morning summary and updates that need you. Notification setup will be available here later.",
+    "continue": "Continue",
+    "back": "Back",
+    "skip": "Skip setup",
+    "finish": "Start my day",
+    "sampleTitle": "Send the project update",
+    "sampleProject": "Website refresh",
+    "sampleDue": "Thursday",
+    "sampleStatus": "To do",
+    "retry": "Retry",
+    "errors": {
+      "invalidInput": "Couldn’t finish setup. Try again.",
+      "unauthenticated": "Sign in again to finish setup.",
+      "forbidden": "Couldn’t save setup. Try again.",
+      "conflict": "Your account changed. Sign in again.",
+      "unavailable": "Couldn’t save setup. Check your connection and retry."
+    }
+  },
+  "Pages": {
+    "notFoundTitle": "We couldn’t find this page",
+    "notFoundDescription": "Check the link or return to your day.",
+    "myDay": {
+      "title": "My Day",
+      "heading": "Your day starts here",
+      "description": "Keep your focus clear. Requests sent to you are in the Inbox."
+    },
+    "inbox": {
+      "title": "Inbox",
+      "heading": "A clear place for requests",
+      "description": "The requests sent to you will appear here."
+    },
+    "team": {
+      "title": "Team",
+      "heading": "A shared view of the day",
+      "description": "Your team’s planned and in-progress work will appear here."
+    },
+    "projects": {
+      "title": "Projects",
+      "heading": "Keep related work together",
+      "description": "Your projects and their tasks will appear here."
+    },
+    "review": {
+      "title": "Weekly review",
+      "heading": "A moment to decide, together",
+      "description": "Completed work, blocked tasks and the week ahead will come together here."
+    },
+    "overview": {
+      "title": "Overview",
+      "heading": "The wider picture",
+      "description": "Your team’s work and the items that need attention will appear here."
+    },
+    "settings": {
+      "title": "Settings",
+      "heading": "Make Mahamm comfortable",
+      "description": "Your language and appearance are available in the account menu. More preferences will follow."
+    },
+    "stats": {
+      "title": "My stats",
+      "heading": "Room to reflect",
+      "description": "Your personal work summary will appear here."
+    },
+    "admin": {
+      "title": "Administration",
+      "heading": "A place to care for the workspace",
+      "description": "User, department and workspace settings will appear here."
+    },
+    "back": "Back to My Day",
+    "openInbox": "Open Inbox",
+    "forbiddenTitle": "You don’t have access to this page",
+    "forbiddenDescription": "Your current role can’t open this area. You can return to your day.",
+    "errorTitle": "Couldn’t open this page",
+    "errorDescription": "Please try again. Your saved work is safe.",
+    "retry": "Retry"
+  },
   "Auth": {
     "developmentProvider": "Development personas",
     "developmentPersona": "Seed persona"

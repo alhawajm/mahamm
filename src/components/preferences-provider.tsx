@@ -22,8 +22,8 @@ type PreferenceContext = {
   saving: boolean;
   saved: boolean;
   error: SaveError | null;
-  update(patch: PreferencesPatch): Promise<void>;
-  retry(): Promise<void>;
+  update(patch: PreferencesPatch): Promise<boolean>;
+  retry(): Promise<boolean>;
 };
 const Context = createContext<PreferenceContext | null>(null);
 
@@ -92,7 +92,7 @@ export function PreferencesProvider({
 
   const update = useCallback(
     async (patch: PreferencesPatch) => {
-      if (saving || refreshing) return;
+      if (saving || refreshing) return false;
       const previous = preferences;
       const next = { ...previous, ...patch };
       setPreferences(next);
@@ -104,7 +104,7 @@ export function PreferencesProvider({
         saveDevicePreferences(next);
         setSaved(true);
         startRefresh(() => router.refresh());
-        return;
+        return true;
       }
       setSaving(true);
       let failure: SaveError = "unavailable";
@@ -147,11 +147,13 @@ export function PreferencesProvider({
         apply(confirmed);
         setSaved(true);
         startRefresh(() => router.refresh());
+        return true;
       } catch {
         setPreferences(previous);
         apply(previous);
         setError(failure);
         setFailedPatch(patch);
+        return false;
       } finally {
         setSaving(false);
       }
@@ -167,7 +169,8 @@ export function PreferencesProvider({
         saved,
         error,
         update,
-        retry: () => (failedPatch ? update(failedPatch) : Promise.resolve()),
+        retry: () =>
+          failedPatch ? update(failedPatch) : Promise.resolve(false),
       }}
     >
       <NextIntlClientProvider
