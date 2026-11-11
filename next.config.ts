@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   devIndicators: false,
+  experimental: {
+    authInterrupts: true,
+    // Persisted dev graphs repeatedly reloaded after structural route edits.
+    turbopackFileSystemCacheForDev: false,
+  },
   // OAuth callbacks and search URLs can carry credentials or private input.
   logging: { incomingRequests: false },
 };
