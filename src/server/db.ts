@@ -10,7 +10,7 @@ function createClient() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL is required.");
   return new PrismaClient({
-    adapter: new PrismaPg({ connectionString }),
+    adapter: new PrismaPg({ connectionString, connectionTimeoutMillis: 5_000 }),
     // Do not log query parameters: they can contain private task content.
     log: [],
   });
