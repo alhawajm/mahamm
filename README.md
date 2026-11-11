@@ -6,7 +6,7 @@ An in-house, bilingual (Arabic/English) task tool for Raedat's ten-person team, 
 
 Name and app fonts are confirmed: **Mahamm · مهام**, **Tajawal + Montserrat**. Design preparation has begun for a simple interface aimed at staff with little technical experience.
 
-- [Setup progress](docs/setup-progress.md): private GitHub repository, empty Railway project, Figma foundations, and verified local Microsoft company sign-in.
+- [Setup progress](docs/setup-progress.md): private GitHub repository, hosted Railway application and recovery evidence, Figma foundations, and verified Microsoft company sign-in.
 - [Interactive My Day and Capture review](design/preview/README.md): bilingual, light/dark, phone/desktop design preview with self-hosted fonts.
 - [Readiness review](docs/readiness-review.md): specification findings, unresolved behavior decisions, and the proposed P0-01 implementation boundary.
 
@@ -16,27 +16,29 @@ The **P0-01 scaffold/CI, P0-02 database schema/seed, P0-03 time/clock, P0-04 aut
 
 **P0-07 adds the application shell and entry journey.** [Open Mahamm locally](http://localhost:3000/) during `pnpm dev`: company sign-in leads first-time users through language and appearance setup, then into the responsive navigation. Completed users return straight to My Day. [Validation and scope](docs/p0-07-validation.md) cover permission guards, onboarding persistence and the truthful route placeholders. Task creation, filtering and delivery remain their later milestones.
 
+**P0-08 has a working [hosted application](https://web-production-ba935f0e.up.railway.app), real company sign-in, five-minute heartbeat and verified encrypted-backup restoration.** The user retained Hobby; encrypted nightly dumps with 30-day retention replace Pro-only volume backups. Long account names now remain contained across phone/rail/sidebar layouts. [Operational evidence](docs/p0-08-validation.md) and the [runbook](docs/runbook.md) track final CI and native GitHub autodeploy verification; the milestone is not yet marked complete.
+
 ## What's inside
 
-| File | What it is | Who reads it |
-|---|---|---|
-| `AGENTS.md` | Standing instructions for Codex: commands, definition of done, hard rules | Codex (every task) |
-| `docs/01-product-spec.md` | Problem, principles, core loop, scope, non-goals, success measures | Everyone |
-| `docs/02-user-journeys.md` | Personas and 10 step-by-step journeys with targets | Designers, Codex (e2e tests) |
-| `docs/03-screens.md` | Every screen: purpose, primary action, layout, states | Designers, Codex |
-| `docs/04-design-system.md` | Principles, palette, type, components, RTL, motion, accessibility, dashboards | Designers, Codex |
-| `docs/05-data-model-and-rules.md` | Entities, permissions, lifecycle, capture parser, notifications, jobs, metrics | Codex |
-| `docs/06-architecture.md` | Stack, repo layout, auth, email, push, jobs, hosting, backups, quality gates | Codex, developers |
-| `docs/07-build-plan.md` | Phases 0–4, task IDs with acceptance criteria, design track, rollout gates | Mohamed, Codex |
-| `docs/08-decisions-log.md` | Decisions made, open questions, feedback log | Mohamed |
-| `design/tokens.css` | Color (light + dark), type, space, radius, motion tokens built on Raedat's brand, ready to import | Codex, designers |
-| `design/brand/` | Raedat logo lockup, wordmarks, app icon, chevron and contour style elements as clean SVGs | Codex, designers |
-| `tools/check-contrast.mjs` | Fails if any color pair drops below WCAG AA | CI |
-| `tools/check-rtl-classes.mjs` | Fails on left/right classes that break Arabic layout | CI |
-| `prompts/00-design-prompt.md` | Prompt for an AI design tool, screen by screen | Designers |
-| `prompts/01-codex-kickoff.md` | The very first Codex prompt | Mohamed |
-| `prompts/02-codex-task-template.md` | Per-task template + ready prompts for each phase's first task | Mohamed / devs |
-| `prompts/03-codex-review-and-fix.md` | Self-review, bug-fix, design-check, Arabic copy prompts | Mohamed / devs |
+| File                                 | What it is                                                                                        | Who reads it                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `AGENTS.md`                          | Standing instructions for Codex: commands, definition of done, hard rules                         | Codex (every task)           |
+| `docs/01-product-spec.md`            | Problem, principles, core loop, scope, non-goals, success measures                                | Everyone                     |
+| `docs/02-user-journeys.md`           | Personas and 10 step-by-step journeys with targets                                                | Designers, Codex (e2e tests) |
+| `docs/03-screens.md`                 | Every screen: purpose, primary action, layout, states                                             | Designers, Codex             |
+| `docs/04-design-system.md`           | Principles, palette, type, components, RTL, motion, accessibility, dashboards                     | Designers, Codex             |
+| `docs/05-data-model-and-rules.md`    | Entities, permissions, lifecycle, capture parser, notifications, jobs, metrics                    | Codex                        |
+| `docs/06-architecture.md`            | Stack, repo layout, auth, email, push, jobs, hosting, backups, quality gates                      | Codex, developers            |
+| `docs/07-build-plan.md`              | Phases 0–4, task IDs with acceptance criteria, design track, rollout gates                        | Mohamed, Codex               |
+| `docs/08-decisions-log.md`           | Decisions made, open questions, feedback log                                                      | Mohamed                      |
+| `design/tokens.css`                  | Color (light + dark), type, space, radius, motion tokens built on Raedat's brand, ready to import | Codex, designers             |
+| `design/brand/`                      | Raedat logo lockup, wordmarks, app icon, chevron and contour style elements as clean SVGs         | Codex, designers             |
+| `tools/check-contrast.mjs`           | Fails if any color pair drops below WCAG AA                                                       | CI                           |
+| `tools/check-rtl-classes.mjs`        | Fails on left/right classes that break Arabic layout                                              | CI                           |
+| `prompts/00-design-prompt.md`        | Prompt for an AI design tool, screen by screen                                                    | Designers                    |
+| `prompts/01-codex-kickoff.md`        | The very first Codex prompt                                                                       | Mohamed                      |
+| `prompts/02-codex-task-template.md`  | Per-task template + ready prompts for each phase's first task                                     | Mohamed / devs               |
+| `prompts/03-codex-review-and-fix.md` | Self-review, bug-fix, design-check, Arabic copy prompts                                           | Mohamed / devs               |
 
 ## How to use it
 

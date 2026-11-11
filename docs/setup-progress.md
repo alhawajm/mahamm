@@ -12,71 +12,75 @@ P0-06 adds the token-based 16-family UI kit and development-only My Day/gallery 
 
 P0-07 adds the authenticated shell, custom company sign-in, Welcome and route foundations; see [validation](p0-07-validation.md). Native preferences live in the sign-in language choice, Welcome steps and account menu. New accounts take device defaults once; existing profiles are preserved. A self-only idempotent completion marker prevents repeat setup. The next implementation boundary is P0-08: deployment, job heartbeat and proven backup restoration.
 
+P0-08 is in progress with a healthy [hosted application](https://web-production-ba935f0e.up.railway.app), user-confirmed real Microsoft sign-in, deployed heartbeat/backup services and a successful live encrypted backup restore. [Validation](p0-08-validation.md) and the [runbook](runbook.md) distinguish completed evidence from remaining gates: final CI and native GitHub autodeploy verification. Scheduled cadence and the reported account-name containment fix are verified. The user explicitly retained Hobby and approved encrypted nightly dumps with verified restores instead of Pro-only native volume backups (D-48).
+
 ## GitHub
 
-| Item | Verified state |
-|---|---|
-| Repository | [alhawajm/mahamm](https://github.com/alhawajm/mahamm) |
-| Repository ID | `1451272153` |
-| Visibility | Private |
-| Access | Admin and push access verified through the connected GitHub account |
-| Local checkout | Git initialized on `main` in the specified project folder; `origin` points to `https://github.com/alhawajm/mahamm.git` |
+| Item               | Verified state                                                                                                                                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Repository         | [alhawajm/mahamm](https://github.com/alhawajm/mahamm)                                                                                                                                                                                                                    |
+| Repository ID      | `1451272153`                                                                                                                                                                                                                                                             |
+| Visibility         | Private                                                                                                                                                                                                                                                                  |
+| Access             | Admin and push access verified through the connected GitHub account                                                                                                                                                                                                      |
+| Local checkout     | Git initialized on `main` in the specified project folder; `origin` points to `https://github.com/alhawajm/mahamm.git`                                                                                                                                                   |
 | Source publication | Initial preparation package published on [`main`](https://github.com/alhawajm/mahamm/tree/main): specifications, brand/design assets, focused interactive preview, and validation notes. This baseline does not claim completion of P0-01 or the production application. |
 
 `.gitignore` excludes dependencies, generated build/test output, local environment secrets, logs, and `design/.local/`; `.env.example` remains trackable.
 
 ## Railway
 
-| Item | Verified state |
-|---|---|
-| Project | [Mahamm Railway project](https://railway.com/project/b5f55c1b-70d3-42b0-87f8-e1da4fda8c36) |
-| Project ID | `b5f55c1b-70d3-42b0-87f8-e1da4fda8c36` |
-| Workspace | Markos AI's Projects |
-| Environment | `production` |
-| Environment ID | `c191d502-7bd2-4fa6-ae1d-a4b0f23992de` |
-| Services and deployment | Empty project; no web service, database, cron, bucket, or application deployment created |
-| Mahamm resources | $0 at this checkpoint; no services deployed |
+| Item                    | Verified state                                                                                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Project                 | [Mahamm Railway project](https://railway.com/project/b5f55c1b-70d3-42b0-87f8-e1da4fda8c36)                                                                  |
+| Project ID              | `b5f55c1b-70d3-42b0-87f8-e1da4fda8c36`                                                                                                                      |
+| Workspace               | Markos AI's Projects                                                                                                                                        |
+| Environment             | `production`                                                                                                                                                |
+| Environment ID          | `c191d502-7bd2-4fa6-ae1d-a4b0f23992de`                                                                                                                      |
+| Services and deployment | Web, private PostgreSQL 16, five-minute heartbeat, nightly encrypted backup service and private storage bucket are deployed; Amsterdam region               |
+| Public origin           | [Hosted Mahamm](https://web-production-ba935f0e.up.railway.app)                                                                                             |
+| Plan and backups        | Hobby retained by explicit user decision; encrypted nightly backups, 30-day retention and proven scratch restoration replace Pro-only native volume backups |
+| Automatic releases      | Native GitHub source connections work with Wait for CI enabled; final push-to-deploy verification is in progress. No extra deployment token is needed.      |
 
-An empty Railway project does not establish a production URL, Microsoft sign-in, working backups, or a completed Phase 0 deployment gate.
+Provisioning is no longer an empty-project checkpoint. Live evidence and remaining release gates are recorded in the runbook; Phase 0 still has further build-plan work and is not claimed complete.
 
 ## Microsoft Entra and Outlook
 
 Real Raedat Microsoft sign-in was verified locally on 10 November. The user applied the prepared manifest correction, completed a fresh Microsoft login and confirmed their user appears at `/api/auth/session`. A read-only database check independently confirms the approved Microsoft object ID now resolves to an active **ADMIN** identity. The existing tenant/member checks remain enforced.
 
-| Item | Recorded state |
-|---|---|
-| Microsoft tenant domain | `raedat.online`; the brand website remains `raedat.bh` |
-| Directory (tenant) ID | `83699bad-90b4-492d-ae12-5b104a808c98` |
-| Application (client) ID | `f8a5a9bc-c5da-49db-a9d6-42dc385b0052` |
-| Application object ID | `c1cd67bf-92d5-4739-bc6a-f76a8951adaa` |
-| Local configuration | Real credentials stored privately in ignored `.env`; fixture sign-in is off |
-| Development secret | Verified expiry **9 May 2027**; the value is not recorded here |
-| Verified saved settings | `AzureADMyOrg` and exact Web callback `http://localhost:3000/api/auth/callback/microsoft-entra-id`; one existing credential |
-| Applied correction | The user saved the corrected manifest with ID-token `acct` and delegated `openid`, `profile`, `email`, `User.Read`; all unrelated fields were preserved |
-| Real Microsoft sign-in | **Verified locally**: a fresh company login establishes a user session |
-| Initial administrator | Approved immutable Microsoft object ID resolves to active `ADMIN`; email and object ID bootstrap checks both passed |
+| Item                    | Recorded state                                                                                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Microsoft tenant domain | `raedat.online`; the brand website remains `raedat.bh`                                                                                                                                                 |
+| Directory (tenant) ID   | `83699bad-90b4-492d-ae12-5b104a808c98`                                                                                                                                                                 |
+| Application (client) ID | `f8a5a9bc-c5da-49db-a9d6-42dc385b0052`                                                                                                                                                                 |
+| Application object ID   | `c1cd67bf-92d5-4739-bc6a-f76a8951adaa`                                                                                                                                                                 |
+| Local configuration     | Real credentials stored privately in ignored `.env`; fixture sign-in is off                                                                                                                            |
+| Development secret      | Verified expiry **9 May 2027**; the value is not recorded here                                                                                                                                         |
+| Verified saved settings | `AzureADMyOrg`, the existing localhost Web callback and `https://web-production-ba935f0e.up.railway.app/api/auth/callback/microsoft-entra-id`; user screenshot confirms both. One existing credential. |
+| Applied correction      | The user saved the corrected manifest with ID-token `acct` and delegated `openid`, `profile`, `email`, `User.Read`; all unrelated fields were preserved                                                |
+| Real Microsoft sign-in  | **Verified locally and in production**: fresh company sign-in confirmed; a restored production snapshot independently contains one active, onboarded ADMIN identity                                    |
+| Initial administrator   | Approved immutable Microsoft object ID resolves to active `ADMIN`; email and object ID bootstrap checks both passed                                                                                    |
 
 The actual downloaded manifest confirmed the app identifiers, single-tenant audience, callback and credential metadata, but had null optional claims and only `User.Read` declared. This explained the earlier Access Denied response. A corrected private file was independently reviewed and deep-compared with the original: only ID-token `acct` and the three OIDC scope declarations changed. The user confirmed saving the correction and signing in successfully. Acceptance by the unchanged identity resolver verifies the fresh token passed the tenant/issuer/object-ID and member (`acct=0`) checks.
 
-The outgoing sign-in request was checked for the expected tenant/client, callback, four scopes and S256 PKCE, with only the Microsoft provider enabled. Live session evidence comes from the user's local browser and the persisted identity; automated fixture tests remain separate evidence. Production sign-in and real guest-account testing are not claimed here.
+Outgoing local and production sign-in requests were checked for the expected tenant/client, exact callback, four scopes and S256 PKCE, with only Microsoft enabled. The user confirmed real production sign-in on11November; an aggregate check of the downloaded/restored backup confirms one active, onboarded ADMIN. Automated fixtures remain separate evidence. Real guest-account testing is not claimed.
 
 Temporary diagnostics used during the repair recorded validation booleans only and were removed. No missing-claim bypass or guest access was introduced. Private manifest copies and credentials remain ignored; no application source or access-policy change was needed to resolve this configuration defect.
 
-Entra lets staff sign in using their company Microsoft accounts. The separate, mailbox-restricted mailer registration for Outlook notifications remains unconfigured P1-11 work. Production redirects and real-account deployment verification remain P0-08. No credentials, authentication codes or temporary setup links are stored in this document.
+Entra lets staff sign in using their company Microsoft accounts. The separate, mailbox-restricted mailer registration for Outlook notifications remains unconfigured P1-11 work. Production callbacks and real sign-in are verified; P0-08's remaining release gate is tracked in the runbook. No credentials, authentication codes or temporary setup links are stored in this document.
 
 ## Figma
 
-| Item | Verified state |
-|---|---|
-| Design file | [Mahamm design preparation](https://www.figma.com/design/OgDLLHBcSXIKa8SjV7NhuP) |
-| Selected team | Mohammed Alhawaj's team |
-| Theme organization | Separate Light and Dark variable collections, accommodating the verified Starter limit of one mode per collection |
-| Local variables | 184 total: 54 primitives, 92 semantic variables, and 38 metrics |
-| Text styles | 20 |
-| Core components | 20 component sets with 188 variants, covering five families across two locales and two themes |
-| Additional reusable assets | 24 official Lucide icon components, two brand components, four neutral avatar components, and 16 daily-flow compositions |
-| Visual review | Foundation and component screenshots reviewed |
-| Screen creation | Full-screen composition call rejected because the Starter MCP tool allowance was reached; sixteen full screens were not created in Figma |
+| Item                       | Verified state                                                                                                                           |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Design file                | [Mahamm design preparation](https://www.figma.com/design/OgDLLHBcSXIKa8SjV7NhuP)                                                         |
+| Selected team              | Mohammed Alhawaj's team                                                                                                                  |
+| Theme organization         | Separate Light and Dark variable collections, accommodating the verified Starter limit of one mode per collection                        |
+| Local variables            | 184 total: 54 primitives, 92 semantic variables, and 38 metrics                                                                          |
+| Text styles                | 20                                                                                                                                       |
+| Core components            | 20 component sets with 188 variants, covering five families across two locales and two themes                                            |
+| Additional reusable assets | 24 official Lucide icon components, two brand components, four neutral avatar components, and 16 daily-flow compositions                 |
+| Visual review              | Foundation and component screenshots reviewed                                                                                            |
+| Screen creation            | Full-screen composition call rejected because the Starter MCP tool allowance was reached; sixteen full screens were not created in Figma |
 
 The design uses the confirmed Mahamm · مهام name, Tajawal Arabic, Montserrat English/digits, and Raedat's visual identity. The direction prioritizes clear everyday actions and a simple, uncluttered experience for staff with little technical experience.
 

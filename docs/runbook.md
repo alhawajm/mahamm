@@ -6,22 +6,23 @@ Owner: Mohamed Al Hawaj. This is the deployment/recovery procedure and evidence 
 
 Railway workspace: **Markos AI's Projects**. Project: [mahamm](https://railway.com/project/b5f55c1b-70d3-42b0-87f8-e1da4fda8c36), ID `b5f55c1b-70d3-42b0-87f8-e1da4fda8c36`. Environment: `production`, ID `c191d502-7bd2-4fa6-ae1d-a4b0f23992de`.
 
-| Resource      | Provisioned identifier / intended address        | Readiness evidence                                               |
-| ------------- | ------------------------------------------------ | ---------------------------------------------------------------- |
-| Postgres      | `c185d8ce-c0d8-45e7-833a-49e80732160b`           | Deployment, private connectivity and applied migrations: pending |
-| Web           | `bc9c493f-6785-45ef-8462-40d964451a95`           | Healthy application deployment: pending                          |
-| Jobs          | `2f482cfc-bf6f-4f48-a997-fd508b23a83d`           | Live five-minute cadence: pending                                |
-| Backups       | `6a273895-fb48-434d-b813-e28bd72dadd7`           | Live nightly upload and retention verification: pending          |
-| Public origin | `https://web-production-ba935f0e.up.railway.app` | HTTPS health, sign-in and session verification: pending          |
+| Resource      | Provisioned identifier / intended address        | Readiness evidence                                                                 |
+| ------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Postgres      | `c185d8ce-c0d8-45e7-833a-49e80732160b`           | PostgreSQL 16, private connectivity and migration application verified             |
+| Web           | `bc9c493f-6785-45ef-8462-40d964451a95`           | Healthy application deployment and real sign-in verified                           |
+| Jobs          | `2f482cfc-bf6f-4f48-a997-fd508b23a83d`           | Two successive automatic five-minute buckets verified                              |
+| Backups       | `6a273895-fb48-434d-b813-e28bd72dadd7`           | Nightly schedule configured; off-schedule live backup and scratch restore verified |
+| Public origin | `https://web-production-ba935f0e.up.railway.app` | HTTPS readiness and user-confirmed Microsoft sign-in verified                      |
 
 The user explicitly chose **Hobby**, approving encrypted nightly backups with verified restores as the replacement for mandatory daily/weekly Railway volume backups. The volume-backup API rejected the current plan; **volume backups are not enabled and no Pro upgrade is authorized**. This approved exception is recorded in the decisions log. The replacement must still be demonstrated before the milestone is complete.
 
-- [ ] Production web deployment is healthy and uses the intended committed revision.
-- [ ] Real company Microsoft sign-in succeeds at the production origin; fixture login is absent.
-- [ ] At least two consecutive scheduled heartbeat buckets are independently verified.
-- [ ] A live encrypted nightly backup is uploaded, verified and retained under the configured 30-day policy.
-- [ ] A downloaded backup is restored into an empty isolated database; manifest comparisons and spot checks pass.
-- [ ] This ledger records the deployment, heartbeat, backup and restore evidence without credentials or private task content.
+- [x] Production web deployment is healthy and uses the intended committed application revision.
+- [x] Real company Microsoft sign-in succeeds at the production origin; fixture login is absent.
+- [x] At least two consecutive scheduled heartbeat buckets are independently verified.
+- [x] A live encrypted backup is uploaded and verified; nightly scheduling and the tested 30-day policy are configured.
+- [x] A downloaded backup is restored into an empty isolated database; manifest comparisons pass.
+- [x] This ledger records the deployment, heartbeat, backup and restore evidence without credentials or private task content.
+- [ ] Native GitHub autodeploy waits for CI and deploys the tested revision; final CI and merge are recorded.
 
 ## Build and deploy
 
@@ -59,7 +60,7 @@ Inside the jobs runtime, with its private environment already configured:
 pnpm jobs:tick
 ```
 
-The process inserts one successful `JobRun` per five-minute UTC bucket and exits. Its safe JSON result contains `job`, `runKey` and `recorded`. A retry in the same bucket returns `recorded:false` and leaves the original timestamps unchanged. P0-08 runs the heartbeat only; notification, rollover and other rule jobs remain their later milestones. No scheduler HTTP endpoint exists; a reserved `JOBS_SECRET` does not authorize any route.
+The process inserts one successful `JobRun` per five-minute UTC bucket and exits. Its safe JSON result contains `job`, `runKey` and `recorded`. A retry in the same bucket returns `recorded:false` and leaves the original timestamps unchanged. P0-08 runs the heartbeat only; notification, rollover and other rule jobs remain their later milestones. No scheduler HTTP endpoint or jobs bearer secret exists.
 
 For a controlled **local/test** simulation, select the isolated test database privately, then run:
 
@@ -89,11 +90,11 @@ After the deployed web application is healthy, add the reviewed production Web c
 https://web-production-ba935f0e.up.railway.app/api/auth/callback/microsoft-entra-id
 ```
 
-Set `AUTH_URL` to the matching HTTPS origin. The production callback and a fresh real-account sign-in remain **pending**; the earlier local Microsoft login does not satisfy this gate. Record the date, deployed revision, company-member/session success and current app role. Do not retain authentication codes, raw tokens, cookies or session payloads as evidence.
+Set `AUTH_URL` to the matching HTTPS origin. Both production callback configuration and a real company sign-in were confirmed by the user on 11 November 2026. The restored snapshot independently contains one active, onboarded ADMIN. Keep future sign-in checks separate from fixtures; never retain codes, raw tokens, cookies or session payloads as evidence.
 
 ## Encrypted backups and recovery
 
-Detailed implementation and command options are maintained in [backup tools](backup-tools.md). The dedicated runner image is [infra/backup.Dockerfile](../infra/backup.Dockerfile). Its intended nightly schedule is `0 23 * * *` UTC (02:00 Bahrain); live schedule evidence remains pending. The current contracts are:
+Detailed implementation and command options are maintained in [backup tools](backup-tools.md). The dedicated runner image is [infra/backup.Dockerfile](../infra/backup.Dockerfile). Its configured nightly schedule is `0 23 * * *` UTC (02:00 Bahrain); an off-schedule production upload and restore passed. The next overnight trigger is scheduled, not yet observed. The current contracts are:
 
 - `BACKUP_DATABASE_URL` explicitly identifies the source; there is no application-URL fallback.
 - `BACKUP_ENCRYPTION_KEY` is a canonical base64-encoded 32-byte key, supplied privately and kept recoverable separately from the bucket.
@@ -135,18 +136,22 @@ For a real recovery, pause jobs/backups and stop application writes, preserve th
 
 **Backup encryption key:** the current runner accepts one key, not a historical keyring. Retain prior keys securely for every retained object that needs them; changing the current value does not re-encrypt older backups. Verify restoration with the matching old/new keys before discarding a key or changing retention.
 
-## Evidence ledger · pending live verification
+## Evidence ledger · 11 November 2026
 
-| Check           | Required nonsecret evidence                                                                            | Current result                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| Release         | Commit SHA; web/jobs/backup deployment IDs; UTC time                                                   | Pending                                              |
-| Database        | PostgreSQL version; migration success; private connectivity                                            | Pending                                              |
-| Web             | HTTPS health status/body; fixture-provider absence                                                     | Pending                                              |
-| Entra           | Production callback saved; fresh real company session; current app role                                | Pending user configuration/login after web readiness |
-| Heartbeat       | Scheduled-run timestamps and consecutive five-minute keys; successful exits                            | Pending                                              |
-| Backup          | Nightly UTC schedule; encrypted object key/size; upload verification; 30-day policy check              | Pending                                              |
-| Restore         | Downloaded object; empty scratch target; schema/count comparisons; read-only spot checks; elapsed time | Pending                                              |
-| Backup decision | User-approved Hobby encrypted-nightly/verified-restore replacement; no volume backups                  | Approved; replacement runtime evidence pending       |
-| Next drill      | Last completed drill plus three months; responsible operator                                           | Set after first successful drill                     |
+| Check           | Required nonsecret evidence                                                               | Current result                                                                                                                                                                                                                          |
+| --------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Release         | Commit SHA; web/jobs/backup deployment IDs; UTC time                                      | Application revision `a16b66f7417dd0676c8c89edc6561b20bd94b800`; web `188cfc7f-8202-4a2e-8d37-01e8860d9af2`; jobs `5dac091d-8422-4b06-a31d-728ff52d9865`; backups `98871447-ecf3-4515-9803-dfdfaecc6053`; all successful on 11 Nov 2026 |
+| Database        | PostgreSQL version; migration success; private connectivity                               | PostgreSQL 16, one committed migration; private connectivity verified by readiness and live backup                                                                                                                                      |
+| Web             | HTTPS health status/body; fixture-provider absence                                        | HTTP200 `{"status":"ok"}`; Microsoft-only entry, CSP and HSTS verified                                                                                                                                                                  |
+| Entra           | Production callback saved; fresh real company session                                     | Both callbacks confirmed in the user's screenshot; real production sign-in confirmed by user                                                                                                                                            |
+| Heartbeat       | Scheduled-run timestamps and consecutive five-minute keys; successful exits               | Automatic runs 08:15:40–08:15:42UTC and 08:20:39–08:20:42UTC exit normally; structured logs confirm 08:15/08:20UTC keys with recorded:true. Initial08:10 deployment run is separate evidence.                                           |
+| Backup          | Nightly UTC schedule; encrypted object key/size; upload verification; 30-day policy check | `0 23 * * *` (02:00 Bahrain); 08:11UTC off-schedule verification uploaded48,219 encrypted bytes; readback/hash passed; zero expired objects. Next overnight trigger is not yet observed.                                                |
+| Restore         | Downloaded object; empty scratch target; schema/count comparisons; elapsed time           | 08:12:26–08:12:31UTC,4.8s; fresh loopback scratch; all 22 public tables/schema matched (User1,JobRun1,migration1). Production untouched.                                                                                                |
+| Backup decision | User-approved Hobby encrypted-nightly/verified-restore replacement; no volume backups     | Approved and live recovery verified; no Pro upgrade or native-volume schedule                                                                                                                                                           |
+| Next drill      | Last completed drill plus three months; responsible operator                              | 11 February 2027; Mohamed Al Hawaj                                                                                                                                                                                                      |
+
+The restored object is `mahamm/postgres/v1/2026-11-11T08-11-05-670Z_687c5f8d-9f96-4889-b9dd-a3833558e36e.enc`; matched schema fingerprint: `00cc5e3bd12903132b1774745123db0477f9056a81ae14d32998eec174b52f90`. The restore used the independently retained local recovery key, not a newly fetched encryption key. A read-only aggregate check also confirmed the single restored user is active, ADMIN and onboarded. No private row contents appear in this ledger. The complete manifest comparison and synthetic Arabic-content round-trip are separate checks; actual production has no tasks yet.
+
+Native GitHub source connections succeed using an explicit branch, even though the separate visibility lookup and project-token creation requests were denied. All three services have Wait for CI enabled. No Actions deployment token or extra plugin connection is needed. The validation branch is connected only for the first push-to-deploy proof; switch all sources to main after merge. Web and heartbeat deployments each run additive migrations because native builds can complete independently; never rely on completion order for a large schema change.
 
 Update results only after the corresponding check succeeds. Leave failed or unverified gates visible and record corrective action without publishing secrets.
