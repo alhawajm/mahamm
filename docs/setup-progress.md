@@ -1,4 +1,4 @@
-# Mahamm setup progress · 10 November 2026
+# Mahamm setup progress · 11 November 2026
 
 Verified handoff for the authorized design, infrastructure preparation and initial implementation. This is a checkpoint, not a claim that the application, deployment, or full design deliverables are complete. Confirmed product choices are recorded in `08-decisions-log.md`; remaining behavior questions stay open in `readiness-review.md`.
 
@@ -9,6 +9,8 @@ The active project folder is now **`C:\Project\Mahamm`**. On 10 November the use
 P0-01 through P0-05 are implemented. The [development guide](development.md) covers the scaffold, database, calendar, authentication/permissions and presentation preferences. Real company Microsoft sign-in and the approved ADMIN bootstrap are verified locally. The branded scaffold now includes reusable language/appearance controls with profile persistence, device-only anonymous choices, immediate RTL/theme changes, local fonts and brand icons. [P0-05 validation](p0-05-validation.md) records 640 unit/database tests, 53 browser/auth checks, eight visual combinations and zero Lighthouse layout shift. Task lifecycle screens and production services remain their build-plan work.
 
 P0-06 adds the token-based 16-family UI kit and development-only My Day/gallery views; see [validation](p0-06-validation.md). Synthetic tasks and temporary preview choices never call a task API or update a profile. Figma remains capped and unfinished; D-43 explicitly records the local review path. The next implementation boundary is P0-07, the responsive application shell and entry screens.
+
+P0-07 adds the authenticated shell, custom company sign-in, Welcome and route foundations; see [validation](p0-07-validation.md). Native preferences live in the sign-in language choice, Welcome steps and account menu. New accounts take device defaults once; existing profiles are preserved. A self-only idempotent completion marker prevents repeat setup. The next implementation boundary is P0-08: deployment, job heartbeat and proven backup restoration.
 
 ## GitHub
 
