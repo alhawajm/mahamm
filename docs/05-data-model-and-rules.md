@@ -44,6 +44,7 @@ The P0-03 helper API takes validated calendar strings (`YYYY-MM-DD`, years 0001�
 | Make an existing public task private | creator who still owns it | creator who still owns it | creator who still owns it | creator who still owns it |
 | Create projects | ✅ | ✅ | ✅ | ✅ |
 | Edit/archive a project | project owner | ✅ | ✅ | ✅ |
+| Delete an empty project | project owner | ✅ | ✅ | ✅ |
 | Team view: who's working on what | ✅ | ✅ | ✅ | ✅ |
 | Team view: others' overdue/blocked counts | ❌ (own only) | ✅ | ✅ | ✅ |
 | Overview dashboard | ❌ | ✅ | ✅ | ✅ |
@@ -207,6 +208,16 @@ model JobRun { id String @id @default(cuid()); job String; runKey String @unique
 model Attachment { id String @id @default(cuid()); taskId String; uploaderId String; fileName String; mime String; size Int; storageKey String; createdAt DateTime @default(now()) }
 model Recurrence { id String @id @default(cuid()); ownerId String; projectId String?; title String; checklist Json @default("[]"); weekdays Int[]; everyNWeeks Int @default(1); nextDate DateTime @db.Date; active Boolean @default(true) }
 ```
+
+### 3.1 Project service contract (P1-02, D-62/D-63)
+
+- All active users may read and create projects. Creation defaults the owner to the current actor; an explicitly selected owner must be active. Project owner or management may edit, archive, restore or delete. Department tags reference existing departments; IDs form a set, duplicate IDs are invalid, and reordering the same set is not a change.
+- Archive/restore changes project status without changing tasks, task workflow, history or stored pins. Existing tasks retain their normal permission/lifecycle rules; new task-to-project links reject archived projects. Pins belong to the current actor only, may be stored for archived projects, and appear in the active shell only while the project is active.
+- Deletion requires **no tasks at all** (including private, PENDING, DECLINED and closed tasks) and **no recurrence definitions**, active or inactive. A non-empty project returns generic `CONFLICT`, without hidden-task counts or details. Historical Activity identifiers survive deletion. Archive remains available for projects with work/history.
+- Project work, progress, health and task-derived People use **ACCEPTED** tasks only, combined with `visibleTasksWhere(actor)` using AND. Neither PENDING nor DECLINED work appears. People is the deduplicated project owner plus owners/helpers of visible accepted tasks; it is a derived display, not project membership or access control. Task-list filters do not change the project-wide visible metrics or People.
+- S09 filters are department, project type and **Owned by me** (`mine` means project owner). S10 filters are task owner, overdue/current Bahrain work week/later, and blocked-only. Due filters select accepted open work; blocked-only selects blocked open work. Without these filters the accepted list includes closed history; the board's Done-last-seven-days limit does not apply to the list.
+- Basic STANDARD/EVENT type and nullable event-date metadata use the existing model. Countdown/timeline/template experiences remain P3-05; Board remains P1-09. No membership settings, schema change or scheduled metric job is introduced here.
+- Services reload active actor/role and references inside a Serializable transaction, retrying the whole decision on serialization conflict (at most three attempts). Project changes and their append-only audit entry are atomic. Property/status no-ops return unchanged without an audit entry or timestamp reset. Project API DTOs expose calendar dates and ISO instants, never internal `searchText`.
 
 ---
 
@@ -460,9 +471,11 @@ One entry point: `pnpm jobs:tick` (Railway cron `*/5 * * * *`). Each job checks 
 | `recurrence` (Phase 2) | 00:10 daily | `recur:{date}` | Creates due recurring tasks |
 | `cleanup` | 03:00 daily | `cleanup:{date}` | Expire dead push subscriptions (410 Gone), prune old JobRuns (90 days) |
 
-**Activity types** (append-only): `CREATED`, `UPDATED`, `DELETED`, `ACCEPTED`, `DECLINED`, `MERGED`, `STATUS_CHANGED`, `BLOCKED`, `UNBLOCKED`, `DUE_CHANGED`, `OWNER_CHANGED`, `PLANNED`, `ROLLED_OVER`, `ESCALATED`, `STALE_NUDGED`, `COMMENTED`, `CHECKLIST_CHANGED`, `DECIDED_IN_REVIEW`, `REOPENED`, `DROPPED`, `PRIVACY_CHANGED`.
+**Activity types** (append-only): `CREATED`, `UPDATED`, `DELETED`, `ACCEPTED`, `DECLINED`, `MERGED`, `STATUS_CHANGED`, `BLOCKED`, `UNBLOCKED`, `DUE_CHANGED`, `OWNER_CHANGED`, `PLANNED`, `ROLLED_OVER`, `ESCALATED`, `STALE_NUDGED`, `COMMENTED`, `CHECKLIST_CHANGED`, `DECIDED_IN_REVIEW`, `REOPENED`, `DROPPED`, `PRIVACY_CHANGED`, `PROJECT_CREATED`, `PROJECT_UPDATED`, `PROJECT_ARCHIVED`, `PROJECT_RESTORED`, `PROJECT_DELETED`.
 
 D-60 supplies the technical event names for the existing edit/deletion audit requirement. `UPDATED` identifies changed properties without copying task titles or descriptions into audit data. `DELETED` retains the historical task identifier when creator-window deletion occurs. The task mutation and its new Activity entries belong to one transaction and use the injected clock; previous Activity rows remain untouched.
+
+D-63 supplies project event names for create/update/archive/restore/delete. Their data records changed field names, not copies of project/task names or descriptions. Each project mutation and audit append commits or rolls back together. Personal pin changes do not create project Activity.
 
 ---
 
@@ -481,9 +494,11 @@ All metrics exclude private tasks unless the viewer is the owner, and exclude PE
 | **On-time rate (4 weeks)** | tasks completed in last 4 work weeks with `completedAt ≤ effective deadline` ÷ all completed in that period (deadline = due date as it was at completion) |
 | **Avg start→done** | mean working days from `startedAt` to `completedAt`, last 30 days |
 | **Workload this week** | per person: count of open ACCEPTED tasks due this week + overdue |
-| **Project progress** | done ÷ (all non-dropped, non-pending tasks) |
+| **Project progress** | visible ACCEPTED DONE ÷ visible ACCEPTED non-dropped tasks; ratio 0 when the denominator is empty. Open count is visible ACCEPTED TODO/IN_PROGRESS/IN_REVIEW. |
 | **Needs attention** (Overview + weekly summary) | Ordered: escalated tasks (overdue ≥ `overdue.escalateAfterWD`), tasks with `rolloverCount ≥ rollover.decisionThreshold`, tasks blocked ≥ 2 working days, people whose workload this week > `workload.softLimit`, event projects *At risk* or *Off track*. Each row has a plain-language reason. |
-| **Project health** | *Off track* if any task overdue ≥ `overdue.escalateAfterWD`, or ≥ 3 overdue tasks, or (event within 7 days and any open task due before the event is overdue). *At risk* if any overdue or blocked task, or (event within 14 days and progress < 70%). Otherwise *On track*. Health shows its reason ("2 tasks late"). |
+| **Project health** | Over visible ACCEPTED work: _Off track_ if any open task overdue ≥ `overdue.escalateAfterWD`, or ≥ 3 overdue open tasks, or (event within 7 days and any open task due before the event is overdue). _At risk_ if any overdue or blocked open task, or (event within 14 days and progress < 70%). Otherwise _On track_. Health shows its reason ("2 tasks late"). |
+
+Project event windows include Bahrain today through today + 7/14 calendar days respectively, including both boundaries. A past event date alone does not trigger countdown risk. The empty-project progress ratio is 0, so an upcoming event within 14 days with no progress is At risk under the same formula. P1-02 computes these temporary metrics on read using the injected clock, Holiday table and overdue threshold; it does not add scheduled jobs. Project-wide metrics are computed before S10 task-list filters.
 
 ---
 

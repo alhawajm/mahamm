@@ -296,6 +296,14 @@
     "description": "Your team’s work, clear and on time.",
     "brand": "Raedat"
   },
+  "ProjectErrors": {
+    "invalidInput": "Check the project details and try again.",
+    "unauthenticated": "Sign in to continue.",
+    "forbidden": "You don’t have permission to change this project.",
+    "notFound": "This project couldn’t be found.",
+    "conflict": "This change couldn’t be saved. Refresh and try again.",
+    "unavailable": "Mahamm is temporarily unavailable. Try again."
+  },
   "TaskErrors": {
     "invalidInput": "Check the task details and try again.",
     "unauthenticated": "Sign in to continue.",

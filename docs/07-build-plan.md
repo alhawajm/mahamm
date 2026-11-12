@@ -92,11 +92,21 @@ The [foundation review pack](phase-0-review.md) provides one simple preview, eig
 
 **P1-02 · Projects**
 - CRUD, archive, pins, department tags; S09 Projects list; S10 Project page (list view, filters).
-- **Done when:** project progress and (temporary) health label computed per `05` §9; e2e: create project, add task via `#project`.
+- **Done when:** both parts below pass their acceptance criteria and quality gates; project progress and temporary health follow `05` §9. D-62 resolves deletion, accepted-work inclusion and derived People. D-63 splits service/API and staff UI into focused PRs under the approximate 600-line review guideline; work on one subtask ID at a time. [Readiness and design direction](p1-02-readiness.md).
+
+**P1-02a · Project service, metrics and API**
+
+- Validated create/read/update/delete, archive/restore, self-scoped pins and department tags; temporary privacy-filtered progress/health and accepted work/People. Server permissions, fresh actors, injected time and atomic append-only audit per `05` §3.1/§9.
+- **Done when:** unit/real-Postgres/API tests cover owner/management permissions, private/pending/declined exclusions, metrics and event-date boundaries, filters, no-ops, archive/task/pin preservation, delete restrictions including hidden work/recurrences, rollback and concurrency. Verify parser-resolved `#project` IDs link through the task API, and new links reject archived projects. No new UI/schema/dependency is required by this part.
+
+**P1-02b · Projects list and status-grouped work**
+
+- S09 and S10 list layouts, progressive filters, create/edit sheets and actual project actions using existing components. Keep task capture/detail/lifecycle affordances honest until their UI milestones; no fake fields or status buttons. Board and advanced event views remain later.
+- **Done when:** bilingual e2e covers create/open/edit/pin/archive/restore/delete and filters, including errors/rollback, keyboard/focus recovery, long names and privacy-safe People/counts. Verify loading/empty/error/offline and en/ar × light/dark × 375/1440 layouts. Project work is accepted-only; closed list history has no board-specific seven-day cutoff. Full capture `#project` end-to-end belongs to P1-03, where capture is implemented.
 
 **P1-03 · Capture UI** (needs D-02)
 - S04 desktop bar + phone sheet; live chips with un-parse; `@`/`#` autocomplete with load hint; Requested-by; keeps focus; optimistic save + Undo toast.
-- **Done when:** e2e J2 in en + ar: open → saved in ≤ 3 interactions plus typing; chips match parser output; undo removes the task.
+- **Done when:** e2e J2 in en + ar: open → saved in ≤ 3 interactions plus typing; chips match parser output; undo removes the task. Include create/open project → capture with `#project` → saved task in that project's work; P1-02a separately verifies parser-to-task-API linkage (D-63).
 
 **P1-04 · Inbox**
 - S05 For me / Sent by me; Accept (date), Decline (reason), Merge, Ask; executive marker and sort; PENDING excluded from other views.
