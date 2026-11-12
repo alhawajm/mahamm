@@ -144,14 +144,15 @@
     },
     "preview": {
       "title": "My Day",
-      "greeting": "Good morning, Sara",
       "date": "Wednesday, 28 October",
-      "description": "A small sample of how the components fit together.",
-      "plan": "Your day, at a glance",
-      "planText": "Two tasks to focus on. Everything else can wait.",
-      "focus": "Focus for today",
-      "notice": "This example stays in your browser.",
-      "gallery": "Component gallery"
+      "notice": "Sample tasks only. Changes clear when you reload.",
+      "gallery": "Component gallery",
+      "options": "Preview options",
+      "sampleNotice": "Design preview · Sample data",
+      "captureDescription": "Try adding a task. This preview clears when you reload.",
+      "added": "Added to this preview",
+      "updated": "Preview updated",
+      "titleRequired": "Add a title to continue."
     }
   },
   "Shell": {

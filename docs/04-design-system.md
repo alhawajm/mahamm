@@ -153,7 +153,7 @@ Rules:
 
 ## 5. Components (build in this order)
 
-Built on **shadcn/ui** (Radix primitives, accessible by default) restyled with our tokens. Each component ships with: all states (default, hover, focus-visible, active, disabled, loading), light + dark, LTR + RTL, and a Storybook-free "kitchen sink" page at `/dev/components` (dev only) showing every component in every state.
+Built on **shadcn/ui** (Radix primitives, accessible by default) restyled with our tokens. Each component ships with: all states (default, hover, focus-visible, active, disabled, loading), light + dark, LTR + RTL, and a developer-only state gallery at `/dev/components?allStates=1` (dev only). Owner reviews use the focused `/dev/preview`; the default `/dev/components` link opens that preview.
 
 1. **Button**: primary (purple fill), secondary (surface + strong border), ghost, danger. Sizes sm 32 / md 36 / lg 44 (phone default 44). Loading state keeps width.
 2. **Input / Textarea / Select / Combobox**: 1 px `--color-border-strong`; focus ring 2 px purple with 2 px offset; error state with `--color-danger` border + message below (not just color).

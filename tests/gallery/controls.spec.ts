@@ -29,7 +29,7 @@ for (const locale of ["en", "ar"] as const) {
       ]);
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
-      const response = await page.goto("/dev/components");
+      const response = await page.goto("/dev/components?allStates=1");
       expect(response?.status()).toBe(200);
       await expect(page.locator("#task-title")).toHaveAttribute("dir", "auto");
       await expect(page.locator("#task-notes")).toHaveAttribute("dir", "auto");

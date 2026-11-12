@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { Button } from "./controls";
 import styles from "./overlays.module.css";
@@ -22,6 +23,7 @@ type SheetProps = {
   variant?: "sheet" | "panel";
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  initialFocusRef?: RefObject<HTMLElement | null>;
 };
 
 /** shadcn Sheet/Dialog pattern; the handle adds phone-only drag dismissal. */
@@ -34,6 +36,7 @@ export function Sheet({
   variant = "sheet",
   open: controlledOpen,
   onOpenChange,
+  initialFocusRef,
 }: SheetProps) {
   const [internalOpen, setInternalOpen] = useState(false);
   const content = useRef<HTMLDivElement>(null);
@@ -59,11 +62,15 @@ export function Sheet({
           ref={content}
           className={styles.sheet}
           data-variant={variant}
-          onOpenAutoFocus={() => {
+          onOpenAutoFocus={(event) => {
             opener.current =
               document.activeElement instanceof HTMLElement
                 ? document.activeElement
                 : null;
+            if (initialFocusRef?.current) {
+              event.preventDefault();
+              initialFocusRef.current.focus({ preventScroll: true });
+            }
           }}
           onCloseAutoFocus={(event) => {
             if (opener.current?.isConnected) {

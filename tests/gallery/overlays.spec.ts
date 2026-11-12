@@ -23,7 +23,7 @@ for (const locale of ["en", "ar"] as const) {
         if (request.method() !== "GET" && request.url().includes("/api/"))
           writes.push(request.method());
       });
-      await page.goto("/dev/components");
+      await page.goto("/dev/components?allStates=1");
       await expect(
         page.getByRole("heading", { name: t.title, exact: true }),
       ).toBeVisible();

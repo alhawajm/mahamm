@@ -51,7 +51,7 @@ Hand-off: share Figma links in the PR description; Codex implements from the Fig
 - **Done when:** switching language flips layout without reload glitches; in a mixed sentence Arabic letters render in Tajawal and Latin letters/digits in Montserrat; theme persists per user; Lighthouse shows no layout shift from fonts on the shell; a page with mixed Arabic/English user text renders correctly.
 
 **P0-06 · UI kit** (needs D-01; D-43 records the temporary local review path while Figma is capped)
-- shadcn/ui components restyled with tokens, list in `04` §5 items 1–16 (charts can stub), all states; `/dev/components` kitchen sink (404 in production).
+- shadcn/ui components restyled with tokens, list in `04` §5 items 1–16 (charts can stub), all states; developer gallery at `/dev/components?allStates=1` (404 in production). `/dev/components` opens the focused `/dev/preview` review by default.
 - **Done when:** kitchen sink renders every component × state in light/dark × ltr/rtl; axe: zero serious/critical; visual snapshot committed.
 
 **P0-07 · App shell & entry screens**
@@ -67,9 +67,9 @@ Hand-off: share Figma links in the PR description; Codex implements from the Fig
 - **Done when:** the golden table (`05` §6.6) passes verbatim, plus ≥ 100 additional cases (weekends, holidays, ambiguous names, mixed scripts, Arabic-Indic digits, time heuristics); runs < 1 ms per call.
 - Implementation evidence: [P0-09 validation](p0-09-validation.md), including the explicit context API, user-confirmed conflict rules, regression corpus and repeatable CI performance gate. Capture UI and task persistence remain Phase 1 work.
 
-**Phase 0 gate:** all CI gates green; production deployed; backups proven; Mohamed signs off on the kitchen sink in both languages and themes.
+**Phase 0 gate:** all CI gates green; production deployed; backups proven; Mohamed signs off on the focused staff-facing My Day/capture preview in both languages and themes. Developers own full component-state verification; the owner does not need to review a control inventory.
 
-The [foundation review pack](phase-0-review.md) provides the local component library, eight-way shell images, capability map and evidence boundaries. Its publication does not itself record sign-off. [UX research and validation](ux-method.md) describes the Double Diamond loop used for subsequent UI milestones; [P1-01 readiness](p1-01-readiness.md) lists the unresolved lifecycle policies before implementation.
+The [foundation review pack](phase-0-review.md) provides one simple preview, eight-way images, capability map and evidence boundaries. The previous crowded review was rejected; the revision does not itself record sign-off. [UX research and validation](ux-method.md) describes the Double Diamond loop used for subsequent UI milestones; [P1-01 readiness](p1-01-readiness.md) records the now-approved lifecycle/private-task policies, with implementation pending.
 
 ---
 

@@ -1,6 +1,6 @@
 # P0-06 validation
 
-The reusable UI kit covers design-system §5 families 1–16. Local review uses `/dev/components` and a small My Day composition at `/dev/preview`; both return 404 in production. The original [interactive design artifact](../design/preview/README.md) remains available separately.
+This is the original P0-06 implementation record. The reusable UI kit covers design-system §5 families 1–16. Current owner review uses the [simple My Day preview](phase-0-review.md); developers opt into full component states through `/dev/components?allStates=1`. Development review routes return 404 in production. The original [interactive design artifact](../design/preview/README.md) remains available separately.
 
 The Figma library is still incomplete. A fresh metadata read worked, but library access and read-only Plugin API execution returned the Starter tool limit. D-43 records the local review path under the user's delegated design workflow; no upgrade or claim of Figma completion is made.
 
