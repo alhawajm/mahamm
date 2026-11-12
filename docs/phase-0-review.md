@@ -20,13 +20,16 @@ Developers retain the full [component state gallery](http://localhost:3000/dev/c
 
 ## Capability map
 
-| Available in the hosted foundation                                                               | Planned feature work                                                                             |
+| Available in the hosted foundation                                                               | Verified implementation / later feature work                                                     |
 | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| Company sign-in, Welcome, language/theme persistence, responsive navigation and account controls | P1-02 projects, P1-03 capture UI, P1-04 Inbox and subsequent product screens |
+| Company sign-in, Welcome, language/theme persistence, responsive navigation and account controls | P1-03 capture UI, P1-04 Inbox and subsequent product screens |
+| Published P1-02a project service/metrics/API through PR17                                          | P1-02b project screens are implemented with automated QA complete; final publication proof is in PR18 |
 | Healthy deployment, heartbeat and recoverable encrypted backups                                  | Notification delivery, working search, complete daily/weekly task loops and later reports        |
 | P0-09 parser library tested independently                                                        | Connecting that parser to the typing/saving interface in P1-03                                   |
 
 The [P1-01a backend API](p1-01a-validation.md) is published through [PR15](https://github.com/alhawajm/mahamm/pull/15) with passing CI and deployment health for create/read-by-ID/update/delete. [P1-01b lifecycle/block/review commands](p1-01b-validation.md) are implemented and locally verified, with final CI/deployed-revision proof in the task PR handoff. Staff task-entry UI will connect to the API in P1-03. The development preview continues to use browser-only samples.
+
+[P1-02a](p1-02a-validation.md) is complete and published. [P1-02b](p1-02b-validation.md) implements the real Projects UI with automated QA complete: CI2 passed 2,212 unit/integration and 183 browser/API cases, including all 18 Projects journeys. [PR18](https://github.com/alhawajm/mahamm/pull/18) tracks final-head/publication proof; no release is asserted by this checkpoint. Its task rows show accepted work without unfinished capture/detail/status controls. This current-capability update does not add Phase 0 visual sign-off, a completed Figma handoff or a staff usability study.
 
 No real task entry is implied by the presence of a navigation slot. The owner explicitly chose to retain milestone order after reporting the unavailable Add task control.
 
