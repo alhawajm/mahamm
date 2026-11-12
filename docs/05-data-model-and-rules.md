@@ -41,6 +41,7 @@ The P0-03 helper API takes validated calendar strings (`YYYY-MM-DD`, years 0001�
 | Ordinary lifecycle actions on accepted, visible tasks | owner, requester, creator | + any visible task | + any visible task | + any visible task |
 | Approve / return an assigned review | assigned reviewer only | assigned reviewer only | assigned reviewer only | assigned reviewer only |
 | Change non-private task owner directly (skip inbox) | ❌ | ✅ (receiver notified) | ✅ | ✅ |
+| Make an existing public task private | creator who still owns it | creator who still owns it | creator who still owns it | creator who still owns it |
 | Create projects | ✅ | ✅ | ✅ | ✅ |
 | Edit/archive a project | project owner | ✅ | ✅ | ✅ |
 | Team view: who's working on what | ✅ | ✅ | ✅ | ✅ |
@@ -57,6 +58,7 @@ The P0-03 helper API takes validated calendar strings (`YYYY-MM-DD`, years 0001�
 - **Enforced on the server** in one place: `src/server/auth/permissions.ts` (`can(user, action, resource)`). Every query that returns tasks goes through a `visibleTasksWhere(user)` filter so private tasks can never leak through lists, search, counts or dashboards.
 - Private tasks are excluded from **everyone else's** counts and charts, including managers'. They appear only in the owner's own views and own stats.
 - D-55: private tasks are **personal/self-owned**. Creating a private task for another owner or reassigning it while private is not allowed. Assignment must never trigger automatic public conversion; any later sharing needs an explicit privacy decision. Owner-only visibility remains unchanged.
+- D-58: making an existing public task private requires the actor to be **both its creator and its current owner**. Ownership or management rights alone do not permit hiding assigned work. An owner may explicitly make an existing private task public; assignment never performs that conversion automatically.
 - D-54: lifecycle authority is separate from generic edit rights. The owner, requester, creator and management may perform ordinary state changes on accepted, visible tasks; only the assigned reviewer may approve or return a review. Management does not substitute for that reviewer automatically. The creator or requester may cancel a PENDING/DECLINED request through Drop with a reason.
 - Preference updates derive their target from the current active actor; the API accepts only locale/theme, never a user ID or role. The update also requires the stored user to remain active.
 
@@ -435,7 +437,9 @@ One entry point: `pnpm jobs:tick` (Railway cron `*/5 * * * *`). Each job checks 
 | `recurrence` (Phase 2) | 00:10 daily | `recur:{date}` | Creates due recurring tasks |
 | `cleanup` | 03:00 daily | `cleanup:{date}` | Expire dead push subscriptions (410 Gone), prune old JobRuns (90 days) |
 
-**Activity types** (append-only): `CREATED`, `ACCEPTED`, `DECLINED`, `MERGED`, `STATUS_CHANGED`, `BLOCKED`, `UNBLOCKED`, `DUE_CHANGED`, `OWNER_CHANGED`, `PLANNED`, `ROLLED_OVER`, `ESCALATED`, `STALE_NUDGED`, `COMMENTED`, `CHECKLIST_CHANGED`, `DECIDED_IN_REVIEW`, `REOPENED`, `DROPPED`, `PRIVACY_CHANGED`.
+**Activity types** (append-only): `CREATED`, `UPDATED`, `DELETED`, `ACCEPTED`, `DECLINED`, `MERGED`, `STATUS_CHANGED`, `BLOCKED`, `UNBLOCKED`, `DUE_CHANGED`, `OWNER_CHANGED`, `PLANNED`, `ROLLED_OVER`, `ESCALATED`, `STALE_NUDGED`, `COMMENTED`, `CHECKLIST_CHANGED`, `DECIDED_IN_REVIEW`, `REOPENED`, `DROPPED`, `PRIVACY_CHANGED`.
+
+D-60 supplies the technical event names for the existing edit/deletion audit requirement. `UPDATED` identifies changed properties without copying task titles or descriptions into audit data. `DELETED` retains the historical task identifier when creator-window deletion occurs. The task mutation and its new Activity entries belong to one transaction and use the injected clock; previous Activity rows remain untouched.
 
 ---
 

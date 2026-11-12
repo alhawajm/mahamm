@@ -1,4 +1,4 @@
-# Mahamm setup progress · 11 November 2026
+# Mahamm setup progress · 12 November 2026
 
 Verified handoff for the authorized design, infrastructure preparation and initial implementation. This is a checkpoint, not a claim that the application, deployment, or full design deliverables are complete. Confirmed product choices are recorded in `08-decisions-log.md`; remaining behavior questions stay open in `readiness-review.md`.
 
@@ -16,7 +16,9 @@ P0-08 provides a healthy [hosted application](https://web-production-ba935f0e.up
 
 P0-09 adds the pure bilingual capture parser with original UTF-16 ranges, explicit identity/time context, unresolved reference candidates and calendar warnings. The user chose unresolved selection for competing people/projects (D-51) and highest priority for competing markers (D-52). [Parser validation](p0-09-validation.md) records tests and the performance gate; the task service and capture UI remain Phase 1 work. Full Phase 0 sign-off and unfinished Figma deliverables are separate from this parser milestone.
 
-The P0-07 follow-up responds to the owner's Add task feedback while preserving milestone order: unavailable capture is now plain status rather than an inert field or empty sheet. The owner then rejected the crowded component-inventory review. The P0-06 preview follow-up provides one simple [My Day review](phase-0-review.md), with secondary review settings hidden and a browser-only single-field task example. [UX research](ux-method.md) records this feedback separately from desk research and future staff testing. Lifecycle and personal-only private-task policies are now explicitly approved (D-54/D-55), with P1-01 implementation pending. Foundation sign-off remains pending.
+The P0-07 follow-up responds to the owner's Add task feedback while preserving milestone order: unavailable capture is now plain status rather than an inert field or empty sheet. After the owner rejected the crowded component inventory, the P0-06 follow-up delivered one simple [My Day review](phase-0-review.md), with hidden review settings and a browser-only single-field task example. The owner authorized Phase 1 continuation on 12 November (D-57). [UX research](ux-method.md) records owner feedback separately from desk research and future staff testing; unfinished Figma work remains separate.
+
+[P1-01a task persistence, permissions and audit](p1-01a-validation.md) is implemented and locally verified under the approved lifecycle/private-task rules (D-54/D-55) and creator-and-owner-only Make private decision (D-58). Its backend API covers create/read-by-ID/update/delete, fresh actors, date invariants and atomic audit. Publication CI and release evidence are pending. P1-01b lifecycle, blocking and review are still pending, so the full P1-01 milestone is in progress. Staff task-entry UI remains P1-03.
 
 ## GitHub
 
