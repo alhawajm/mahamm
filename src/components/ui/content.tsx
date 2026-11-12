@@ -460,11 +460,14 @@ export function EmptyState({
   title,
   description,
   action,
+  headingLevel = 3,
 }: {
   title: string;
   description: string;
   action?: ReactNode;
+  headingLevel?: 2 | 3;
 }) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
     <div className={styles.emptyState}>
       <Inbox
@@ -473,7 +476,7 @@ export function EmptyState({
         size={40}
         strokeWidth={1.25}
       />
-      <h3>{title}</h3>
+      <Heading>{title}</Heading>
       <p>{description}</p>
       {action}
     </div>

@@ -53,6 +53,16 @@ This is iterative: later feedback can reopen the problem definition. The process
 
 **Validation boundary:** browser checks cover the single-field interaction, local-only changes and Undo, focus, temporary settings, accessibility and the eight-way visual matrix. [Simple preview images](../design/review/simple-preview/README.md) document the artifact; final check results belong in the task handoff. The sample is clearly labelled and resets on reload. It does not implement task persistence or establish that staff can use the eventual capture flow without assistance. The earlier review was rejected; foundation sign-off is still pending.
 
+### P1-02b Projects · bounded Double Diamond
+
+**Discover / define:** use the documented find-project/see-work jobs and the owner's earlier rejection of crowded controls. The design problem is to make real project work easy to scan without requiring staff to learn a control inventory. This is existing owner feedback plus expert assessment; no new staff interview or observed-task study has occurred.
+
+**Develop:** compare repeated project cards with quiet rows, and permanent filter fields with one progressive Filters sheet. Choose rows, compact accurate progress/health and contextual actions; start project creation with its name and reveal optional details. Use a static accepted-task list until the capture/detail/lifecycle UI milestones can supply working interactions. The proposal and scope boundaries are in [Projects readiness](p1-02-readiness.md) and D-64; no new permission or screen was added.
+
+**Delivery evidence so far:** four English light/dark × phone/desktop layout/accessibility cases passed, including axe. An expert review of the first English light desktop screenshot found the rows calm and scannable; its raw event date prompted a bounded localized-date correction. The first 18-case UI run recorded **5 passed, 5 failed and 8 not run**. Test-selector and create-navigation fixes are implemented; Retry/API-versus-page-404 diagnostics are underway. These preliminary results do not establish delivery success. [The validation record](p1-02b-validation.md) separates observed outcomes, fixes and pending checks.
+
+Arabic matrix/recovery checks, final regression and native copy review remain outstanding in this snapshot. `// TODO(ar-review)`: review Arabic health/count wording and project form/recovery copy with a native speaker. A complete Figma handoff, staff usability study and evidence that staff can perform these tasks unaided are not claimed.
+
 ## Staff validation protocol for the relevant milestones
 
 Use synthetic tasks and outcome-based instructions. Begin with a small round including an Arabic-first and an English-first colleague and people with little digital confidence. Observe without telling them which control to click; record assistance separately. Keep observations about the interface and aggregate task outcomes.
