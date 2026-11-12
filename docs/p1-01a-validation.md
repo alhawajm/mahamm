@@ -1,6 +1,6 @@
 # P1-01a · Task persistence, permissions and audit
 
-P1-01a implements the persistence part of the [task-service milestone](07-build-plan.md): create, read by ID, property updates and creator-window deletion. Implementation and local verification are complete; publication CI and release evidence remain pending. Recorded results and their scope are below. Lifecycle, blocking and review remain P1-01b, so the parent P1-01 milestone is still in progress.
+P1-01a implements the persistence part of the [task-service milestone](07-build-plan.md): create, read by ID, property updates and creator-window deletion. Implementation, local/CI verification and publication are complete through [PR15](https://github.com/alhawajm/mahamm/pull/15). Recorded results and their scope are below. [P1-01b lifecycle, blocking and review](p1-01b-validation.md) is also implemented and locally verified; exact CI/release proof is maintained in each task PR handoff.
 
 ## Implementation and API contract
 
@@ -73,14 +73,15 @@ Then verify that `{ "isPrivate": true }` is allowed only for its creator/current
 | Unit and real-PostgreSQL integration tests | Full run: **1,580 cases in 38 files passed**. A focused real-PostgreSQL run also passed **48 task-persistence cases**, including barrier-controlled concurrency and audit-failure rollback. These are overlapping runs, not additive test totals. |
 | Production build | Credential-free production build passed locally. |
 | Local production and isolated-auth browser/API checks | **52/52 production and 45/45 isolated-auth cases passed: 97 total.** The auth run includes four new tests against the real task API. |
-| Gallery browser regression | The previous UI revision's 56-case matrix passed. It was not rerun locally for this backend-only change with unchanged UI. CI is configured to run all 56 gallery cases automatically; the expected full CI browser/API total is 153, with results pending. |
-| PR CI, main CI and deployed revision / health | Pending final handoff evidence. |
+| Gallery browser regression | It was not rerun locally for this backend-only change with unchanged UI. Both CI runs completed the 56 gallery cases as part of **153 passing browser/API cases**. |
+| PR CI and main CI | [PR CI 43168327144](https://github.com/alhawajm/mahamm/actions/runs/43168327144) and [main CI 43169790520](https://github.com/alhawajm/mahamm/actions/runs/43169790520) passed, each with **1,580 unit/integration and 153 browser/API cases**. |
+| Published revision / health | [PR15 handoff](https://github.com/alhawajm/mahamm/pull/15) records all three native Railway services SUCCESS at `7a95dff07261858ea5e1ea1bd5bf8cfd48377712`. Production health returned HTTP 200/status=ok, no-store and HSTS; anonymous Task GET returned 401. |
 
 | Coverage | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- |
 | Combined `src/server/services` | 98.33% | 97.17% | 100% | 99.37% |
 | Overall | 97.83% | 96.67% | 99.5% | 98.7% |
 
-The completed concurrency and rollback checks establish the tested database outcomes under the injected clock. Local browser/API checks cover existing entry/navigation and the real task endpoints. A test-only JSON import-attribute correction was made before browser execution; the runs passed without runtime application failures. Application source did not change after the successful code gates. No UI changes or new visual snapshots are included. These checks do not establish a new task-entry UI journey or P1-01b lifecycle completion. CI and deployed-revision evidence will be recorded in the PR handoff after publication.
+The completed concurrency and rollback checks establish the tested database outcomes under the injected clock. Local browser/API checks cover existing entry/navigation and the real task endpoints. A test-only JSON import-attribute correction was made before browser execution; the runs passed without runtime application failures. Application source did not change after the successful code gates. No UI changes or new visual snapshots are included. These checks do not establish a new task-entry UI journey or P1-01b lifecycle completion. Final CI and deployed-revision evidence is recorded in the [PR15 handoff](https://github.com/alhawajm/mahamm/pull/15).
 
 No schema migration or dependency is added. Inbox decisions, view queries, capture/task-entry UI and notification delivery remain their named milestones. This subtask does not claim P1-01b completion, a complete staff task loop or staff usability testing.

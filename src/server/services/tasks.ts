@@ -12,13 +12,15 @@ import {
   endOfWorkWeek,
   todayInBusinessTz,
 } from "../../lib/time";
-import { can, type Actor } from "../auth/permissions";
+import { can, visibleTasksWhere, type Actor } from "../auth/permissions";
 import {
   TaskError,
   taskActor,
   taskInstant,
   taskTransaction,
   visibleTask,
+  appendTaskActivity as audit,
+  type TaskActivityEvent as Event,
   type TaskDatabase,
 } from "./task-transaction";
 
@@ -27,7 +29,6 @@ export {
   type TaskErrorCode,
   type TaskDatabase,
 } from "./task-transaction";
-type Event = { type: string; data: Prisma.InputJsonObject };
 
 async function references(
   transaction: Prisma.TransactionClient,
@@ -57,24 +58,6 @@ async function references(
     }))
   )
     throw new TaskError("INVALID_INPUT");
-}
-
-async function audit(
-  transaction: Prisma.TransactionClient,
-  actor: Actor,
-  task: Task,
-  now: Date,
-  events: Event[],
-) {
-  await transaction.activity.createMany({
-    data: events.map((event) => ({
-      ...event,
-      taskId: task.id,
-      projectId: task.projectId,
-      actorId: actor.id,
-      createdAt: now,
-    })),
-  });
 }
 
 function requireDate(task: Pick<Task, "acceptance" | "dueDate" | "dueTime">) {
@@ -246,7 +229,7 @@ export async function updateTask(
     if (ordinary.length)
       events.push({ type: "UPDATED", data: { fields: ordinary } });
     const updated = await transaction.task.update({
-      where: { id: task.id },
+      where: { id: task.id, AND: [visibleTasksWhere(current)] },
       data: {
         ...patch,
         dueDate,
@@ -286,7 +269,9 @@ export async function deleteTask(
       throw new TaskError("UNAVAILABLE");
     const age = now.getTime() - task.createdAt.getTime();
     if (age < 0 || age >= minutes * 60_000) throw new TaskError("FORBIDDEN");
-    await transaction.task.delete({ where: { id: task.id } });
+    await transaction.task.delete({
+      where: { id: task.id, AND: [visibleTasksWhere(current)] },
+    });
     await audit(transaction, current, task, now, [
       { type: "DELETED", data: {} },
     ]);

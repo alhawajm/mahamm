@@ -284,6 +284,29 @@ Storage implementation (P0-02): all instant fields use PostgreSQL `timestamptz(3
 ### 5.5 WIP soft limit
 - Starting a task when the owner already has `wip.softLimit` tasks IN_PROGRESS shows a non-blocking prompt: "You have 3 tasks in progress. Start this one anyway?" with options *Start anyway* · *Pause one* (pick one to move back to TODO).
 
+The P1-01b API expresses that confirmation as `WIP_LIMIT`/409 on START without writes, then permits an explicit `startAnyway: true` retry after ordinary authorization. The count is ACCEPTED IN_PROGRESS work for the task owner, AND `visibleTasksWhere(actor)`; hidden private work never contributes to another actor's threshold signal. The response contains the machine code/message key, not workload counts. RETURN has no WIP confirmation gate. PAUSE supplies the documented operation used by the future UI's Pause one choice.
+
+### 5.6 Lifecycle command contract (P1-01b, D-61)
+
+`POST /api/tasks/:taskId/status` accepts a strict command union; arbitrary status/acceptance/timestamp writes remain forbidden. Every action requires ACCEPTED work and ordinary lifecycle authority except the sender-only PENDING/DECLINED DROP cancellation. APPROVE/RETURN require the selected reviewer instead of generic edit authority; private visibility always applies.
+
+| Action | Allowed source → target | Extra input |
+| --- | --- | --- |
+| START | TODO → IN_PROGRESS | `startAnyway` defaults to false |
+| PAUSE | IN_PROGRESS → TODO | — |
+| COMPLETE | TODO / IN_PROGRESS → DONE | — |
+| SEND_FOR_REVIEW | IN_PROGRESS → IN_REVIEW | Optional `reviewerId`; otherwise requester only when requester ≠ owner. Resolved reviewer must be active and able to read the task. |
+| APPROVE | IN_REVIEW → DONE | — |
+| RETURN | IN_REVIEW → IN_PROGRESS | Nonblank `comment`, preserving Markdown |
+| DROP | Any open status → DROPPED | Nonblank trimmed `reason` |
+| REOPEN | DONE / DROPPED → TODO | — |
+
+`POST /api/tasks/:taskId/block` accepts `{ action: "BLOCK", reason }` or `{ action: "UNBLOCK" }` for accepted open work under ordinary lifecycle authority. BLOCK requires a currently clear flag; UNBLOCK requires a currently set flag. Repeated state/flag commands return CONFLICT/409 without resetting timestamps or adding audit. Reopen does not accept a canceled unaccepted request.
+
+START/RETURN initialize `startedAt` only when absent. Reopen clears completion/drop fields and preserves first-start history. Closing clears blocked flag/reason/since and only a future Bahrain-calendar `plannedDate`; the primary event records `clearedPlannedDate` when applicable. An automatic unblock adds UNBLOCKED `{ durationMs, byClosing: true }`. Unblocking or closing a blocked task with missing, invalid or future `blockedSince` conflicts; zero elapsed duration is valid.
+
+Task changes, RETURN Comment/COMMENTED reference and Activity entries commit together using the injected clock. STATUS_CHANGED records from/to/action; DROP and REOPEN use DROPPED and REOPENED. DONE events retain `{ ownerId, dueDate, dueTime, deadlineAt }` under `completion` for §9's deadline-at-completion metrics. BLOCKED/DROPPED retain their business reason in audit history after current fields are cleared; task titles/descriptions are not copied. RETURN's full body is stored in Comment, with only its identifier in COMMENTED Activity. These are technical API/audit details of the existing rules, not new UI or notification delivery.
+
 ---
 
 ## 6. One-line capture parser

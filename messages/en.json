@@ -302,7 +302,8 @@
     "forbidden": "You don’t have permission to do this.",
     "notFound": "This task couldn’t be found.",
     "conflict": "This task changed. Refresh and try again.",
-    "unavailable": "Mahamm is temporarily unavailable. Try again."
+    "unavailable": "Mahamm is temporarily unavailable. Try again.",
+    "wipLimit": "Several tasks are already in progress. Start this one anyway?"
   },
   "Preferences": {
     "language": "Language",

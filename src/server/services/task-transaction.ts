@@ -14,6 +14,7 @@ export type TaskErrorCode =
   | "FORBIDDEN"
   | "NOT_FOUND"
   | "CONFLICT"
+  | "WIP_LIMIT"
   | "UNAVAILABLE";
 export class TaskError extends Error {
   constructor(readonly code: TaskErrorCode) {
@@ -81,4 +82,25 @@ export function taskInstant(clock: Clock): Date {
   if (!(instant instanceof Date) || !Number.isFinite(instant.getTime()))
     throw new RangeError("Task mutations require a valid clock instant.");
   return instant;
+}
+
+export type TaskActivityEvent = { type: string; data: Prisma.InputJsonObject };
+
+/** Call only inside the authorized mutation's transaction. Never rewrite history. */
+export async function appendTaskActivity(
+  transaction: Prisma.TransactionClient,
+  actor: Actor,
+  task: Task,
+  now: Date,
+  events: readonly TaskActivityEvent[],
+): Promise<void> {
+  await transaction.activity.createMany({
+    data: events.map((event) => ({
+      ...event,
+      taskId: task.id,
+      projectId: task.projectId,
+      actorId: actor.id,
+      createdAt: now,
+    })),
+  });
 }

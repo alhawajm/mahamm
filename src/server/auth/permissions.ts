@@ -12,6 +12,7 @@ export interface TaskResource {
   readonly creatorId: string;
   readonly requesterId: string;
   readonly isPrivate: boolean;
+  readonly reviewerId?: string | null;
 }
 
 export interface ProjectResource {
@@ -29,6 +30,9 @@ export type Action =
   | "task.changeOwner"
   | "task.changePrivacy"
   | "task.delete"
+  | "task.transition"
+  | "task.review"
+  | "task.cancel"
   | "project.read"
   | "project.create"
   | "project.edit"
@@ -89,7 +93,10 @@ function taskResource(
     "requesterId" in resource &&
     identifier(resource.requesterId) &&
     "isPrivate" in resource &&
-    typeof resource.isPrivate === "boolean"
+    typeof resource.isPrivate === "boolean" &&
+    (!("reviewerId" in resource) ||
+      resource.reviewerId === null ||
+      identifier(resource.reviewerId))
   );
 }
 
@@ -150,6 +157,7 @@ export function can(
     case "task.read":
       return visibleTask(actor, resource);
     case "task.edit":
+    case "task.transition":
       return (
         visibleTask(actor, resource) &&
         (elevated(actor) ||
@@ -170,6 +178,13 @@ export function can(
     case "task.delete":
       // The service additionally enforces the injected-clock creator window.
       return visibleTask(actor, resource) && resource.creatorId === actor.id;
+    case "task.review":
+      return visibleTask(actor, resource) && resource.reviewerId === actor.id;
+    case "task.cancel":
+      return (
+        visibleTask(actor, resource) &&
+        (resource.creatorId === actor.id || resource.requesterId === actor.id)
+      );
     case "project.edit":
     case "project.archive":
       return (

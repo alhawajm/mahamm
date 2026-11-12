@@ -18,7 +18,9 @@ P0-09 adds the pure bilingual capture parser with original UTF-16 ranges, explic
 
 The P0-07 follow-up responds to the owner's Add task feedback while preserving milestone order: unavailable capture is now plain status rather than an inert field or empty sheet. After the owner rejected the crowded component inventory, the P0-06 follow-up delivered one simple [My Day review](phase-0-review.md), with hidden review settings and a browser-only single-field task example. The owner authorized Phase 1 continuation on 12 November (D-57). [UX research](ux-method.md) records owner feedback separately from desk research and future staff testing; unfinished Figma work remains separate.
 
-[P1-01a task persistence, permissions and audit](p1-01a-validation.md) is implemented and locally verified under the approved lifecycle/private-task rules (D-54/D-55) and creator-and-owner-only Make private decision (D-58). Its backend API covers create/read-by-ID/update/delete, fresh actors, date invariants and atomic audit. Publication CI and release evidence are pending. P1-01b lifecycle, blocking and review are still pending, so the full P1-01 milestone is in progress. Staff task-entry UI remains P1-03.
+[P1-01a task persistence, permissions and audit](p1-01a-validation.md) is complete and published through [PR15](https://github.com/alhawajm/mahamm/pull/15). Its backend API covers create/read-by-ID/update/delete, fresh actors, date invariants and atomic audit under D-54/D-55/D-58. PR/main CI and all three native deployments passed; the handoff records revision/health evidence.
+
+[P1-01b lifecycle, blocking and review](p1-01b-validation.md) is implemented and locally verified through static, build, complete unit/database and production/auth browser/API gates. Both task-service parts are available; final CI and deployed-revision evidence is maintained in their task PR handoffs. Staff task-entry UI remains P1-03, with view and notification milestones still ahead.
 
 ## GitHub
 

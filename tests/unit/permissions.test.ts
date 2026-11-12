@@ -50,6 +50,102 @@ interface PermissionCase {
 // Expected outcomes are the product permission table, not role ranking.
 const matrix: readonly PermissionCase[] = [
   {
+    name: "transition an unrelated public task with management authority",
+    action: "task.transition",
+    resource: publicTask,
+    allowed: management,
+  },
+  {
+    name: "transition an owned task",
+    action: "task.transition",
+    resource: ownTask,
+    allowed: allRoles,
+  },
+  {
+    name: "transition a created task",
+    action: "task.transition",
+    resource: createdTask,
+    allowed: allRoles,
+  },
+  {
+    name: "transition a requested task",
+    action: "task.transition",
+    resource: { ...publicTask, requesterId: currentId },
+    allowed: allRoles,
+  },
+  {
+    name: "review a public task as its selected reviewer without an edit relationship",
+    action: "task.review",
+    resource: { ...publicTask, reviewerId: currentId },
+    allowed: allRoles,
+  },
+  {
+    name: "review own private task as its selected reviewer",
+    action: "task.review",
+    resource: { ...ownPrivate, reviewerId: currentId },
+    allowed: allRoles,
+  },
+  {
+    name: "cannot review an owned task without being selected",
+    action: "task.review",
+    resource: { ...ownTask, reviewerId: "other-reviewer" },
+    allowed: [],
+  },
+  {
+    name: "cannot review a task without a reviewer",
+    action: "task.review",
+    resource: publicTask,
+    allowed: [],
+  },
+  {
+    name: "cannot review a task with a null reviewer",
+    action: "task.review",
+    resource: { ...publicTask, reviewerId: null },
+    allowed: [],
+  },
+  {
+    name: "cannot replace another selected reviewer through management authority",
+    action: "task.review",
+    resource: { ...publicTask, reviewerId: "other-reviewer" },
+    allowed: [],
+  },
+  {
+    name: "cannot review own private task when another reviewer is selected",
+    action: "task.review",
+    resource: { ...ownPrivate, reviewerId: "other-reviewer" },
+    allowed: [],
+  },
+  {
+    name: "cancel a created request",
+    action: "task.cancel",
+    resource: createdTask,
+    allowed: allRoles,
+  },
+  {
+    name: "cancel a requested task",
+    action: "task.cancel",
+    resource: { ...publicTask, requesterId: currentId },
+    allowed: allRoles,
+  },
+  {
+    name: "cancel own self-created private task",
+    action: "task.cancel",
+    resource: ownCreatedPrivate,
+    allowed: allRoles,
+  },
+  {
+    name: "cannot cancel through ownership alone",
+    action: "task.cancel",
+    resource: ownTask,
+    allowed: [],
+  },
+  {
+    name: "cannot cancel an unrelated request through management authority",
+    action: "task.cancel",
+    resource: publicTask,
+    allowed: [],
+  },
+  {
     name: "create personal private draft",
     action: "task.create",
     resource: ownCreatedPrivate,
@@ -327,14 +423,23 @@ describe.each(allRoles)("permission table for %s", (role) => {
   });
 
   test("allows owner-only private task operations", () => {
-    for (const action of ["task.read", "task.edit", "review.decide"] as const) {
+    for (const action of [
+      "task.read",
+      "task.edit",
+      "task.transition",
+      "review.decide",
+    ] as const) {
       expect(can(actor(role), action, ownPrivate)).toBe(true);
       expect(can(actor(role), action, otherPrivate)).toBe(false);
     }
   });
 
-  test("does not let creator/requester relationships bypass private ownership", () => {
-    for (const relationship of ["creatorId", "requesterId"] as const) {
+  test("does not let sender/reviewer relationships bypass private ownership", () => {
+    for (const relationship of [
+      "creatorId",
+      "requesterId",
+      "reviewerId",
+    ] as const) {
       const resource = { ...otherPrivate, [relationship]: currentId };
       for (const action of [
         "task.read",
@@ -342,6 +447,9 @@ describe.each(allRoles)("permission table for %s", (role) => {
         "task.changeOwner",
         "task.changePrivacy",
         "task.delete",
+        "task.transition",
+        "task.review",
+        "task.cancel",
         "review.decide",
       ] as const) {
         expect(can(actor(role), action, resource)).toBe(false);
@@ -367,6 +475,9 @@ describe.each(allRoles)("permission table for %s", (role) => {
       "task.changeOwner",
       "task.changePrivacy",
       "task.delete",
+      "task.transition",
+      "task.review",
+      "task.cancel",
       "project.edit",
       "project.archive",
       "team.counts.read",
@@ -380,6 +491,17 @@ describe.each(allRoles)("permission table for %s", (role) => {
 });
 
 describe("member relationships", () => {
+  test("selected review authority does not grant edit, transition or weekly authority", () => {
+    const selected = { ...publicTask, reviewerId: currentId };
+    expect(can(actor("MEMBER"), "task.review", selected)).toBe(true);
+    for (const action of [
+      "task.edit",
+      "task.transition",
+      "review.decide",
+    ] as const)
+      expect(can(actor("MEMBER"), action, selected)).toBe(false);
+  });
+
   test.each(["ownerId", "creatorId", "requesterId"] as const)(
     "allows editing through the independent %s relationship",
     (relationship) => {
@@ -443,6 +565,12 @@ describe("deny-by-default boundaries", () => {
     { ...publicTask, requesterId: "" },
     { ...publicTask, isPrivate: undefined },
     { ...publicTask, isPrivate: "false" },
+    { ...publicTask, reviewerId: undefined },
+    { ...publicTask, reviewerId: "" },
+    { ...publicTask, reviewerId: "   " },
+    { ...publicTask, reviewerId: 42 },
+    { ...publicTask, reviewerId: false },
+    { ...publicTask, reviewerId: {} },
     "public-task",
   ])("rejects an incomplete or malformed task resource %#", (invalid) => {
     for (const role of allRoles) {
@@ -452,6 +580,9 @@ describe("deny-by-default boundaries", () => {
         "task.changeOwner",
         "task.changePrivacy",
         "task.delete",
+        "task.transition",
+        "task.review",
+        "task.cancel",
         "review.decide",
       ] as const) {
         expect(
@@ -479,6 +610,9 @@ describe("deny-by-default boundaries", () => {
           "task.changeOwner",
           "task.changePrivacy",
           "task.delete",
+          "task.transition",
+          "task.review",
+          "task.cancel",
           "review.decide",
         ] as const) {
           expect(
