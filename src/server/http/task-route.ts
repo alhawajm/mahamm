@@ -10,6 +10,7 @@ const errors = {
   FORBIDDEN: { status: 403, messageKey: "TaskErrors.forbidden" },
   NOT_FOUND: { status: 404, messageKey: "TaskErrors.notFound" },
   CONFLICT: { status: 409, messageKey: "TaskErrors.conflict" },
+  WIP_LIMIT: { status: 409, messageKey: "TaskErrors.wipLimit" },
   UNAVAILABLE: { status: 503, messageKey: "TaskErrors.unavailable" },
 } as const;
 

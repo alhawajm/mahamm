@@ -22,11 +22,11 @@ Developers retain the full [component state gallery](http://localhost:3000/dev/c
 
 | Available in the hosted foundation                                                               | Planned feature work                                                                             |
 | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| Company sign-in, Welcome, language/theme persistence, responsive navigation and account controls | P1-01b lifecycle, P1-02 projects, P1-03 capture UI, P1-04 Inbox and subsequent product screens |
+| Company sign-in, Welcome, language/theme persistence, responsive navigation and account controls | P1-02 projects, P1-03 capture UI, P1-04 Inbox and subsequent product screens |
 | Healthy deployment, heartbeat and recoverable encrypted backups                                  | Notification delivery, working search, complete daily/weekly task loops and later reports        |
 | P0-09 parser library tested independently                                                        | Connecting that parser to the typing/saving interface in P1-03                                   |
 
-The [P1-01a backend API](p1-01a-validation.md) is implemented and locally verified for create/read-by-ID/update/delete; publication CI and release evidence are pending. Staff task-entry UI will connect to that API in P1-03. The development preview continues to use browser-only samples.
+The [P1-01a backend API](p1-01a-validation.md) is published through [PR15](https://github.com/alhawajm/mahamm/pull/15) with passing CI and deployment health for create/read-by-ID/update/delete. [P1-01b lifecycle/block/review commands](p1-01b-validation.md) are implemented and locally verified, with final CI/deployed-revision proof in the task PR handoff. Staff task-entry UI will connect to the API in P1-03. The development preview continues to use browser-only samples.
 
 No real task entry is implied by the presence of a navigation slot. The owner explicitly chose to retain milestone order after reporting the unavailable Add task control.
 
@@ -39,6 +39,6 @@ Desk research and expert assessment are documented in [UX method](ux-method.md).
 ## Owner decisions
 
 - Foundation continuation: after the crowded review was replaced and delivered, the owner directed Phase 1 work on 12 November (D-57). Further design feedback can refine later screens.
-- P1-01 lifecycle, personal-only private tasks and creator/owner-only Make private: explicitly approved in D-54/D-55/D-58. [P1-01a is locally verified; P1-01b remains pending](p1-01-readiness.md).
+- P1-01 lifecycle, personal-only private tasks and creator/owner-only Make private: explicitly approved in D-54/D-55/D-58. [Both task-service parts are implemented and locally verified](p1-01-readiness.md); observed publication proof belongs to the task PR handoffs.
 
-This review pack records the owner's authorization to proceed and the limited P1-01a status above. Full P1-01 completion, separate full visual sign-off, full design-track completion and completed staff usability testing are not claimed.
+This review pack records the owner's authorization to proceed and the scoped task-service implementation above. Staff task-loop UI, separate full visual sign-off, full design-track completion and completed staff usability testing remain distinct evidence.

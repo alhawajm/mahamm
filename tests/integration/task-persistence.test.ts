@@ -1,5 +1,3 @@
-import { createHash, randomUUID } from "node:crypto";
-import { PrismaPg } from "@prisma/adapter-pg";
 import {
   afterAll,
   afterEach,
@@ -9,218 +7,45 @@ import {
   expect,
   test,
 } from "vitest";
-import {
-  Prisma,
-  PrismaClient,
-  type Role,
-  type Task,
-  type User,
-} from "../../src/generated/prisma/client";
+import type { Prisma } from "../../src/generated/prisma/client";
 import { fixedClock } from "../../src/lib/clock";
 import {
   createTask,
   deleteTask,
   getTask,
   updateTask,
-  type TaskDatabase,
-  type TaskErrorCode,
 } from "../../src/server/services/tasks";
-
-function requireTestDatabase(): string {
-  const value = process.env.TEST_DATABASE_URL;
-  if (!value) throw new Error("Task tests require TEST_DATABASE_URL.");
-  try {
-    const url = new URL(value);
-    if (
-      !["postgres:", "postgresql:"].includes(url.protocol) ||
-      !decodeURIComponent(url.pathname.slice(1)).endsWith("_test")
-    )
-      throw new Error();
-  } catch {
-    throw new Error(
-      "Task tests require a dedicated PostgreSQL _test database.",
-    );
-  }
-  return value;
-}
-
-const database = new PrismaClient({
-  adapter: new PrismaPg({
-    connectionString: requireTestDatabase(),
-    connectionTimeoutMillis: 5000,
-  }),
-});
-const prefix = `task-service-${randomUUID()}`;
-const before = new Date("2026-10-28T06:00:00.000Z");
-const instant = new Date("2026-10-28T07:00:00.000Z");
-const due = new Date("2026-10-29T00:00:00.000Z");
-const clock = fixedClock(instant);
-const roleNames = {
-  MEMBER: "owner",
-  MANAGER: "manager",
-  EXECUTIVE: "executive",
-  ADMIN: "admin",
-} as const;
-const roles = ["MEMBER", "MANAGER", "EXECUTIVE", "ADMIN"] as const;
-const actorRoles = {
-  owner: "MEMBER",
-  creator: "MEMBER",
-  requester: "MEMBER",
-  reviewer: "MEMBER",
-  outsider: "MEMBER",
-  manager: "MANAGER",
-  executive: "EXECUTIVE",
-  admin: "ADMIN",
-} as const satisfies Record<string, Role>;
-type Persona = keyof typeof actorRoles;
-let actors: Record<Persona, User>;
-let sequence = 0;
-
-async function cleanupFixtures() {
-  await database.task.deleteMany({
-    where: {
-      OR: [
-        { id: { startsWith: prefix } },
-        { creatorId: { startsWith: prefix } },
-      ],
-    },
-  });
-  await database.project.deleteMany({ where: { id: { startsWith: prefix } } });
-  await database.user.deleteMany({ where: { id: { startsWith: prefix } } });
-  // Activity references deliberately survive fixture deletion, just as in D-34.
-}
-
-beforeAll(async () => {
-  await database.$queryRaw`SELECT 1`;
-}, 30_000);
+import {
+  taskFixtures,
+  instant,
+  due,
+  clock,
+  roles,
+  roleNames,
+  type TaskActors,
+} from "../helpers/task-fixtures";
+const fixtures = taskFixtures("persistence");
+const {
+  database,
+  prefix,
+  fixtureTask,
+  fixtureProject,
+  activity,
+  unchangedAfterRejection,
+  wrappedTransactions,
+} = fixtures;
+let actors: TaskActors;
+beforeAll(fixtures.connect, 30_000);
 beforeEach(async () => {
-  const entries = await Promise.all(
-    (Object.entries(actorRoles) as [Persona, Role][]).map(
-      async ([name, role]) =>
-        [
-          name,
-          await database.user.create({
-            data: {
-              id: `${prefix}-${name}`,
-              microsoftOid: randomUUID(),
-              email: `${prefix}-${name}@example.invalid`,
-              nameEn: `Task fixture ${name}`,
-              role,
-              createdAt: before,
-              updatedAt: before,
-            },
-          }),
-        ] as const,
-    ),
-  );
-  actors = Object.fromEntries(entries) as Record<Persona, User>;
+  actors = await fixtures.createActors();
 });
-afterEach(cleanupFixtures);
-afterAll(async () => {
-  await cleanupFixtures();
-  await database.$disconnect();
-});
-
-function fixtureTask(overrides: Partial<Prisma.TaskUncheckedCreateInput> = {}) {
-  return database.task.create({
-    data: {
-      id: `${prefix}-task-${sequence++}`,
-      title: "Task persistence fixture",
-      description: "Original context",
-      ownerId: actors.owner.id,
-      creatorId: actors.creator.id,
-      requesterId: actors.requester.id,
-      acceptance: "ACCEPTED",
-      dueDate: due,
-      createdAt: before,
-      updatedAt: before,
-      lastActivityAt: before,
-      ...overrides,
-    },
-  });
-}
-
-function fixtureProject(status: "ACTIVE" | "ARCHIVED" = "ACTIVE") {
-  return database.project.create({
-    data: {
-      id: `${prefix}-project-${sequence++}`,
-      name: "Task fixture project",
-      ownerId: actors.owner.id,
-      status,
-      createdAt: before,
-      updatedAt: before,
-    },
-  });
-}
-
-function activity(taskId: string) {
-  return database.activity.findMany({
-    where: { taskId },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-  });
-}
-
-function fingerprint(value: unknown) {
-  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
-}
-
-async function unchangedAfterRejection(
-  task: Task,
-  work: () => Promise<unknown>,
-  code: TaskErrorCode,
-) {
-  const oldActivity = await activity(task.id);
-  await expect(work()).rejects.toMatchObject({ code });
-  // Compare digests so failed assertions cannot print a private task's content.
-  expect(
-    fingerprint(await database.task.findUnique({ where: { id: task.id } })),
-  ).toBe(fingerprint(task));
-  expect(fingerprint(await activity(task.id))).toBe(fingerprint(oldActivity));
-}
-
-async function withDeleteWindow(
+afterEach(fixtures.cleanup);
+afterAll(fixtures.dispose);
+function withDeleteWindow(
   value: Prisma.InputJsonValue | undefined,
   work: () => Promise<void>,
 ) {
-  const key = "delete.creatorWindowMinutes";
-  const original = await database.setting.findUnique({ where: { key } });
-  try {
-    if (value === undefined)
-      await database.setting.deleteMany({ where: { key } });
-    else
-      await database.setting.upsert({
-        where: { key },
-        create: { key, value },
-        update: { value },
-      });
-    await work();
-  } finally {
-    if (original) {
-      const restored =
-        original.value === null ? Prisma.JsonNull : original.value;
-      await database.setting.upsert({
-        where: { key },
-        create: { key, value: restored },
-        update: { value: restored },
-      });
-    } else await database.setting.deleteMany({ where: { key } });
-  }
-}
-
-type TransactionOptions = {
-  maxWait?: number;
-  timeout?: number;
-  isolationLevel?: Prisma.TransactionIsolationLevel;
-};
-function wrappedTransactions(
-  wrap: (transaction: Prisma.TransactionClient) => Prisma.TransactionClient,
-): TaskDatabase {
-  const transaction = <T>(
-    work: (transaction: Prisma.TransactionClient) => Promise<T>,
-    options?: TransactionOptions,
-  ) => database.$transaction((client) => work(wrap(client)), options);
-  // The service contract uses the callback overload; array transactions are unused.
-  return { $transaction: transaction as PrismaClient["$transaction"] };
+  return fixtures.withSetting("delete.creatorWindowMinutes", value, work);
 }
 
 describe("task persistence on isolated PostgreSQL fixtures", () => {
