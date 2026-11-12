@@ -669,6 +669,18 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
         ["/stats", "stats"],
       ] as const) {
         await page.goto(route);
+        if (key === "projects") {
+          await expect(page.locator("#projects-heading")).toHaveText(
+            messages.Projects.title,
+          );
+          await expect(
+            page.getByRole("button", {
+              name: messages.Projects.newProject,
+              exact: true,
+            }),
+          ).toBeVisible();
+          continue;
+        }
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(
           messages.Pages[key].title,
         );

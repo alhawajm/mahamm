@@ -149,3 +149,5 @@ export const projectListDtoSchema = z
 export const projectDeletedDtoSchema = z
   .object({ id: projectIdentifierSchema })
   .strict();
+export type ProjectListDto = z.infer<typeof projectListDtoSchema>;
+export type ProjectDetailDto = z.infer<typeof projectDetailDtoSchema>;

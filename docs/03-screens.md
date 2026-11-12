@@ -115,12 +115,16 @@ Shortcuts never fire while typing in a field. Shortcut letters are the same in A
 - **Layout:** pinned first, then active, then archived (collapsed). Row: name, type icon (event shows date + countdown "in 48 days"), owner, progress bar (done/total), health label (On track / At risk / Off track), open task count.
 - **Filters:** department tag, type, mine.
 
+**P1-02b implementation boundary (automated QA complete):** real project rows, create/edit sheets, actor-scoped pins, archive/restore and server-guarded empty deletion are implemented. Keep pinned active projects before other active projects and collapse archived projects. One Filters sheet reveals department/type/**Owned by me**; optional project metadata stays behind More details. Progress/health come from the service, with a tap/keyboard-accessible health reason. Event dates use localized day/month/year and Western digits; countdowns remain P3-05. Validation and publication evidence are tracked separately in [P1-02b](p1-02b-validation.md).
+
 ## S10 · Project page
 - **Purpose:** see a project's work. **Primary action:** add a task to this project (capture bar pre-filled with `#project`).
 - **Header:** name, owner, department tags, health label with reason on hover/tap ("2 tasks overdue"), progress bar, members.
 - **Views (toggle, remembered per user):** **List** (default; grouped by status, or by "weeks before event" for events) and **Board** (columns: To Do · In Progress · In Review · Done; drag between columns; Done column shows last 7 days only).
 - **Event projects:** countdown banner ("Gala · 15 Dec · in 48 days"), a horizontal timeline strip of weeks-before-event with task dots.
 - **Filters:** owner, due (overdue / this week / later), blocked only.
+
+**P1-02b implementation boundary (automated QA complete):** the real project header and accepted-only, status-grouped task list are implemented with progressive owner/due/blocked filters. Task statuses are static display here; closed list history remains available without the board's seven-day cutoff. People is the privacy-filtered derived group from D-62, not membership settings. Working capture is P1-03, task detail/lifecycle interactions remain their named UI milestones (detail P1-06), Board is P1-09 and advanced event countdown/timeline/templates are P3-05. Do not expose unfinished Add task, task-detail or status-cycle controls. D-53's plain capture availability stays in place until capture works.
 
 ## S11 · Weekly Review (Sunday)
 - **Purpose:** decide, together, in 15 minutes. **Primary action:** the decision buttons on each row; then "Finish review".

@@ -22,6 +22,8 @@ The P0-07 follow-up responds to the owner's Add task feedback while preserving m
 
 [P1-01b lifecycle, blocking and review](p1-01b-validation.md) is implemented and locally verified through static, build, complete unit/database and production/auth browser/API gates. Both task-service parts are available; final CI and deployed-revision evidence is maintained in their task PR handoffs. Staff task-entry UI remains P1-03, with view and notification milestones still ahead.
 
+[P1-02a project service, metrics and API](p1-02a-validation.md) is complete and published through PR17, with passing PR/main CI and all three Railway services on the verified main revision. [P1-02b S09/S10 project UI](p1-02b-validation.md) is implemented with automated QA complete. CI2 on exact `f14fa669a624f11548a3afe928f9f89bbe3dd48c` passed static/schema/parser/build, 2,212 unit/integration tests in 48 files and 183 browser/API cases, including all 18 Projects journeys. Local timing/assertion failures and selected expert visual reviews remain recorded separately; no clean full local run or all-image approval is claimed. [PR18](https://github.com/alhawajm/mahamm/pull/18) tracks final-head/main/release proof; this checkpoint does not assert publication. P1-03 capture is next; native Arabic review, Figma and observed staff usability remain separate.
+
 ## GitHub
 
 | Item               | Verified state                                                                                                                                                                                                                                                           |

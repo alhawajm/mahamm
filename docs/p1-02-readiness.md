@@ -1,6 +1,6 @@
 # P1-02 · Projects readiness
 
-P1-02a's privacy-safe project service/API is implemented and local verification is underway; [the validation record](p1-02a-validation.md) separates observed results from pending checks. The S09 Projects list and S10 status-grouped work UI remain P1-02b. Work proceeds on one subtask ID/PR at a time. This document records contracts and design direction, not a completed parent milestone or a released staff experience.
+[P1-02a's privacy-safe project service/API](p1-02a-validation.md) is complete and published through PR17. P1-02b's S09 Projects list and S10 status-grouped work UI are implemented with automated QA complete: [its validation record](p1-02b-validation.md) records successful CI2 on exact `f14fa669a624f11548a3afe928f9f89bbe3dd48c` with 2,212 unit/integration and 183 browser/API cases, alongside honest local limits. Both Projects parts are implemented and automatically verified; final-head/publication proof is tracked in [PR18](https://github.com/alhawajm/mahamm/pull/18), without a release claim here. Capture is next in P1-03; staff/Figma/native-copy validation remains separate.
 
 ## Resolved contract
 

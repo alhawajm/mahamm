@@ -24,6 +24,8 @@ After delivery of the simplified [foundation review](docs/phase-0-review.md), th
 
 [P1-01b lifecycle, blocking and review](docs/p1-01b-validation.md) is implemented and locally verified, including static/unit/database/build gates and production/auth browser/API checks. Both task-service parts are available; final CI and deployed-revision evidence belongs in their task PR handoffs. Task-entry UI will connect to the API in P1-03, with views and notification delivery in their named milestones. The approved [lifecycle/privacy rules](docs/p1-01-readiness.md) include creator-and-owner-only Make private (D-58). The [Double Diamond loop](docs/ux-method.md) keeps owner feedback, desk research and future staff testing distinct; unfinished Figma deliverables remain tracked separately.
 
+[P1-02a project service, metrics and API](docs/p1-02a-validation.md) is complete and published through PR17. [P1-02b project screens](docs/p1-02b-validation.md) are implemented with automated QA complete: quiet project rows, progressive forms/filters and accepted-task lists. CI2 passed 2,212 unit/integration and 183 browser/API cases; [PR18](https://github.com/alhawajm/mahamm/pull/18) tracks final-head/publication evidence. This checkpoint does not assert a Projects UI release. P1-03 capture is next. Native Arabic copy review and staff usability/Figma work remain separate.
+
 ## What's inside
 
 | File                                 | What it is                                                                                        | Who reads it                 |

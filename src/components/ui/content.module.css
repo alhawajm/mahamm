@@ -263,7 +263,7 @@
   padding-inline: var(--space-4);
   text-align: center;
 }
-.emptyState h3 {
+.emptyState :is(h2, h3) {
   margin: 0;
   font-size: var(--text-md);
 }
