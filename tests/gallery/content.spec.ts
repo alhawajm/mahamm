@@ -111,7 +111,7 @@ for (const locale of ["en", "ar"] as const) {
         { name: "NEXT_LOCALE", value: locale, url: baseURL },
         { name: "MAHAMM_THEME", value: theme, url: baseURL },
       ]);
-      await page.goto("/dev/components");
+      await page.goto("/dev/components?allStates=1");
       await expect(page.locator("html")).toHaveAttribute("lang", locale);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await page.evaluate(async () => document.fonts.ready);
@@ -293,7 +293,7 @@ for (const locale of ["en", "ar"] as const) {
         { name: "NEXT_LOCALE", value: locale, url: baseURL },
         { name: "MAHAMM_THEME", value: theme, url: baseURL },
       ]);
-      await page.goto("/dev/components");
+      await page.goto("/dev/components?allStates=1");
       await expect(page.locator("html")).toHaveAttribute(
         "dir",
         locale === "ar" ? "rtl" : "ltr",

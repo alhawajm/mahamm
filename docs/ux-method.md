@@ -8,6 +8,8 @@ TinyFish desk research screened 44 unique source URLs across five searches and f
 
 The owner's report that Add task had no typing input is a real discovery finding. Inspection confirmed an editable-looking read-only desktop field and an empty phone capture sheet. Automated checks had verified those intentional placeholders, but had not established that their purpose was understandable. Staff interviews, observed task sessions and comparative prototype tests have not been conducted.
 
+The owner subsequently rejected the component-inventory review: “why the hell so many buttons and fields. make it simple and easy to use not a button simulator”. This is direct feedback about the review experience. It reopens the definition of a useful review artifact; it is not evidence from a staff usability round.
+
 ## A small Double Diamond around each UI milestone
 
 | Stage    | Work                                                                                                                                                                                                       | Reviewable output                                                             |
@@ -43,6 +45,14 @@ This is iterative: later feedback can reopen the problem definition. The process
 
 **Delivery evidence:** the J1 matrix covers availability, absence of a capture textbox/button, keyboard focus, no unintended writes, responsive layout and axe. Latest visual artifacts and the component-review gate are in [Phase 0 review](phase-0-review.md). Passing automation and expert inspection do not replace the owner's sign-off or staff usability testing.
 
+### P0-06 review correction
+
+**Problem and outcome:** a large developer component inventory obscured the simple staff experience the owner wanted to assess. The revised review should make today's work and its next action clear without presenting a screen of controls.
+
+**Chosen direction:** open one My Day composition with two example tasks and one Add task action. The capture example starts with one title field. Language/theme choices are available under Preview options, and the full component-state gallery requires an explicit developer URL. A shorter gallery would still ask the owner to assess isolated controls, so the review now uses the staff task as its unit. This choice applies the existing focus and progressive-disclosure principles; it has not been compared with alternatives in staff testing.
+
+**Validation boundary:** browser checks cover the single-field interaction, local-only changes and Undo, focus, temporary settings, accessibility and the eight-way visual matrix. [Simple preview images](../design/review/simple-preview/README.md) document the artifact; final check results belong in the task handoff. The sample is clearly labelled and resets on reload. It does not implement task persistence or establish that staff can use the eventual capture flow without assistance. The earlier review was rejected; foundation sign-off is still pending.
+
 ## Staff validation protocol for the relevant milestones
 
 Use synthetic tasks and outcome-based instructions. Begin with a small round including an Arabic-first and an English-first colleague and people with little digital confidence. Observe without telling them which control to click; record assistance separately. Keep observations about the interface and aggregate task outcomes.
@@ -63,6 +73,7 @@ These are planned protocols, not completed results. Record actual participants o
 | U-01: capture looked editable while unavailable       | Owner report + source inspection + existing P0-07 screenshots                | P0-07 follow-up replaces it with explicit status; regression checked in eight UI combinations.        |
 | U-02: component samples can be mistaken for real work | Expert assessment of the separate preview/gallery and live route foundations | Review pack labels samples and lists working/unfinished capabilities; production gallery remains 404. |
 | U-03: keyboard focus should lead to useful content    | Expert assessment of Welcome focusing the read-only control                  | Entry now focuses main content; full keyboard regression remains required.                            |
-| U-04: lifecycle authority is incomplete in the spec   | Existing readiness question + P1-01 contract audit                           | [Proposed rules](p1-01-readiness.md) require an owner decision before implementing those policies.    |
+| U-04: lifecycle authority was incomplete in the spec | Existing readiness question + P1-01 contract audit + explicit owner response | [Policies](p1-01-readiness.md) approved in D-54/D-55; implementation remains P1-01.                    |
+| U-05: the review presented too many controls         | Owner's direct rejection of the component-inventory review on 11 November 2026 | P0-06 follow-up makes one staff-facing preview the review entry and keeps full-state checks developer-owned. |
 
 Future UI milestones should append observed findings and decisions here, with dates and links to their validation. Avoid collecting decorative research or broadening the agreed feature scope.

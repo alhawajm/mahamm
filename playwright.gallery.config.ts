@@ -16,7 +16,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "pnpm dev --hostname localhost",
-    url: `${baseURL}/dev/components`,
+    url: `${baseURL}/dev/preview`,
     reuseExistingServer: !process.env.CI,
     timeout: 120000,
     env: {

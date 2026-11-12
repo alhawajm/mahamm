@@ -1,22 +1,22 @@
 # Phase 0 · Foundation review
 
-This is the review gate after P0-09. It is ready for review only once its linked checks/artifacts pass; the owner's sign-off is not inferred from automated results. The [build plan](07-build-plan.md) requires: “Mohamed signs off on the kitchen sink in both languages and themes.” Figma D-01/D-02 remain unfinished under the existing D-43 local review path.
+This is the review gate after P0-09. The owner reviews a focused staff experience; developers verify the component states separately. The owner rejected the earlier component-inventory review as crowded, so **foundation sign-off is still pending**. Automated checks do not imply approval. Figma D-01/D-02 remain unfinished under the existing D-43 local review path.
 
 ## Open the review
 
-- [Component library](http://localhost:3000/dev/components): buttons, fields, chips, status, rows, dates, overlays, feedback and other implemented foundations in their example states.
-- [My Day component composition](http://localhost:3000/dev/preview): synthetic sample data and temporary browser-only choices.
+- [Open the simple My Day preview](http://localhost:3000/dev/preview): two sample tasks, one Add task action and a single-field capture example. Language and theme are tucked under Preview options.
+- [Simple preview images](../design/review/simple-preview/README.md): English/Arabic, light/dark, phone/desktop review matrix.
 - [Latest shell images](../design/review/phase-0/README.md): English/Arabic, light/dark, phone/desktop with the corrected availability status.
-- [Prior component composition images](../design/review/p0-06/README.md): all eight visual combinations for the implemented My Day sample.
 
-The local pages need `pnpm dev` running on port3000. Their controls switch the review language/theme; they do not alter the signed-in profile or create real tasks. These routes remain unavailable in production. The hosted app is the authenticated foundation with its real account and navigation, not the sample composition.
+The preview needs `pnpm dev` running on port3000. Adding or completing an example changes only this preview; reloading resets it. No task or profile is saved. The old `/dev/components` link now opens this same preview. Development review routes remain unavailable in production. The hosted app is the authenticated foundation with its real account and navigation.
 
 ## What to review
 
-1. Switch the component library through English/Arabic and light/dark. Read field labels, errors, status labels and button states. Open and close its example overlays, inspect their focus behavior, and check the date picker.
-2. Review the My Day sample on phone and desktop. Check reading order, hierarchy, mixed-script text, task-row legibility and whether the screen feels calm.
-3. Review the latest shell images. Task entry should clearly look unavailable. Account/preferences/navigation remain the working entry features.
-4. Record anything confusing, crowded, difficult to read or awkward in Arabic. Sign-off covers the foundation and current sample components; future task flows still need their own validation.
+1. Open My Day and see whether today's work and the next action are clear at a glance.
+2. Try Add task with a short title, then Undo. This is a sample interaction, not real task saving.
+3. Use Preview options to inspect English/Arabic and light/dark, or use the linked phone/desktop images. Record anything confusing, crowded or awkward to read.
+
+Developers retain the full [component state gallery](http://localhost:3000/dev/components?allStates=1) for keyboard, accessibility and component-state checks. Reviewing its button/field inventory is not an owner sign-off requirement. Sign-off covers the foundation direction; future task flows need their own validation.
 
 ## Capability map
 
@@ -30,13 +30,13 @@ No real task entry is implied by the presence of a navigation slot. The owner ex
 
 ## Evidence ledger
 
-The P0-07 follow-up validates the corrected availability treatment in the eight-way J1 matrix, records fresh My Day shell images, and runs the repository quality gates. Final counts and CI/release identifiers belong in the task PR handoff. The original [P0-06](p0-06-validation.md), [P0-07](p0-07-validation.md) and [P0-09](p0-09-validation.md) records remain historical evidence for their revisions.
+The P0-06 preview follow-up replaces the crowded review entry with the focused My Day sample and adds regression coverage for its local-only capture, Undo, hidden options and keyboard focus. Check results and CI/release identifiers belong in the task PR handoff. The P0-07 follow-up's shell images and the original [P0-06](p0-06-validation.md), [P0-07](p0-07-validation.md) and [P0-09](p0-09-validation.md) records remain historical evidence for their revisions.
 
 Desk research and expert assessment are documented in [UX method](ux-method.md). Staff interviews and realistic capture usability sessions have not been conducted. Automated axe/browser checks establish only the checks they actually perform.
 
 ## Owner decisions
 
-- Foundation review: pending explicit owner sign-off.
-- P1-01 lifecycle/acceptance/private-task policies: [concrete proposals](p1-01-readiness.md), not adopted defaults.
+- Foundation review: earlier review rejected as crowded; revised preview awaits owner feedback.
+- P1-01 lifecycle and personal-only private-task policies: explicitly approved in D-54/D-55; [implementation is pending](p1-01-readiness.md).
 
-These are the remaining decisions before beginning the affected Phase1 behavior. No Phase0 pass or full design-track completion is claimed by publishing this review pack.
+No Phase0 pass, P1-01 implementation or full design-track completion is claimed by publishing this review pack.

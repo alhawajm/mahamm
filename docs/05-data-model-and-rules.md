@@ -36,9 +36,11 @@ The P0-03 helper API takes validated calendar strings (`YYYY-MM-DD`, years 0001�
 | See all non-private tasks & projects | ✅ | ✅ | ✅ | ✅ |
 | See own private tasks | ✅ | ✅ | ✅ | ✅ |
 | See others' private tasks | ❌ | ❌ | ❌ | ❌ (nobody, ever) |
-| Create tasks, assign to anyone (via inbox) | ✅ | ✅ | ✅ | ✅ |
+| Create tasks, assign non-private tasks to anyone (via inbox) | ✅ | ✅ | ✅ | ✅ |
 | Edit a task | owner, requester, creator | + any task | + any task | + any task |
-| Change task owner directly (skip inbox) | ❌ | ✅ (receiver notified) | ✅ | ✅ |
+| Ordinary lifecycle actions on accepted, visible tasks | owner, requester, creator | + any visible task | + any visible task | + any visible task |
+| Approve / return an assigned review | assigned reviewer only | assigned reviewer only | assigned reviewer only | assigned reviewer only |
+| Change non-private task owner directly (skip inbox) | ❌ | ✅ (receiver notified) | ✅ | ✅ |
 | Create projects | ✅ | ✅ | ✅ | ✅ |
 | Edit/archive a project | project owner | ✅ | ✅ | ✅ |
 | Team view: who's working on what | ✅ | ✅ | ✅ | ✅ |
@@ -54,6 +56,8 @@ The P0-03 helper API takes validated calendar strings (`YYYY-MM-DD`, years 0001�
 - Chairman: `executive`. Heads of BD and Marketing: `manager`. Everyone else: `member`.
 - **Enforced on the server** in one place: `src/server/auth/permissions.ts` (`can(user, action, resource)`). Every query that returns tasks goes through a `visibleTasksWhere(user)` filter so private tasks can never leak through lists, search, counts or dashboards.
 - Private tasks are excluded from **everyone else's** counts and charts, including managers'. They appear only in the owner's own views and own stats.
+- D-55: private tasks are **personal/self-owned**. Creating a private task for another owner or reassigning it while private is not allowed. Assignment must never trigger automatic public conversion; any later sharing needs an explicit privacy decision. Owner-only visibility remains unchanged.
+- D-54: lifecycle authority is separate from generic edit rights. The owner, requester, creator and management may perform ordinary state changes on accepted, visible tasks; only the assigned reviewer may approve or return a review. Management does not substitute for that reviewer automatically. The creator or requester may cancel a PENDING/DECLINED request through Drop with a reason.
 - Preference updates derive their target from the current active actor; the API accepts only locale/theme, never a user ID or role. The update also requires the stored user to remain active.
 
 ---
@@ -247,6 +251,7 @@ Storage implementation (P0-02): all instant fields use PostgreSQL `timestamptz(3
 ```
 
 - **Open** statuses: TODO, IN_PROGRESS, IN_REVIEW. **Closed:** DONE, DROPPED.
+- D-54 work actions — Start, Done, Send for review and Block — require `acceptance = ACCEPTED`, in addition to their state and permission checks. Ordinary lifecycle actions are available to the owner, requester, creator and management only on tasks they may see. Approve/Return additionally require the actor to be the assigned reviewer; generic edit rights do not grant review authority.
 - `startedAt` set on first entry to IN_PROGRESS. `completedAt` set on DONE (cleared on reopen). `droppedAt` + `dropReason` on DROPPED.
 - **Done direct** from TODO is allowed (small tasks).
 - **Send for review** requires `reviewerId` (default = requester if requester ≠ owner, else the user picks).
@@ -263,6 +268,7 @@ Storage implementation (P0-02): all instant fields use PostgreSQL `timestamptz(3
 - **Decline:** requires `declineReason` (+ note if OTHER); `acceptance = DECLINED`; task returns to the requester's *Sent by me* tab where they can **reassign** (new PENDING to another person), **do it myself** (owner = requester, ACCEPTED), or **drop**.
 - **Merge:** pick an existing open task; this task → DROPPED with `duplicateOfId`, requester added as helper on the target; notify requester.
 - **Ask:** adds a comment; stays PENDING; notify requester.
+- D-54: the creator or requester may cancel a PENDING or DECLINED request by dropping it with a reason. This cancellation does not accept the request or permit work before acceptance.
 - PENDING tasks do **not** appear in the receiver's My Day, Team view counts, overdue rules, rollover, or stats. They appear only in the Inbox and the requester's *Sent by me*.
 
 ### 5.3 Self-created tasks
