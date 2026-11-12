@@ -867,6 +867,12 @@ test.describe("Projects list and work journeys", () => {
       const project = await create(context.request, `${locale}-access-loss`);
       await page.goto("/projects");
       await expect(projectRow(page, project.id)).toBeVisible();
+      // SSR rows precede hydration; exercise a real control before network events.
+      await filters(page, locale);
+      await page.keyboard.press("Escape");
+      await expect(
+        page.getByRole("dialog", { name: t.filters, exact: true }),
+      ).toBeHidden();
       await page.route("**/api/projects", (route) =>
         route.fulfill({
           status: 403,
