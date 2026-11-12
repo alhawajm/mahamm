@@ -37,6 +37,8 @@ export type Action =
   | "project.create"
   | "project.edit"
   | "project.archive"
+  | "project.delete"
+  | "project.pin"
   | "team.read"
   | "team.counts.read"
   | "overview.read"
@@ -152,6 +154,7 @@ export function can(
       );
     case "project.read":
     case "project.create":
+    case "project.pin":
     case "team.read":
       return true;
     case "task.read":
@@ -187,6 +190,7 @@ export function can(
       );
     case "project.edit":
     case "project.archive":
+    case "project.delete":
       return (
         projectResource(resource) &&
         (elevated(actor) || resource.ownerId === actor.id)
