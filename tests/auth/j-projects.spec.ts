@@ -503,6 +503,9 @@ test.describe("Projects list and work journeys", () => {
       await projectRow(page, project.id)
         .getByRole("link", { name: `${name}-edited`, exact: true })
         .click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        `${name}-edited`,
+      );
       await menu(page, project.id, t.delete);
       const confirm = page.getByRole("dialog", {
         name: t.deleteTitle,
@@ -519,9 +522,65 @@ test.describe("Projects list and work journeys", () => {
       expect((await removed).status()).toBe(200);
       await expect(page).toHaveURL(`${origin}/projects`);
       await expect(projectRow(page, project.id)).toHaveCount(0);
+      await expect(
+        page.locator(`aside a[href="/projects/${project.id}"]`),
+      ).toHaveCount(0);
       expect(
         await database.project.findUnique({ where: { id: project.id } }),
       ).toBeNull();
+    });
+
+    test(`${locale}: deleting from a filtered list preserves filters and refreshes sidebar pins`, async ({
+      context,
+      page,
+    }) => {
+      const t = messages(locale).Projects;
+      await preferences(locale);
+      await signIn(context.request);
+      const project = await create(
+        context.request,
+        `${locale}-filtered-delete`,
+      );
+      expect(
+        (
+          await context.request.post(`/api/projects/${project.id}/pin`, {
+            headers: headers(),
+            data: { pinned: true },
+          })
+        ).status(),
+      ).toBe(200);
+      const destination = `${origin}/projects?mine=true&type=STANDARD`;
+      await page.goto(destination);
+      await expect(projectRow(page, project.id)).toBeVisible();
+      await expect(
+        page.locator(`aside a[href="/projects/${project.id}"]`),
+      ).toBeVisible();
+      await menu(page, project.id, t.delete);
+      const confirm = page.getByRole("dialog", {
+        name: t.deleteTitle,
+        exact: true,
+      });
+      const removed = response(page, `/api/projects/${project.id}`, "DELETE");
+      await confirm
+        .getByRole("button", { name: t.deleteConfirm, exact: true })
+        .click();
+      expect((await removed).status()).toBe(200);
+      await expect(page).toHaveURL(destination);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.title);
+      await expect(page.getByText(t.noResults, { exact: true })).toBeVisible();
+      await expect(
+        page.getByText(t.filter.mine, { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByText(t.types.STANDARD, { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.locator(`aside a[href="/projects/${project.id}"]`),
+      ).toHaveCount(0);
+      expect(
+        await database.project.findUnique({ where: { id: project.id } }),
+      ).toBeNull();
+      await accessible(page, locale);
     });
 
     test(`${locale}: filters preserve project totals and hide private and unaccepted work`, async ({

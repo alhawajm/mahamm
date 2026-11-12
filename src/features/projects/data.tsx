@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { z } from "zod";
 import { useToast } from "../../components/ui/overlays";
@@ -175,6 +175,9 @@ function useProjectCommand<Variables extends { retry?: () => void }, Result>(
   const client = useQueryClient();
   const router = useRouter();
   const pathname = usePathname();
+  const search = useSearchParams().toString();
+  const removalDestination =
+    pathname === "/projects" && search ? `/projects?${search}` : "/projects";
   const toast = useToast();
   const t = useTranslations("Projects");
   const errors = useTranslations("ProjectErrors");
@@ -215,9 +218,12 @@ function useProjectCommand<Variables extends { retry?: () => void }, Result>(
     onSuccess: (result, variables) => {
       options.confirmed?.(result, variables);
       toast({ message: options.message(result, variables) });
-      if (options.remove && pathname !== "/projects")
-        router.replace("/projects");
-      else if (!options.refresh || options.refresh(variables)) router.refresh();
+      if (options.remove) {
+        // Discard pending detail/refresh work and reread the sidebar after deletion.
+        window.location.replace(removalDestination);
+        return;
+      }
+      if (!options.refresh || options.refresh(variables)) router.refresh();
     },
     onSettled: async (_result, error, _variables, context) => {
       try {
