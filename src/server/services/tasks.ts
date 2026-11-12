@@ -1,0 +1,295 @@
+import type { Prisma, Task } from "../../generated/prisma/client";
+import type { Clock } from "../../lib/clock";
+import { normalizeForMatch } from "../../lib/capture/normalize";
+import {
+  taskCreateInputSchema,
+  taskUpdateInputSchema,
+  type TaskUpdateInput,
+} from "../../lib/tasks";
+import {
+  calendarDateFromStorage,
+  calendarDateToStorage,
+  endOfWorkWeek,
+  todayInBusinessTz,
+} from "../../lib/time";
+import { can, type Actor } from "../auth/permissions";
+import {
+  TaskError,
+  taskActor,
+  taskInstant,
+  taskTransaction,
+  visibleTask,
+  type TaskDatabase,
+} from "./task-transaction";
+
+export {
+  TaskError,
+  type TaskErrorCode,
+  type TaskDatabase,
+} from "./task-transaction";
+type Event = { type: string; data: Prisma.InputJsonObject };
+
+async function references(
+  transaction: Prisma.TransactionClient,
+  input: Pick<TaskUpdateInput, "ownerId" | "requesterId" | "projectId">,
+  previous?: Task,
+) {
+  const people = new Set(
+    (["ownerId", "requesterId"] as const).flatMap((key) =>
+      input[key] !== undefined && input[key] !== previous?.[key]
+        ? [input[key]]
+        : [],
+    ),
+  );
+  if (
+    people.size &&
+    (await transaction.user.count({
+      where: { id: { in: [...people] }, active: true },
+    })) !== people.size
+  )
+    throw new TaskError("INVALID_INPUT");
+  if (
+    input.projectId &&
+    input.projectId !== previous?.projectId &&
+    !(await transaction.project.findFirst({
+      where: { id: input.projectId, status: "ACTIVE" },
+      select: { id: true },
+    }))
+  )
+    throw new TaskError("INVALID_INPUT");
+}
+
+async function audit(
+  transaction: Prisma.TransactionClient,
+  actor: Actor,
+  task: Task,
+  now: Date,
+  events: Event[],
+) {
+  await transaction.activity.createMany({
+    data: events.map((event) => ({
+      ...event,
+      taskId: task.id,
+      projectId: task.projectId,
+      actorId: actor.id,
+      createdAt: now,
+    })),
+  });
+}
+
+function requireDate(task: Pick<Task, "acceptance" | "dueDate" | "dueTime">) {
+  if (
+    (!task.dueDate && task.acceptance === "ACCEPTED") ||
+    (!task.dueDate && task.dueTime)
+  )
+    throw new TaskError("INVALID_INPUT");
+}
+
+export async function createTask(
+  database: TaskDatabase,
+  actor: Actor | null | undefined,
+  input: unknown,
+  clock: Clock,
+): Promise<Task> {
+  const parsed = taskCreateInputSchema.safeParse(input);
+  if (!parsed.success) throw new TaskError("INVALID_INPUT");
+  const now = taskInstant(clock);
+  return taskTransaction(database, async (transaction) => {
+    const current = await taskActor(transaction, actor);
+    const values = parsed.data;
+    const ownerId = values.ownerId ?? current.id;
+    const requesterId = values.requesterId ?? current.id;
+    if (
+      !can(current, "task.create", {
+        id: "new-task",
+        creatorId: current.id,
+        requesterId,
+        ownerId,
+        isPrivate: values.isPrivate,
+      })
+    )
+      throw new TaskError("FORBIDDEN");
+    if (
+      values.assignDirectly &&
+      !can(current, "task.changeOwner", {
+        id: "new-task",
+        creatorId: current.id,
+        requesterId,
+        ownerId,
+        isPrivate: values.isPrivate,
+      })
+    )
+      throw new TaskError("FORBIDDEN");
+    if (values.assignDirectly && !values.dueDate)
+      throw new TaskError("INVALID_INPUT");
+    const acceptance =
+      ownerId === current.id || values.assignDirectly ? "ACCEPTED" : "PENDING";
+    const due =
+      values.dueDate ??
+      (ownerId === current.id ? endOfWorkWeek(todayInBusinessTz(now)) : null);
+    const dueDate = due ? calendarDateToStorage(due) : null;
+    const dueTime = values.dueTime ?? null;
+    requireDate({ acceptance, dueDate, dueTime });
+    await references(transaction, {
+      ownerId,
+      requesterId,
+      projectId: values.projectId,
+    });
+    const task = await transaction.task.create({
+      data: {
+        title: values.title,
+        description: values.description ?? null,
+        searchText: normalizeForMatch(
+          `${values.title} ${values.description ?? ""}`.trim(),
+        ),
+        projectId: values.projectId ?? null,
+        ownerId,
+        requesterId,
+        creatorId: current.id,
+        acceptance,
+        dueDate,
+        dueTime,
+        priority: values.priority,
+        isPrivate: values.isPrivate,
+        createdAt: now,
+        updatedAt: now,
+        lastActivityAt: now,
+      },
+    });
+    await audit(transaction, current, task, now, [
+      { type: "CREATED", data: {} },
+    ]);
+    return task;
+  });
+}
+
+export async function getTask(
+  database: TaskDatabase,
+  actor: Actor | null | undefined,
+  id: string,
+): Promise<Task> {
+  return taskTransaction(database, async (transaction) =>
+    visibleTask(transaction, await taskActor(transaction, actor), id),
+  );
+}
+
+export async function updateTask(
+  database: TaskDatabase,
+  actor: Actor | null | undefined,
+  id: string,
+  input: unknown,
+  clock: Clock,
+): Promise<Task> {
+  const parsed = taskUpdateInputSchema.safeParse(input);
+  if (!parsed.success) throw new TaskError("INVALID_INPUT");
+  const now = taskInstant(clock);
+  return taskTransaction(database, async (transaction) => {
+    const current = await taskActor(transaction, actor);
+    const task = await visibleTask(transaction, current, id);
+    if (!can(current, "task.edit", task)) throw new TaskError("FORBIDDEN");
+    const patch = parsed.data;
+    if (
+      patch.ownerId !== undefined &&
+      patch.ownerId !== task.ownerId &&
+      !can(current, "task.changeOwner", task)
+    )
+      throw new TaskError("FORBIDDEN");
+    if (
+      patch.isPrivate !== undefined &&
+      patch.isPrivate !== task.isPrivate &&
+      (!can(current, "task.changePrivacy", task) ||
+        (patch.isPrivate && (patch.ownerId ?? task.ownerId) !== current.id))
+    )
+      throw new TaskError("FORBIDDEN");
+    await references(transaction, patch, task);
+    const dueDate =
+      patch.dueDate === undefined
+        ? task.dueDate
+        : patch.dueDate === null
+          ? null
+          : calendarDateToStorage(patch.dueDate);
+    const next = { ...task, ...patch, dueDate };
+    requireDate(next);
+    const fields = (Object.keys(patch) as (keyof TaskUpdateInput)[]).filter(
+      (key) =>
+        key === "dueDate"
+          ? (task.dueDate ? calendarDateFromStorage(task.dueDate) : null) !==
+            patch.dueDate
+          : patch[key] !== task[key],
+    );
+    if (!fields.length) return task;
+    const events: Event[] = [];
+    if (fields.includes("dueDate") || fields.includes("dueTime"))
+      events.push({
+        type: "DUE_CHANGED",
+        data: {
+          from: task.dueDate ? calendarDateFromStorage(task.dueDate) : null,
+          to: dueDate ? calendarDateFromStorage(dueDate) : null,
+          fromTime: task.dueTime,
+          toTime: next.dueTime,
+        },
+      });
+    if (fields.includes("ownerId"))
+      events.push({
+        type: "OWNER_CHANGED",
+        data: { from: task.ownerId, to: next.ownerId },
+      });
+    if (fields.includes("isPrivate"))
+      events.push({
+        type: "PRIVACY_CHANGED",
+        data: { from: task.isPrivate, to: next.isPrivate },
+      });
+    const ordinary = fields.filter(
+      (field) =>
+        !["dueDate", "dueTime", "ownerId", "isPrivate"].includes(field),
+    );
+    if (ordinary.length)
+      events.push({ type: "UPDATED", data: { fields: ordinary } });
+    const updated = await transaction.task.update({
+      where: { id: task.id },
+      data: {
+        ...patch,
+        dueDate,
+        searchText: normalizeForMatch(
+          `${next.title} ${next.description ?? ""}`.trim(),
+        ),
+        updatedAt: now,
+        lastActivityAt: now,
+      },
+    });
+    await audit(transaction, current, updated, now, events);
+    return updated;
+  });
+}
+
+export async function deleteTask(
+  database: TaskDatabase,
+  actor: Actor | null | undefined,
+  id: string,
+  clock: Clock,
+): Promise<{ id: string }> {
+  const now = taskInstant(clock);
+  return taskTransaction(database, async (transaction) => {
+    const current = await taskActor(transaction, actor);
+    const task = await visibleTask(transaction, current, id);
+    if (!can(current, "task.delete", task)) throw new TaskError("FORBIDDEN");
+    const setting = await transaction.setting.findUnique({
+      where: { key: "delete.creatorWindowMinutes" },
+      select: { value: true },
+    });
+    const minutes = setting?.value ?? 10;
+    if (
+      typeof minutes !== "number" ||
+      minutes < 0 ||
+      !Number.isSafeInteger(minutes * 60_000)
+    )
+      throw new TaskError("UNAVAILABLE");
+    const age = now.getTime() - task.createdAt.getTime();
+    if (age < 0 || age >= minutes * 60_000) throw new TaskError("FORBIDDEN");
+    await transaction.task.delete({ where: { id: task.id } });
+    await audit(transaction, current, task, now, [
+      { type: "DELETED", data: {} },
+    ]);
+    return { id: task.id };
+  });
+}

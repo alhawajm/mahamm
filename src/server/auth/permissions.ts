@@ -27,6 +27,8 @@ export type Action =
   | "task.create"
   | "task.edit"
   | "task.changeOwner"
+  | "task.changePrivacy"
+  | "task.delete"
   | "project.read"
   | "project.create"
   | "project.edit"
@@ -134,6 +136,13 @@ export function can(
 
   switch (action) {
     case "task.create":
+      // A resource-free check controls entry availability; drafts bind creator/privacy.
+      return (
+        resource === undefined ||
+        (taskResource(resource) &&
+          resource.creatorId === actor.id &&
+          (!resource.isPrivate || resource.ownerId === actor.id))
+      );
     case "project.read":
     case "project.create":
     case "team.read":
@@ -149,7 +158,18 @@ export function can(
           resource.requesterId === actor.id)
       );
     case "task.changeOwner":
-      return visibleTask(actor, resource) && elevated(actor);
+      return (
+        visibleTask(actor, resource) && !resource.isPrivate && elevated(actor)
+      );
+    case "task.changePrivacy":
+      return (
+        visibleTask(actor, resource) &&
+        resource.ownerId === actor.id &&
+        (resource.isPrivate || resource.creatorId === actor.id)
+      );
+    case "task.delete":
+      // The service additionally enforces the injected-clock creator window.
+      return visibleTask(actor, resource) && resource.creatorId === actor.id;
     case "project.edit":
     case "project.archive":
       return (

@@ -1,6 +1,6 @@
 # Phase 0 · Foundation review
 
-This is the review gate after P0-09. The owner reviews a focused staff experience; developers verify the component states separately. The owner rejected the earlier component-inventory review as crowded, so **foundation sign-off is still pending**. Automated checks do not imply approval. Figma D-01/D-02 remain unfinished under the existing D-43 local review path.
+This is the review record after P0-09. The owner rejected the earlier component-inventory review as crowded. After delivery of the focused My Day revision, the owner instructed continuation into Phase 1 on 12 November 2026 (D-57). **That go-ahead authorizes the next implementation milestone from the simplified foundation.** Separate full visual sign-off is not recorded, and Figma D-01/D-02 remain unfinished under the existing D-43 local review path. Staff usability testing remains future validation.
 
 ## Open the review
 
@@ -22,9 +22,11 @@ Developers retain the full [component state gallery](http://localhost:3000/dev/c
 
 | Available in the hosted foundation                                                               | Planned feature work                                                                             |
 | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| Company sign-in, Welcome, language/theme persistence, responsive navigation and account controls | P1-01 task service, P1-02 projects, P1-03 capture UI, P1-04 Inbox and subsequent product screens |
+| Company sign-in, Welcome, language/theme persistence, responsive navigation and account controls | P1-01b lifecycle, P1-02 projects, P1-03 capture UI, P1-04 Inbox and subsequent product screens |
 | Healthy deployment, heartbeat and recoverable encrypted backups                                  | Notification delivery, working search, complete daily/weekly task loops and later reports        |
 | P0-09 parser library tested independently                                                        | Connecting that parser to the typing/saving interface in P1-03                                   |
+
+The [P1-01a backend API](p1-01a-validation.md) is implemented and locally verified for create/read-by-ID/update/delete; publication CI and release evidence are pending. Staff task-entry UI will connect to that API in P1-03. The development preview continues to use browser-only samples.
 
 No real task entry is implied by the presence of a navigation slot. The owner explicitly chose to retain milestone order after reporting the unavailable Add task control.
 
@@ -36,7 +38,7 @@ Desk research and expert assessment are documented in [UX method](ux-method.md).
 
 ## Owner decisions
 
-- Foundation review: earlier review rejected as crowded; revised preview awaits owner feedback.
-- P1-01 lifecycle and personal-only private-task policies: explicitly approved in D-54/D-55; [implementation is pending](p1-01-readiness.md).
+- Foundation continuation: after the crowded review was replaced and delivered, the owner directed Phase 1 work on 12 November (D-57). Further design feedback can refine later screens.
+- P1-01 lifecycle, personal-only private tasks and creator/owner-only Make private: explicitly approved in D-54/D-55/D-58. [P1-01a is locally verified; P1-01b remains pending](p1-01-readiness.md).
 
-No Phase0 pass, P1-01 implementation or full design-track completion is claimed by publishing this review pack.
+This review pack records the owner's authorization to proceed and the limited P1-01a status above. Full P1-01 completion, separate full visual sign-off, full design-track completion and completed staff usability testing are not claimed.

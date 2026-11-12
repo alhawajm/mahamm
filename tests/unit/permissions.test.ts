@@ -29,6 +29,12 @@ const publicTask: TaskResource = {
 const ownTask: TaskResource = { ...publicTask, ownerId: currentId };
 const ownPrivate: TaskResource = { ...ownTask, isPrivate: true };
 const otherPrivate: TaskResource = { ...publicTask, isPrivate: true };
+const createdTask: TaskResource = { ...publicTask, creatorId: currentId };
+const ownCreatedTask: TaskResource = { ...ownTask, creatorId: currentId };
+const ownCreatedPrivate: TaskResource = {
+  ...ownCreatedTask,
+  isPrivate: true,
+};
 const otherProject: ProjectResource = { ownerId: "project-owner" };
 const ownProject: ProjectResource = { ownerId: currentId };
 const self: UserTarget = { userId: currentId };
@@ -43,6 +49,36 @@ interface PermissionCase {
 
 // Expected outcomes are the product permission table, not role ranking.
 const matrix: readonly PermissionCase[] = [
+  {
+    name: "create personal private draft",
+    action: "task.create",
+    resource: ownCreatedPrivate,
+    allowed: allRoles,
+  },
+  {
+    name: "create ordinary assignment draft",
+    action: "task.create",
+    resource: createdTask,
+    allowed: allRoles,
+  },
+  {
+    name: "cannot create private assignment",
+    action: "task.create",
+    resource: { ...createdTask, isPrivate: true },
+    allowed: [],
+  },
+  {
+    name: "cannot choose another creator",
+    action: "task.create",
+    resource: ownTask,
+    allowed: [],
+  },
+  {
+    name: "cannot create malformed task draft",
+    action: "task.create",
+    resource: { ownerId: currentId },
+    allowed: [],
+  },
   {
     name: "update own language and theme",
     action: "preferences.update",
@@ -62,10 +98,22 @@ const matrix: readonly PermissionCase[] = [
     allowed: management,
   },
   {
-    name: "change own private task owner directly",
+    name: "change own public task owner directly only with management authority",
+    action: "task.changeOwner",
+    resource: ownTask,
+    allowed: management,
+  },
+  {
+    name: "cannot change own private task owner directly",
     action: "task.changeOwner",
     resource: ownPrivate,
-    allowed: management,
+    allowed: [],
+  },
+  {
+    name: "cannot change own self-created private task owner directly",
+    action: "task.changeOwner",
+    resource: ownCreatedPrivate,
+    allowed: [],
   },
   {
     name: "cannot change another private owner",
@@ -76,6 +124,90 @@ const matrix: readonly PermissionCase[] = [
   {
     name: "cannot change owner without a resource",
     action: "task.changeOwner",
+    allowed: [],
+  },
+  {
+    name: "delete a visible task as its creator",
+    action: "task.delete",
+    resource: createdTask,
+    allowed: allRoles,
+  },
+  {
+    name: "delete own self-created public task",
+    action: "task.delete",
+    resource: ownCreatedTask,
+    allowed: allRoles,
+  },
+  {
+    name: "delete own self-created private task",
+    action: "task.delete",
+    resource: ownCreatedPrivate,
+    allowed: allRoles,
+  },
+  {
+    name: "cannot delete another creator's public task as owner",
+    action: "task.delete",
+    resource: ownTask,
+    allowed: [],
+  },
+  {
+    name: "cannot delete another creator's private task as owner",
+    action: "task.delete",
+    resource: ownPrivate,
+    allowed: [],
+  },
+  {
+    name: "cannot delete unrelated public task through management access",
+    action: "task.delete",
+    resource: publicTask,
+    allowed: [],
+  },
+  {
+    name: "cannot delete a public task as requester alone",
+    action: "task.delete",
+    resource: { ...publicTask, requesterId: currentId },
+    allowed: [],
+  },
+  {
+    name: "make own self-created public task private",
+    action: "task.changePrivacy",
+    resource: ownCreatedTask,
+    allowed: allRoles,
+  },
+  {
+    name: "explicitly share own private task even if another person created it",
+    action: "task.changePrivacy",
+    resource: ownPrivate,
+    allowed: allRoles,
+  },
+  {
+    name: "explicitly share own self-created private task",
+    action: "task.changePrivacy",
+    resource: ownCreatedPrivate,
+    allowed: allRoles,
+  },
+  {
+    name: "cannot hide a public task assigned by another creator",
+    action: "task.changePrivacy",
+    resource: ownTask,
+    allowed: [],
+  },
+  {
+    name: "cannot hide a public task assigned to another owner",
+    action: "task.changePrivacy",
+    resource: createdTask,
+    allowed: [],
+  },
+  {
+    name: "cannot change privacy as requester alone",
+    action: "task.changePrivacy",
+    resource: { ...publicTask, requesterId: currentId },
+    allowed: [],
+  },
+  {
+    name: "cannot change unrelated public task privacy through management access",
+    action: "task.changePrivacy",
+    resource: publicTask,
     allowed: [],
   },
   {
@@ -208,6 +340,8 @@ describe.each(allRoles)("permission table for %s", (role) => {
         "task.read",
         "task.edit",
         "task.changeOwner",
+        "task.changePrivacy",
+        "task.delete",
         "review.decide",
       ] as const) {
         expect(can(actor(role), action, resource)).toBe(false);
@@ -230,6 +364,9 @@ describe.each(allRoles)("permission table for %s", (role) => {
     for (const action of [
       "task.read",
       "task.edit",
+      "task.changeOwner",
+      "task.changePrivacy",
+      "task.delete",
       "project.edit",
       "project.archive",
       "team.counts.read",
@@ -308,10 +445,19 @@ describe("deny-by-default boundaries", () => {
     { ...publicTask, isPrivate: "false" },
     "public-task",
   ])("rejects an incomplete or malformed task resource %#", (invalid) => {
-    for (const action of ["task.read", "task.edit", "review.decide"] as const) {
-      expect(
-        can(actor("ADMIN"), action, invalid as unknown as TaskResource),
-      ).toBe(false);
+    for (const role of allRoles) {
+      for (const action of [
+        "task.read",
+        "task.edit",
+        "task.changeOwner",
+        "task.changePrivacy",
+        "task.delete",
+        "review.decide",
+      ] as const) {
+        expect(
+          can(actor(role), action, invalid as unknown as TaskResource),
+        ).toBe(false);
+      }
     }
   });
 
@@ -326,14 +472,19 @@ describe("deny-by-default boundaries", () => {
     (field) => {
       const incomplete: Record<string, unknown> = { ...publicTask };
       delete incomplete[field];
-      for (const action of [
-        "task.read",
-        "task.edit",
-        "review.decide",
-      ] as const) {
-        expect(
-          can(actor("ADMIN"), action, incomplete as unknown as TaskResource),
-        ).toBe(false);
+      for (const role of allRoles) {
+        for (const action of [
+          "task.read",
+          "task.edit",
+          "task.changeOwner",
+          "task.changePrivacy",
+          "task.delete",
+          "review.decide",
+        ] as const) {
+          expect(
+            can(actor(role), action, incomplete as unknown as TaskResource),
+          ).toBe(false);
+        }
       }
     },
   );

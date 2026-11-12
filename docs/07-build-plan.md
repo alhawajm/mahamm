@@ -71,6 +71,8 @@ Hand-off: share Figma links in the PR description; Codex implements from the Fig
 
 The [foundation review pack](phase-0-review.md) provides one simple preview, eight-way images, capability map and evidence boundaries. The previous crowded review was rejected; the revision does not itself record sign-off. [UX research and validation](ux-method.md) describes the Double Diamond loop used for subsequent UI milestones; [P1-01 readiness](p1-01-readiness.md) records the now-approved lifecycle/private-task policies, with implementation pending.
 
+**Continuation decision (D-57, 12 November 2026):** after delivery of the simplified preview, the owner instructed continuation into Phase 1. This go-ahead authorizes P1-01 work from the simplified foundation. Separate full visual sign-off, unfinished Figma deliverables and staff usability validation are not claimed by that instruction.
+
 ---
 
 ## Phase 1 · The core loop → **Tech team starts using it daily**
@@ -78,6 +80,15 @@ The [foundation review pack](phase-0-review.md) provides one simple preview, eig
 **P1-01 · Task service**
 - Create/update, lifecycle transitions (`05` §5.1), blocked flag, review flow, drop/reopen, creator delete window, Activity logging, `lastActivityAt`.
 - **Done when:** integration tests cover every allowed and forbidden transition and every permission rule; Activity entries written for each change.
+- D-59 splits this milestone into the following focused task IDs/PRs so persistence and lifecycle changes can be reviewed separately. Work on **P1-01a, then P1-01b**; P1-01 is complete only when both pass their criteria and the repository quality gates.
+
+**P1-01a · Task persistence, permissions and audit**
+- Create, privacy-filtered read by ID, property updates and creator-window deletion through thin validated API routes and task services. Enforce fresh active actors, mandatory accepted owner/date, D-40 assignment, D-55 personal ownership and D-58 privacy changes. Keep task changes, append-only Activity and `lastActivityAt` consistent under an injected clock.
+- **Done when:** unit/integration tests cover allowed and forbidden create/read/update/delete cases, private/not-found equivalence, stale role/active state, date/default rules, the deletion boundary, audit survival, rollback and concurrent mutations. Task mutation and audit writes are atomic. View/list queries remain with their screen milestones.
+
+**P1-01b · Task lifecycle, blocking and review**
+- Implement accepted-work transitions, pause, blocking/unblocking, reviewer-only approve/return, sender cancellation, drop and reopen using the same transactional service/audit foundation (`05` §5; D-54).
+- **Done when:** unit/integration tests cover every allowed and forbidden transition, role/relationship/privacy/acceptance rule, required reason/comment, timestamps and first-start preservation, blocking duration, closing/planning cleanup, rollback and concurrency. Each meaningful change updates `lastActivityAt` and appends its audit event.
 
 **P1-02 · Projects**
 - CRUD, archive, pins, department tags; S09 Projects list; S10 Project page (list view, filters).

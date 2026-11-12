@@ -35,6 +35,18 @@ function calendarString(value: Date): string {
   return `${String(year).padStart(4, "0")}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
 }
 
+/** PostgreSQL date columns use a UTC midnight surrogate, never a local instant. */
+export function calendarDateToStorage(value: string): Date {
+  return new Date(calendarDate(value).getTime());
+}
+
+/** Read a date column using UTC fields, independently of the execution host. */
+export function calendarDateFromStorage(value: Date): string {
+  if (!(value instanceof Date) || !Number.isFinite(value.getTime()))
+    throw new RangeError("Expected a valid stored calendar date.");
+  return calendarString(new TZDate(value.getTime(), "UTC"));
+}
+
 function holidayDates(holidays: ReadonlySet<string>): HolidayDates {
   return new Map([...holidays].map((value) => [value, calendarDate(value)]));
 }
