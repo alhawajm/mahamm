@@ -126,7 +126,7 @@ describe("atomic capture checklist creation", () => {
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
-  test.each([undefined, []])(
+  test.each([undefined, []].map((checklist) => [checklist]))(
     "omitted/empty checklist creates no child records: %j",
     async (checklist) => {
       const task = await createTask(

@@ -201,7 +201,11 @@ describe("task HTTP boundary", () => {
     });
   });
 
-  test.each([[{ text: "Step", done: true }], [" "], ["step\u0000"]])(
+  test.each(
+    [[{ text: "Step", done: true }], [" "], ["step\u0000"]].map((checklist) => [
+      checklist,
+    ]),
+  )(
     "rejects invalid checklist JSON before loading identity or database: %j",
     async (checklist) => {
       const base = request("create");

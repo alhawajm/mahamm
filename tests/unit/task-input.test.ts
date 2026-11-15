@@ -68,15 +68,17 @@ describe("task input boundaries", () => {
     ).toBe(false);
   });
 
-  test.each([
-    null,
-    "Step",
-    [""],
-    [" \n"],
-    ["a\u0000b"],
-    [42],
-    [{ text: "Step", done: true }],
-  ])("rejects invalid or client-managed checklist items: %j", (checklist) => {
+  test.each(
+    [
+      null,
+      "Step",
+      [""],
+      [" \n"],
+      ["a\u0000b"],
+      [42],
+      [{ text: "Step", done: true }],
+    ].map((checklist) => [checklist]),
+  )("rejects invalid or client-managed checklist items: %j", (checklist) => {
     expect(
       taskCreateInputSchema.safeParse({ title: "Capture", checklist }).success,
     ).toBe(false);

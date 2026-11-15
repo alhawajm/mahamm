@@ -238,17 +238,29 @@ export function makeCaptureLiteral(
   return next;
 }
 
-function sameAnchors(
-  left: readonly CaptureDraftAnchor[],
-  right: readonly CaptureDraftAnchor[],
+function compatibleReferences(
+  choice: CaptureDraftChoice,
+  kind: CaptureReferenceKind,
+  tokens: readonly CaptureToken[],
 ): boolean {
+  const group = tokens.filter((token) => token.kind === kind);
+  const equivalent = (token: CaptureToken) =>
+    (token.kind === "person" || token.kind === "project") &&
+    token.candidateIds.length === 1 &&
+    token.candidateIds[0] === choice.id;
+  if (group.length > 0 && group.every(equivalent)) return true;
+  const same = (left: CaptureDraftAnchor, right: CaptureDraftAnchor) =>
+    left.start === right.start &&
+    left.end === right.end &&
+    left.text === right.text;
   return (
-    left.length === right.length &&
-    left.every(
-      (anchor, index) =>
-        anchor.start === right[index].start &&
-        anchor.end === right[index].end &&
-        anchor.text === right[index].text,
+    choice.anchors.every((anchor) =>
+      group.some((token) => same(anchor, token)),
+    ) &&
+    group.every(
+      (token) =>
+        choice.anchors.some((anchor) => same(anchor, token)) ||
+        equivalent(token),
     )
   );
 }
@@ -329,7 +341,7 @@ export function deriveCaptureDraft(
     const reason = !available(ctx, kind, choice.id)
       ? "unavailable"
       : !choice.anchors.every((anchor) => exact(draft.input, anchor)) ||
-          !sameAnchors(choice.anchors, references(rawTokens, kind))
+          !compatibleReferences(choice, kind, rawTokens)
         ? "changed"
         : undefined;
     if (reason) selectionIssues.push({ kind, id: choice.id, reason });

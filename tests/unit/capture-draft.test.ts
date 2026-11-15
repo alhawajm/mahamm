@@ -253,6 +253,56 @@ describe("explicit IDs resolve a complete reference group", () => {
       needsResolution: false,
     });
   });
+
+  test.each([
+    ["person", "Plan @Ali", "Plan @Ali @Ali", "me"],
+    ["person", "Plan @Ali", "Plan @Ali @علي", "me"],
+    ["person", "Plan @Ali", "Plan @Ali Hassan", "me"],
+    ["project", "Plan #Website", "Plan #Website #Website", "website"],
+  ] as const)(
+    "equivalent appended %s references keep the chosen ID",
+    (kind, input, nextInput, id) => {
+      const draft = chooseCaptureReference(
+        createCaptureDraft(input),
+        kind,
+        id,
+        ctx,
+      );
+      const result = derive(editCaptureDraft(draft, nextInput));
+      expect(result).toMatchObject({
+        title: "Plan",
+        needsResolution: false,
+        selectionIssues: [],
+      });
+      expect(kind === "person" ? result.ownerId : result.projectId).toBe(id);
+    },
+  );
+
+  test("a manual choice accepts a new uniquely equivalent reference, but not an ambiguous one", () => {
+    const manual = chooseCaptureReference(
+      createCaptureDraft("Plan"),
+      "person",
+      "me",
+      ctx,
+    );
+    expect(derive(editCaptureDraft(manual, "Plan @Ali"))).toMatchObject({
+      ownerId: "me",
+      needsResolution: false,
+      title: "Plan",
+    });
+    const ambiguous = chooseCaptureReference(
+      createCaptureDraft("Plan @Sara"),
+      "person",
+      "sara-two",
+      ctx,
+    );
+    expect(
+      derive(editCaptureDraft(ambiguous, "Plan @Sara @Sara")),
+    ).toMatchObject({
+      needsResolution: true,
+      selectionIssues: [{ kind: "person", id: "sara-two", reason: "changed" }],
+    });
+  });
 });
 
 describe("chip removal makes source words literal", () => {
