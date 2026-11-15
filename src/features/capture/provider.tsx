@@ -220,6 +220,15 @@ export function CaptureProvider({
       }
     },
   });
+  const previousOnline = useRef(online);
+  const { refetch } = query;
+  useEffect(() => {
+    const reconnected = online && !previousOnline.current;
+    previousOnline.current = online;
+    // Re-enabling a fresh query can race TanStack's global reconnect event.
+    // Explicitly replace an older in-flight lookup after this observer is enabled.
+    if (reconnected) void refetch({ cancelRefetch: true });
+  }, [online, refetch]);
   useEffect(() => {
     const timer = window.setInterval(() => tick((value) => value + 1), 30_000);
     return () => window.clearInterval(timer);

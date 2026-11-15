@@ -1,6 +1,6 @@
 # P1-03b · Real capture composer and J2
 
-The desktop/phone capture UI is implemented and verification is underway against [P1-03b's acceptance criteria](07-build-plan.md). [P1-03a](p1-03a-validation.md) merged through [PR22](https://github.com/alhawajm/mahamm/pull/22) at `b641ca96`; the parent P1-03 requires that foundation plus B and its verified handoff. This record separates observed checkpoints from pending browser, CI and publication evidence. It does not mark B or the full capture milestone complete.
+The desktop/phone capture UI implements [P1-03b's acceptance criteria](07-build-plan.md). [P1-03a](p1-03a-validation.md) merged through [PR22](https://github.com/alhawajm/mahamm/pull/22) at `b641ca96`; the parent P1-03 requires both parts. This document records development checkpoints. [PR23](https://github.com/alhawajm/mahamm/pull/23) owns the latest exact-head CI and publication handoff; pending checkpoint rows below do not substitute for its completed gates.
 
 ## Acceptance map
 
@@ -24,10 +24,11 @@ The visual layer is `src/features/capture/composer.tsx` and its token/logical CS
 | Contrast / tokens / direction | All **76 contrast pairs**, semantic-token and logical-direction guards passed at the root checkpoint. Composer scoped ESLint and formatting passed. Final full static gates remain to be recorded. |
 | Typecheck | Full typecheck passed before the final FIFO integration changes. Final post-change typecheck is running; no result is recorded yet. |
 | First core runtime matrix | **4 passed / 4 failed in 4.4 minutes.** All four phone locale/theme combinations passed axe, Save, Undo and focus. All four desktop cases failed with a background context `route.fetch` error after test teardown; the failure is not yet established as a UI assertion defect. Teardown/error handling is being corrected before another run. This is not a clean eight-way pass. |
+| Recovery iterations | A combined 43-case selection stopped at an obsolete direct-child navigation assertion (1 failed, 42 unrun); its correction verifies five actual slots and the third slot's enabled capture trigger. The next J2 selection passed 11, failed context reload/focus, and left 12 unrun. After restoring input focus on Reload choices, a two-case repeat passed English but timed out waiting for Arabic's reconnect response. An explicit lookup refresh after reconnect then passed **both locales (2/2, 2.3 minutes)**. These are bounded checkpoints, not a complete J2 run. |
 | Focused / repeat runtime journeys | The full 24-case run is pending after the first-run diagnosis, including the 16 focused bilingual journeys. Configured coverage is not passing evidence. |
 | Production build / broader regression | Pending B's final observed results. Earlier A/build evidence is not substituted for this head. |
-| Visual / copy review | Selected manual capture review is pending. `// TODO(ar-review)`: native review of Capture requester, load, ambiguity and recovery wording remains a follow-up. |
-| CI / B PR / publication | Pending. The B task handoff must record its exact head, actual gates and any later release evidence; A's merged PR22 alone does not complete the parent milestone. |
+| Visual / copy review | Two English light artifacts (375/1440) were inspected; a project action inherited icon-only width and was corrected to fit its label. Fresh post-fix/Arabic inspection remains pending at this checkpoint. `// TODO(ar-review)`: native review of Capture requester, load, ambiguity and recovery wording remains a follow-up. |
+| CI / B PR / publication | [PR23](https://github.com/alhawajm/mahamm/pull/23) records final-head gates and release evidence. The first CI head passed static, unit, parser performance, production build and smoke stages; final completion requires the exact release head and remaining browser gates, not that earlier checkpoint. |
 
 The runtime plan uses synthetic owned fixtures and fixture-only sign-in, covering self/project capture, accepted-vs-request routing, reversible tokens, details/privacy, context failure, offline draft retention, pending edits, duplicate submits and Undo/recovery. No production writes or real staff usability findings are asserted by this record.
 
