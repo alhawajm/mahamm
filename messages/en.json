@@ -416,6 +416,13 @@
     "unavailable": "Mahamm is temporarily unavailable. Try again.",
     "wipLimit": "Several tasks are already in progress. Start this one anyway?"
   },
+  "CaptureErrors": {
+    "invalidInput": "Couldn’t load the task options. Try again.",
+    "unauthenticated": "Sign in again to add tasks.",
+    "forbidden": "Your account cannot add tasks. Ask Mohamed for help.",
+    "conflict": "Your account changed. Sign in again and retry.",
+    "unavailable": "Couldn’t load people and projects. Try again."
+  },
   "Preferences": {
     "language": "Language",
     "appearance": "Appearance",

@@ -49,6 +49,39 @@ const rawTask: Task = {
 };
 
 describe("task input boundaries", () => {
+  test("accepts ordered checklist text without client-controlled item state", () => {
+    expect(
+      taskCreateInputSchema.parse({
+        title: "Capture",
+        checklist: ["  First step  ", "الخطوة الثانية 🧪", "First step"],
+      }).checklist,
+    ).toEqual(["First step", "الخطوة الثانية 🧪", "First step"]);
+    expect(
+      taskCreateInputSchema.parse({ title: "Capture" }),
+    ).not.toHaveProperty("checklist");
+    expect(
+      taskCreateInputSchema.parse({ title: "Capture", checklist: [] })
+        .checklist,
+    ).toEqual([]);
+    expect(
+      taskUpdateInputSchema.safeParse({ checklist: ["Step"] }).success,
+    ).toBe(false);
+  });
+
+  test.each([
+    null,
+    "Step",
+    [""],
+    [" \n"],
+    ["a\u0000b"],
+    [42],
+    [{ text: "Step", done: true }],
+  ])("rejects invalid or client-managed checklist items: %j", (checklist) => {
+    expect(
+      taskCreateInputSchema.safeParse({ title: "Capture", checklist }).success,
+    ).toBe(false);
+  });
+
   test("trims title and identifiers, preserving description and safe defaults", () => {
     const description = "  **Keep this context**\nسياق المهمة  ";
     expect(

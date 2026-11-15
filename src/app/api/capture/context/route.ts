@@ -1,0 +1,44 @@
+import { NextResponse } from "next/server";
+import { systemClock } from "../../../../lib/clock";
+import { captureContextDtoSchema } from "../../../../lib/capture-context";
+import { getActor } from "../../../../server/auth/auth";
+import { getCaptureContext } from "../../../../server/services/capture-context";
+import { TaskError } from "../../../../server/services/task-transaction";
+
+export const runtime = "nodejs";
+const errors = {
+  INVALID_INPUT: { status: 400, messageKey: "CaptureErrors.invalidInput" },
+  UNAUTHENTICATED: { status: 401, messageKey: "CaptureErrors.unauthenticated" },
+  FORBIDDEN: { status: 403, messageKey: "CaptureErrors.forbidden" },
+  CONFLICT: { status: 409, messageKey: "CaptureErrors.conflict" },
+  UNAVAILABLE: { status: 503, messageKey: "CaptureErrors.unavailable" },
+} as const;
+function json(value: unknown, status = 200) {
+  return NextResponse.json(value, {
+    status,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+export async function GET(request: Request) {
+  try {
+    const actor = await getActor();
+    if (!actor) throw new TaskError("UNAUTHENTICATED");
+    if (new URL(request.url).searchParams.size)
+      throw new TaskError("INVALID_INPUT");
+    const { db } = await import("../../../../server/db");
+    return json(
+      captureContextDtoSchema.parse(
+        await getCaptureContext(db, actor, systemClock),
+      ),
+    );
+  } catch (error) {
+    const code =
+      error instanceof TaskError && Object.hasOwn(errors, error.code)
+        ? (error.code as keyof typeof errors)
+        : "UNAVAILABLE";
+    return json(
+      { error: { code, messageKey: errors[code].messageKey } },
+      errors[code].status,
+    );
+  }
+}

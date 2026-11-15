@@ -182,6 +182,46 @@ afterEach(() => {
 });
 
 describe("task HTTP boundary", () => {
+  test("accepts checklist text at creation without accepting item bookkeeping", async () => {
+    const base = request("create");
+    const response = await POST(
+      new Request(base.url, {
+        method: "POST",
+        headers: base.headers,
+        body: JSON.stringify({
+          title: "Capture",
+          checklist: ["  First  ", "ثانياً"],
+        }),
+      }),
+    );
+    expect(response.status).toBe(201);
+    expect(dependencies.createTask.mock.calls[0]?.[2]).toMatchObject({
+      title: "Capture",
+      checklist: ["First", "ثانياً"],
+    });
+  });
+
+  test.each([[{ text: "Step", done: true }], [" "], ["step\u0000"]])(
+    "rejects invalid checklist JSON before loading identity or database: %j",
+    async (checklist) => {
+      const base = request("create");
+      await failure(
+        await POST(
+          new Request(base.url, {
+            method: "POST",
+            headers: base.headers,
+            body: JSON.stringify({ title: "Capture", checklist }),
+          }),
+        ),
+        400,
+        "INVALID_INPUT",
+      );
+      expect(dependencies.getActor).not.toHaveBeenCalled();
+      expect(dependencies.databaseAccess).not.toHaveBeenCalled();
+      expect(dependencies.createTask).not.toHaveBeenCalled();
+    },
+  );
+
   test.each(operations)(
     "%s uses the session actor and returns validated uncached output",
     async (operation) => {
