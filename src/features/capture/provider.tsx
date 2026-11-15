@@ -285,6 +285,12 @@ export function CaptureProvider({
     // A pending create has no authoritative ID yet. Its ACK continues this intent.
     if (!attempt.task) return;
     attempt.undoBusy = true;
+    // The create may hold the cache lock while its acknowledged rows reread.
+    // Undo needs the confirmed ID, not those GETs; leave mutations untouched.
+    await Promise.allSettled([
+      client.cancelQueries({ queryKey: projectCacheKey(actorId) }),
+      client.cancelQueries({ queryKey: captureKey(actorId) }),
+    ]);
     const release = await lockProjectCache(client);
     let snapshot: ProjectCacheSnapshot | undefined;
     try {
@@ -317,6 +323,8 @@ export function CaptureProvider({
       };
       attempt.toast?.dismiss();
       attempt.toast = toast(message);
+      // A pre-ACK Undo can skip create's reread; recover saved counts/People too.
+      void refresh();
     } finally {
       attempt.undoBusy = false;
       release();
@@ -415,9 +423,9 @@ export function CaptureProvider({
       });
       void client.invalidateQueries({ queryKey: captureKey(actorId) });
     },
-    onSettled: async (_task, error, _attempt, optimistic) => {
+    onSettled: async (_task, error, attempt, optimistic) => {
       try {
-        if (!error) await refresh();
+        if (!error && !attempt.undoRequested) await refresh();
       } finally {
         optimistic?.release();
       }

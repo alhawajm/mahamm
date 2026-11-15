@@ -8,6 +8,7 @@ import {
   test,
   type APIRequestContext,
   type Page,
+  type Response,
   type Route,
 } from "@playwright/test";
 import ar from "../../messages/ar.json" with { type: "json" };
@@ -244,15 +245,21 @@ async function save(page: Page): Promise<TaskDto> {
 }
 
 async function undo(page: Page, locale: Locale, taskId: string) {
-  const removed = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === `/api/tasks/${taskId}` &&
-      response.request().method() === "DELETE",
-  );
-  await page
-    .getByRole("button", { name: copy(locale).undo, exact: true })
-    .click();
-  expect((await removed).status()).toBe(200);
+  const action = page.getByRole("button", {
+    name: copy(locale).undo,
+    exact: true,
+  });
+  await expect(action).toBeVisible();
+  await expect(action).toBeEnabled();
+  const [removed] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === `/api/tasks/${taskId}` &&
+        response.request().method() === "DELETE",
+    ),
+    action.click(),
+  ]);
+  expect(removed.status()).toBe(200);
   await expect
     .poll(() => database.task.count({ where: { id: taskId } }))
     .toBe(0);
@@ -870,6 +877,88 @@ test.describe("J2 capture through isolated fixture sessions", () => {
       expect(deletedIds).toEqual([created.id]);
       await expect(controls.input).toHaveValue(next);
       await expect(taskRow(page, created.id)).toHaveCount(0);
+    });
+
+    test(`${locale}: acknowledged Undo completes while the follow-up context read remains held`, async ({
+      context,
+      page,
+    }) => {
+      await session(page, context.request, locale);
+      const project = await createProject(context.request, "undo-held-refresh");
+      await page.goto(`/projects/${project.id}`);
+      const controls = await openCapture(page);
+      await controls.input.fill(title("undo-held-refresh"));
+      await expect(controls.add).toBeEnabled();
+
+      const held = gate();
+      let acknowledged = false;
+      let readHeld = false;
+      let readReleased = false;
+      let taskId: string | undefined;
+      let deleteStatus: number | undefined;
+      const observe = (response: Response) => {
+        const path = new URL(response.url()).pathname;
+        if (
+          path === "/api/tasks" &&
+          response.request().method() === "POST" &&
+          response.status() === 201
+        )
+          acknowledged = true;
+        if (
+          taskId &&
+          path === `/api/tasks/${taskId}` &&
+          response.request().method() === "DELETE"
+        )
+          deleteStatus = response.status();
+      };
+      const hold = async (route: Route) => {
+        try {
+          if (!acknowledged || readHeld || route.request().method() !== "GET") {
+            await route.fallback();
+            return;
+          }
+          readHeld = true;
+          await held.held;
+          // Undo may cancel this obsolete read. Releasing the fixture must not
+          // turn that expected cancellation into a transport diagnostic.
+          if (route.request().failure()) return;
+          await route.abort("aborted");
+        } catch {
+          if (!route.request().failure())
+            throw new Error("The held capture-context fixture failed.");
+        }
+      };
+      page.on("response", observe);
+      try {
+        await page.route("**/api/capture/context", hold);
+        const [task] = await Promise.all([
+          captured(page),
+          controls.add.click(),
+        ]);
+        taskId = task.id;
+        await expect(
+          page.getByText(copy(locale).added, { exact: true }),
+        ).toBeVisible();
+        await expect.poll(() => readHeld).toBe(true);
+        const action = page.getByRole("button", {
+          name: copy(locale).undo,
+          exact: true,
+        });
+        await expect(action).toBeVisible();
+        await expect(action).toBeEnabled();
+        await action.click();
+        await expect.poll(() => deleteStatus).toBe(200);
+        await expect
+          .poll(() => database.task.count({ where: { id: task.id } }))
+          .toBe(0);
+        expect(readReleased).toBe(false);
+        await expect(taskRow(page, task.id)).toHaveCount(0);
+      } finally {
+        readReleased = true;
+        held.release();
+        page.off("response", observe);
+        await page.unroute("**/api/capture/context", hold);
+      }
     });
 
     test(`${locale}: failed Undo restores saved work and Retry cannot target the next draft`, async ({
