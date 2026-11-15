@@ -27,7 +27,8 @@ if (!["postgres:", "postgresql:"].includes(testDatabase.protocol)) {
 const baseURL = "http://localhost:3104";
 
 export default defineConfig({
-  testDir: "./tests/auth",
+  testDir: "./tests",
+  testMatch: ["auth/**/*.spec.ts", "e2e/j02-capture.spec.ts"],
   fullyParallel: false,
   workers: 1,
   retries: 0,

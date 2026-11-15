@@ -1,6 +1,6 @@
 # P1-03 · Capture readiness
 
-Preparation record, 15 November 2026. D-67 adopts **P1-03a contracts/context/checklist/pure state**, then **P1-03b real desktop/phone capture and J2**, one task ID/PR at a time. The current implementation unit is P1-03a; the parent P1-03 requires both parts. Acceptance is J2 in English/Arabic: open → saved in at most three interactions plus typing; chip fields match the parser; Undo removes the created task; project entry pre-fills the project and the saved self-owned task appears in that project's accepted work. This records the chosen approach and adopted contracts, not passing checks or staff approval.
+Preparation record, 15 November 2026. D-67 adopts **P1-03a contracts/context/checklist/pure state**, then **P1-03b real desktop/phone capture and J2**, one task ID/PR at a time. P1-03a is merged in [PR22](https://github.com/alhawajm/mahamm/pull/22); P1-03b is the current implementation unit and the parent P1-03 requires both parts. Acceptance is J2 in English/Arabic: open → saved in at most three interactions plus typing; chip fields match the parser; Undo removes the created task; project entry pre-fills the project and the saved self-owned task appears in that project's accepted work. This records the adopted approach; implementation evidence belongs in each part's validation record and does not establish staff approval.
 
 ## Smallest useful composition
 

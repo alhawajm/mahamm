@@ -5,12 +5,14 @@ import * as Toast from "radix-ui/toast";
 import { X } from "lucide-react";
 import {
   createContext,
+  useCallback,
   useContext,
   useRef,
   useState,
   type ReactNode,
   type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "./controls";
 import styles from "./overlays.module.css";
 
@@ -119,6 +121,7 @@ export function Sheet({
             </Dialog.Close>
           </header>
           <div className={styles.body}>{children}</div>
+          <ToastModalHost />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -133,10 +136,26 @@ type ToastMessage = {
   message: string;
   action?: { label: string; onClick: () => void };
   tone?: "neutral" | "error";
+  duration?: number;
+  keepOpenOnAction?: boolean;
 };
-const ToastContext = createContext<((message: ToastMessage) => void) | null>(
-  null,
-);
+export interface ToastHandle {
+  dismiss(): void;
+  update(message: ToastMessage): void;
+}
+const ToastContext = createContext<
+  ((message: ToastMessage) => ToastHandle) | null
+>(null);
+
+const ToastHostContext = createContext<
+  ((host: HTMLElement | null) => (() => void) | undefined) | null
+>(null);
+
+/** Keep feedback and its actions inside an open modal's focus/accessibility scope. */
+function ToastModalHost() {
+  const attach = useContext(ToastHostContext);
+  return <div ref={attach ?? undefined} />;
+}
 
 /** One toast at a time; Radix pauses its five-second clock while focused/hovered. */
 export function ToastProvider({
@@ -148,12 +167,28 @@ export function ToastProvider({
   viewportLabel: string;
   closeLabel: string;
 }) {
-  const [queue, setQueue] = useState<(ToastMessage & { id: number })[]>([]);
+  const [queue, setQueue] = useState<
+    (ToastMessage & { id: number; revision: number })[]
+  >([]);
   const sequence = useRef(0);
+  const [hosts, setHosts] = useState<HTMLElement[]>([]);
+  const attachHost = useCallback((host: HTMLElement | null) => {
+    if (!host) return;
+    setHosts((previous) => [...previous, host]);
+    return () =>
+      setHosts((previous) => previous.filter((entry) => entry !== host));
+  }, []);
   const viewport = useRef<HTMLOListElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const current = queue[0];
-  function dismiss(id: number) {
+  const toastViewport = (
+    <Toast.Viewport
+      ref={viewport}
+      className={styles.viewport}
+      label={viewportLabel}
+    />
+  );
+  const restoreFocus = useCallback(() => {
     // Leave the region before removing its final item. Radix pauses timers while
     // focus is inside; restoring the invoking control also resumes the next toast.
     if (
@@ -170,63 +205,87 @@ export function ToastProvider({
       if (previousTabIndex === null) document.body.removeAttribute("tabindex");
       else document.body.setAttribute("tabindex", previousTabIndex);
     }
-    setQueue((previous) => previous.filter((entry) => entry.id !== id));
-  }
-  function enqueue(message: ToastMessage) {
-    const id = ++sequence.current;
-    if (
-      document.activeElement instanceof HTMLElement &&
-      !viewport.current?.contains(document.activeElement)
-    )
-      returnFocus.current = document.activeElement;
-    setQueue((previous) => [...previous, { ...message, id }]);
-  }
+  }, []);
+  const dismiss = useCallback(
+    (id: number) => {
+      restoreFocus();
+      setQueue((previous) => previous.filter((entry) => entry.id !== id));
+    },
+    [restoreFocus],
+  );
+  const enqueue = useCallback(
+    (message: ToastMessage): ToastHandle => {
+      const id = ++sequence.current;
+      if (
+        document.activeElement instanceof HTMLElement &&
+        !viewport.current?.contains(document.activeElement)
+      )
+        returnFocus.current = document.activeElement;
+      setQueue((previous) => [...previous, { ...message, id, revision: 0 }]);
+      return {
+        dismiss: () => dismiss(id),
+        update: (next) => {
+          restoreFocus();
+          setQueue((previous) =>
+            previous.map((entry) =>
+              entry.id === id
+                ? { ...next, id, revision: entry.revision + 1 }
+                : entry,
+            ),
+          );
+        },
+      };
+    },
+    [dismiss, restoreFocus],
+  );
   return (
     <ToastContext.Provider value={enqueue}>
-      <Toast.Provider
-        duration={5000}
-        label={viewportLabel}
-        swipeDirection="down"
-      >
-        {children}
-        {current && (
-          <Toast.Root
-            key={current.id}
-            open
-            className={styles.toast}
-            data-tone={current.tone}
-            onOpenChange={(next) => {
-              if (!next) dismiss(current.id);
-            }}
-          >
-            <Toast.Title className={styles.toastMessage}>
-              {current.message}
-            </Toast.Title>
-            {current.action && (
-              <Toast.Action altText={current.action.label} asChild>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    current.action?.onClick();
-                  }}
-                >
-                  {current.action.label}
-                </Button>
-              </Toast.Action>
-            )}
-            <Toast.Close asChild>
-              <Button variant="ghost" aria-label={closeLabel}>
-                <X size={18} aria-hidden="true" />
-              </Button>
-            </Toast.Close>
-          </Toast.Root>
-        )}
-        <Toast.Viewport
-          ref={viewport}
-          className={styles.viewport}
+      <ToastHostContext.Provider value={attachHost}>
+        <Toast.Provider
+          duration={5000}
           label={viewportLabel}
-        />
-      </Toast.Provider>
+          swipeDirection="down"
+        >
+          {children}
+          {current && (
+            <Toast.Root
+              key={`${current.id}:${current.revision}`}
+              open
+              duration={current.duration ?? 5000}
+              className={styles.toast}
+              data-tone={current.tone}
+              onOpenChange={(next) => {
+                if (!next) dismiss(current.id);
+              }}
+            >
+              <Toast.Title className={styles.toastMessage}>
+                {current.message}
+              </Toast.Title>
+              {current.action && (
+                <Toast.Action altText={current.action.label} asChild>
+                  <Button
+                    variant="ghost"
+                    onClick={(event) => {
+                      if (current.keepOpenOnAction) event.preventDefault();
+                      current.action?.onClick();
+                    }}
+                  >
+                    {current.action.label}
+                  </Button>
+                </Toast.Action>
+              )}
+              <Toast.Close asChild>
+                <Button variant="ghost" aria-label={closeLabel}>
+                  <X size={18} aria-hidden="true" />
+                </Button>
+              </Toast.Close>
+            </Toast.Root>
+          )}
+          {hosts.length
+            ? createPortal(toastViewport, hosts[hosts.length - 1])
+            : toastViewport}
+        </Toast.Provider>
+      </ToastHostContext.Provider>
     </ToastContext.Provider>
   );
 }

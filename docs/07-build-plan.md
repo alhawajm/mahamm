@@ -116,6 +116,7 @@ The [foundation review pack](phase-0-review.md) provides one simple preview, eig
 **P1-03b · Real composer, shell integration and J2**
 - One-input desktop/tablet capture and phone center-plus Sheet, reversible chips and inline `@`/`#` choices, authorized load hints, progressive Requested by/Description/Checklist/Private, project prefill, TanStack optimistic reconciliation, retained draft/focus and five-second Undo. Ordinary capture to another owner stays PENDING for every role under D-40; do not add an undocumented direct-assignment UI.
 - **Done when:** J2 passes in en/ar within the interaction target, including project → capture → saved accepted work and Undo deletion. Verify choice resolution/literal chip corrections, checklist/requester/private details, failed-save recovery without lost or overwritten drafts, rollback, honest offline blocking and keyboard/IME behavior. Verify all eight locale/theme/375/1440 layouts, accessibility/long names and existing shell/query regressions. Notifications remain their later milestones; saving/routing feedback does not claim delivered receipts.
+- Implementation/checkpoints: [capture validation](p1-03b-validation.md); [PR23](https://github.com/alhawajm/mahamm/pull/23) holds the final CI/release handoff after P1-03a/PR22.
 
 **P1-04 · Inbox**
 - S05 For me / Sent by me; Accept (date), Decline (reason), Merge, Ask; executive marker and sort; PENDING excluded from other views.

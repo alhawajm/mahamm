@@ -123,6 +123,12 @@
 .rowActions > button > span {
   padding-inline: 0;
 }
+.rowActions > .captureAction {
+  inline-size: auto;
+}
+.rowActions > .captureAction > span {
+  padding-inline: var(--space-3);
+}
 .pin[aria-pressed="true"] {
   color: var(--color-primary);
 }
