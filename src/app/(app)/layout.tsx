@@ -6,7 +6,7 @@ import { requireCompletedEntry } from "../../server/entry-context";
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { actor, shell } = await requireCompletedEntry();
   return (
-    <AppDataProvider key={`${actor.id}:${actor.role}`}>
+    <AppDataProvider actorId={actor.id} key={`${actor.id}:${actor.role}`}>
       <AppShell
         user={{ nameEn: actor.nameEn, nameAr: actor.nameAr, role: actor.role }}
         inboxCount={shell.pendingInboxCount}

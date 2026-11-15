@@ -1,12 +1,14 @@
 "use client";
 
-import { Bell, ChevronDown, FileText, Search, X } from "lucide-react";
+import { Bell, ChevronDown, Search, X } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import * as Direction from "radix-ui/direction";
 import * as Popover from "radix-ui/popover";
 import * as Tooltip from "radix-ui/tooltip";
 import { useEffect, useState, type ReactNode } from "react";
+import { DesktopCapture } from "../../features/capture/composer";
+import { useCapture } from "../../features/capture/provider";
 import { BrandWordmark } from "../brand-wordmark";
 import { PreferencesControls } from "../preferences-controls";
 import { usePreferences } from "../preferences-provider";
@@ -137,9 +139,42 @@ export function AppShell({
     } catch {
       /* Entry still works without a transient focus hint. */
     }
-    if (requested)
-      document.getElementById("main-content")?.focus({ preventScroll: true });
+    if (requested) {
+      const target = window.matchMedia("(min-width: 640px)").matches
+        ? "capture-input-desktop"
+        : "phone-capture-trigger";
+      document.getElementById(target)?.focus({ preventScroll: true });
+    }
   }, []);
+  const { open: openCapture } = useCapture();
+  useEffect(() => {
+    function focusCapture(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.repeat ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        !window.matchMedia("(min-width: 640px)").matches
+      )
+        return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (
+        target?.closest(
+          "input, textarea, select, [contenteditable], [role=combobox]",
+        ) ||
+        document.querySelector('[role="dialog"]')
+      )
+        return;
+      if (event.code === "KeyN" || event.code === "Slash") {
+        event.preventDefault();
+        openCapture();
+      }
+    }
+    window.addEventListener("keydown", focusCapture);
+    return () => window.removeEventListener("keydown", focusCapture);
+  }, [openCapture]);
 
   return (
     <Direction.Provider dir={preferences.locale === "ar" ? "rtl" : "ltr"}>
@@ -165,13 +200,7 @@ export function AppShell({
                 <span>{t("productName")}</span>
               </div>
               <div className={styles.captureArea}>
-                <p
-                  id="shell-capture-availability"
-                  className={styles.captureAvailability}
-                >
-                  <FileText size={20} strokeWidth={1.75} aria-hidden="true" />
-                  <span>{t("captureAvailability")}</span>
-                </p>
+                <DesktopCapture />
               </div>
               <div className={styles.topbarActions}>
                 <FeaturePlaceholder

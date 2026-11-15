@@ -24,6 +24,7 @@ import type {
   ProjectTaskFilters,
 } from "../../lib/projects";
 import { calendarDateToStorage } from "../../lib/time";
+import { useCapture } from "../capture/provider";
 import {
   ProjectApiError,
   useProject,
@@ -443,7 +444,7 @@ export function ProjectsScreen({
         </div>
         <Button
           id="project-new"
-          variant={projects.length === 0 && !filtered ? "primary" : "secondary"}
+          variant="secondary"
           disabled={!interaction.online || hidden}
           onClick={() => interaction.setEditor({})}
         >
@@ -599,6 +600,8 @@ export function ProjectScreen({
   options: ProjectListDto;
 }) {
   const t = useTranslations("Projects");
+  const captureText = useTranslations("Capture");
+  const capture = useCapture();
   const statusText = useTranslations("Ui.status");
   const errors = useTranslations("ProjectErrors");
   const locale = useLocale();
@@ -624,6 +627,11 @@ export function ProjectScreen({
   );
   const isEvent = project.type === "EVENT";
   const isArchived = project.status === "ARCHIVED";
+  const { setProjectScope } = capture;
+  useEffect(() => {
+    setProjectScope(isArchived ? null : project.id);
+    return () => setProjectScope(null);
+  }, [project.id, isArchived, setProjectScope]);
   if (hidesCachedContent(query.error))
     return (
       <section className={styles.screen} aria-labelledby="projects-heading">
@@ -681,6 +689,15 @@ export function ProjectScreen({
           </div>
         </div>
         <div className={styles.rowActions}>
+          {!isArchived && (
+            <Button
+              id="project-add-task"
+              className={styles.captureAction}
+              onClick={capture.open}
+            >
+              {captureText("open")}
+            </Button>
+          )}
           <ProjectPin
             project={project}
             disabled={!interaction.online}
@@ -799,7 +816,11 @@ export function ProjectScreen({
               headingLevel={2}
               title={t(filtered ? "noResults" : "noTasks")}
               description={t(
-                filtered ? "noResultsDescription" : "noTasksDescription",
+                filtered
+                  ? "noResultsDescription"
+                  : isArchived
+                    ? "archivedDescription"
+                    : "noTasksDescription",
               )}
               action={
                 filtered ? (

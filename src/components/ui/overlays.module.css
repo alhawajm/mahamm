@@ -74,6 +74,15 @@
 .toast[data-tone="error"] {
   border-color: var(--color-danger);
 }
+.sheet .viewport {
+  position: relative;
+  inset: auto;
+  inline-size: auto;
+  margin: 0 var(--space-5) var(--space-3);
+}
+.sheet .viewport:empty {
+  margin: 0;
+}
 .toastMessage {
   flex: 1;
   min-inline-size: 0;

@@ -81,7 +81,7 @@ Method used: journeys are mapped per persona and per goal, step by step, with th
 - Chips can be removed with one tap if the parser guessed wrong (e.g. "Thursday" in a title).
 - Works fully in Arabic: `قائمة الرعاة @سارة #الحفل الخميس !`
 
-**Failure handling:** offline → task queued locally with a "Will sync" marker; unknown `@name` → chip turns into a "Pick person" prompt; save error → task stays in the sheet with a retry button. Nothing typed is ever lost.
+**Failure handling:** in P1-03, offline → preserve the unsaved draft while the app remains open and disable saving; durable local queuing and "Will sync" arrive in P2-06 (D-67). Unknown or ambiguous `@name` → ask the capturer to choose a person. Save error → retain the draft and offer Retry for the original attempted task; later edits stay intact. Closing the capture sheet does not discard the open app's draft. Reloading or leaving the app before saving is not durable storage in this milestone.
 
 ---
 

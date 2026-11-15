@@ -8,7 +8,6 @@ import {
   CalendarDays,
   ChevronDown,
   Ellipsis,
-  FileText,
   Folder,
   Inbox,
   LayoutDashboard,
@@ -19,6 +18,7 @@ import {
 } from "lucide-react";
 import * as Tooltip from "radix-ui/tooltip";
 import { useId, useState, type ReactNode } from "react";
+import { PhoneCapture } from "../../features/capture/composer";
 import { BrandWordmark } from "../brand-wordmark";
 import { DirectionalIcon } from "../directional-icon";
 import { usePreferences } from "../preferences-provider";
@@ -319,18 +319,7 @@ export function ShellNavigation({
             </Link>
           );
         })}
-        <div
-          id="phone-capture-availability"
-          className={styles.captureAvailability}
-          role="note"
-          aria-label={t("captureAvailability")}
-        >
-          <FileText size={20} strokeWidth={1.75} aria-hidden="true" />
-          <span aria-hidden="true">{t("captureLabel")}</span>
-          <span className={styles.captureSoon} aria-hidden="true">
-            {t("captureSoonShort")}
-          </span>
-        </div>
+        <PhoneCapture />
         <Link
           href="/team"
           className={styles.bottomItem}
