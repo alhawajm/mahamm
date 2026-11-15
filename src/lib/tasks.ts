@@ -43,6 +43,7 @@ export const taskCreateInputSchema = z
     priority: priority.default("NORMAL"),
     isPrivate: z.boolean().default(false),
     assignDirectly: z.boolean().default(false),
+    checklist: z.array(text.trim().min(1)).optional(),
   })
   .strict();
 export const taskUpdateInputSchema = z

@@ -134,6 +134,17 @@ export async function createTask(
         dueTime,
         priority: values.priority,
         isPrivate: values.isPrivate,
+        ...(values.checklist?.length
+          ? {
+              checklist: {
+                create: values.checklist.map((text, index) => ({
+                  text,
+                  // Stable initial ordering preserves the captured checklist order.
+                  sortKey: `a0${String(index).padStart(10, "0")}V`,
+                })),
+              },
+            }
+          : {}),
         createdAt: now,
         updatedAt: now,
         lastActivityAt: now,

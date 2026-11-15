@@ -67,6 +67,12 @@ This is iterative: later feedback can reopen the problem definition. The process
 
 `// TODO(ar-review)`: review Arabic health/count wording and project form/recovery copy with a native speaker. The automated grammar cases do not replace native review. A complete Figma handoff, staff usability study and evidence that staff can perform these tasks unaided are not claimed.
 
+### P1-03 Capture · definition and adopted composition
+
+The job is to record spoken work in seconds, without requiring staff to understand token syntax. Existing owner feedback rejects a crowded inventory of fields, while J2 requires reversible inference and fast correction. Prefer one labeled input, populated chips and one More details disclosure over a permanently expanded task form. Reuse the established phone center plus and desktop capture area, with one shared draft; the existing developer preview remains disposable sample behavior and does not establish real saving.
+
+[Capture readiness](p1-03-readiness.md) records the interaction states, keyboard/RTL requirements and adopted phase boundaries. The owner selected self-plus-management workload counts (D-66); the service counts visible open ACCEPTED work due this week or overdue once, excluding others' private tasks. D-67 splits contracts/context/checklist/pure state (P1-03a) from composer/J2 integration (P1-03b), one ID/PR at a time. The owner's prior milestone order keeps queued replay in P2-06; P1-03 retains drafts and blocks offline saving honestly. S04's checklist is included through atomic creation on the existing schema. Requested by records routing; receipt/channel delivery is not claimed before later notification milestones. No passing checks, new staff study or completed Figma design is claimed by this preparation entry.
+
 ## Staff validation protocol for the relevant milestones
 
 Use synthetic tasks and outcome-based instructions. Begin with a small round including an Arabic-first and an English-first colleague and people with little digital confidence. Observe without telling them which control to click; record assistance separately. Keep observations about the interface and aggregate task outcomes.

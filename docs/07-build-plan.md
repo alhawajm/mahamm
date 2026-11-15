@@ -107,6 +107,15 @@ The [foundation review pack](phase-0-review.md) provides one simple preview, eig
 **P1-03 · Capture UI** (needs D-02)
 - S04 desktop bar + phone sheet; live chips with un-parse; `@`/`#` autocomplete with load hint; Requested-by; keeps focus; optimistic save + Undo toast.
 - **Done when:** e2e J2 in en + ar: open → saved in ≤ 3 interactions plus typing; chips match parser output; undo removes the task. Include create/open project → capture with `#project` → saved task in that project's work; P1-02a separately verifies parser-to-task-API linkage (D-63).
+- D-67 adopts the following focused parts: **P1-03a, then P1-03b**, one task ID/PR at a time. The parent requires both parts and their checks. S04's Description/Checklist/Private/Requested by controls remain included. Offline queuing/replay remains P2-06; P1-03 retains the open app's unsaved draft and blocks offline saving without a false sync promise. See [readiness](p1-03-readiness.md).
+
+**P1-03a · Capture context, checklist creation and pure draft contract**
+- Minimal authenticated capture context/DTOs with active people/projects, explicit business time/holidays and only authorized load hints (D-66). Extend strict task create with optional `checklist: string[]`, atomically creating ordered ChecklistItem rows with Task/Activity; keep TaskDto unchanged. Supply pure state/adapter helpers for literal chip removal, explicit ID choices, unresolved-input blocking and immutable submission data.
+- **Done when:** unit/real-Postgres/API checks prove fresh actor/role validation, minimal response/no private content, self/management-only counts, private exclusion and due-week-or-overdue deduplication, active reference validation, ordered checklist persistence and task/checklist/audit rollback. Pure tests cover source spans, literal corrections, duplicate-name ID selection, defaults, privacy/assignment rules and parser regression cases. No schema, library or live capture screen is added by this part.
+
+**P1-03b · Real composer, shell integration and J2**
+- One-input desktop/tablet capture and phone center-plus Sheet, reversible chips and inline `@`/`#` choices, authorized load hints, progressive Requested by/Description/Checklist/Private, project prefill, TanStack optimistic reconciliation, retained draft/focus and five-second Undo. Ordinary capture to another owner stays PENDING for every role under D-40; do not add an undocumented direct-assignment UI.
+- **Done when:** J2 passes in en/ar within the interaction target, including project → capture → saved accepted work and Undo deletion. Verify choice resolution/literal chip corrections, checklist/requester/private details, failed-save recovery without lost or overwritten drafts, rollback, honest offline blocking and keyboard/IME behavior. Verify all eight locale/theme/375/1440 layouts, accessibility/long names and existing shell/query regressions. Notifications remain their later milestones; saving/routing feedback does not claim delivered receipts.
 
 **P1-04 · Inbox**
 - S05 For me / Sent by me; Accept (date), Decline (reason), Merge, Ask; executive marker and sort; PENDING excluded from other views.

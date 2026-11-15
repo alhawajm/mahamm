@@ -47,6 +47,7 @@ The P0-03 helper API takes validated calendar strings (`YYYY-MM-DD`, years 0001�
 | Delete an empty project | project owner | ✅ | ✅ | ✅ |
 | Team view: who's working on what | ✅ | ✅ | ✅ | ✅ |
 | Team view: others' overdue/blocked counts | ❌ (own only) | ✅ | ✅ | ✅ |
+| Capture workload hint | own only | visible work | visible work | visible work |
 | Overview dashboard | ❌ | ✅ | ✅ | ✅ |
 | Personal stats of others | ❌ | ✅ | ✅ | ✅ |
 | Make decisions in Weekly Review on others' tasks | ❌ | ✅ | ✅ | ✅ |
@@ -402,6 +403,15 @@ Reference: today = **Wednesday 28 Oct 2026**, users include Sara (nameAr سار�
 | `Thursday event planning tomorrow` | Thursday event planning | me | – | Thu 29 Oct | – | Normal |
 | `!` | ! | me | – | Thu 29 Oct | – | Normal |
 | `Email @Unknown about budget` | Email @Unknown about budget | me (person chip shows "Pick person") | – | Thu 29 Oct | – | Normal |
+
+### 6.7 Capture context, workload and creation contract (P1-03a, D-66/D-67)
+
+- The authenticated capture context is a minimal uncached DTO: server-derived actor ID, explicit current instant/business date, active people IDs/bilingual names, active project IDs/names/status, holiday calendar dates and the configured Undo interval (default five seconds). Include only an authorized person's aggregate load, never task titles/descriptions, task rows, email, Microsoft identifiers or unrelated user/profile fields. The service reloads the active actor/role; submitted identity/role cannot select or enlarge access.
+- **D-66:** members see only their own numeric workload; manager/executive/admin may see others' permitted workload. A count is open ACCEPTED work (`TODO`, `IN_PROGRESS`, `IN_REVIEW`) for that person whose due date is in the current Bahrain work week **OR** whose effective deadline is overdue. Count a task once when both predicates match. Apply `visibleTasksWhere(actor)` with AND before deriving counts; another owner's private task never contributes, including for management. PENDING/DECLINED/closed work is excluded. Unauthorized hints are absent/unavailable, not zero, and do not prevent choosing the person.
+- Keep `parseCapture` pure. The draft adapter must preserve source-span literal corrections, selected IDs for duplicate names and unresolved choices under D-51/D-52. Ordinary capture remains PENDING when assigning to another person for every role (D-40); the existing direct-assignment API does not add an S04 control. Requested by changes the requester, not creator/ownership. D-55 personal-only privacy remains enforced.
+- Strict task create accepts optional **`checklist: string[]`**. Validate nonblank item texts; omission/empty list creates no items. Preserve supplied order through fixed-rank ChecklistItem sort keys. Create Task, all checklist rows and append-only Activity atomically, rolling back all three on child/audit failure. Reuse existing columns/model; the response remains the existing TaskDto. Checklist content is not copied into Activity/logging. Later checklist editing/reordering remains P1-06.
+- **D-67 phase boundary:** P1-03 retains unsaved local draft state while the app/composer remains open and refuses offline save with a reconnect explanation. It does not queue captures, silently replay them or promise sync; durable offline queuing/replay belongs to P2-06. This scopes the version-level J2/universal-state queue wording according to the owner's existing milestone-order instruction. Saving/routing a requester or Inbox task does not claim delivery through later notification milestones.
+- P1-03a supplies the context/create/pure-state foundation; P1-03b supplies the real one-input desktop/phone composer, cache reconciliation, focus and J2/Undo checks. The five-second UI Undo uses the acknowledged task ID and existing authorized deletion API; it does not change the creator deletion window or audit retention.
 
 ---
 
