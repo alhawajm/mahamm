@@ -1,21 +1,40 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type ComponentType,
+  type FormEvent,
+  type RefObject,
+} from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { StatusPill } from "../../components/ui/content";
 import { Button, Field, Select, Textarea } from "../../components/ui/controls";
 import { DatePicker } from "../../components/ui/date-picker";
-import { Sheet, SidePanel } from "../../components/ui/overlays";
+import { Sheet } from "../../components/ui/overlays";
 import type { MyDay, MyDayTask } from "../../lib/my-day";
+import type { TaskDetailPerson } from "../../lib/task-detail";
 import type { MyDayAction } from "./data";
 import styles from "./my-day-screen.module.css";
-import { formatDate, personName, type TaskCommand } from "./task-row";
+import { personName, type TaskCommand } from "./task-row";
 
 export type FormCommand = Extract<
   TaskCommand,
   "SEND_FOR_REVIEW" | "RETURN" | "DROP" | "BLOCK" | "SCHEDULE" | "HAND_OVER"
 >;
 export type ActionProblem = "couldNotSave" | "changed" | "noAccess" | "offline";
+type ActionTask = Pick<
+  MyDayTask,
+  "title" | "dueDate" | "ownerId" | "requesterId" | "isPrivate"
+>;
+type ActionCalendar = Pick<MyDay, "today" | "holidays" | "people">;
+export type BlockReasonEditorProps = {
+  id: string;
+  disabled: boolean;
+  people: readonly TaskDetailPerson[];
+  inputRef: RefObject<HTMLTextAreaElement | null>;
+  onChange(value: string, mentionIds: string[]): void;
+};
 
 export function requiresForm(action: TaskCommand): action is FormCommand {
   return (
@@ -28,101 +47,24 @@ export function requiresForm(action: TaskCommand): action is FormCommand {
   );
 }
 
-export function TaskSummary({
-  task,
-  onClose,
-}: {
-  task: MyDayTask;
-  onClose(): void;
-}) {
-  const t = useTranslations("MyDay");
-  const ui = useTranslations("Ui");
-  const locale = useLocale();
-  const priorityLabel =
-    task.priority === "NORMAL" ? undefined : t(`priority.${task.priority}`);
-  return (
-    <SidePanel
-      trigger={null}
-      title={<bdi dir="auto">{task.title}</bdi>}
-      description={t("summary")}
-      closeLabel={ui("close")}
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <div className={styles.summary}>
-        <div className={styles.summaryStatus}>
-          <StatusPill
-            status={task.status}
-            label={ui(`status.${task.status}`)}
-          />
-          {task.isPrivate && <span>{t("private")}</span>}
-          {priorityLabel && <span>{priorityLabel}</span>}
-        </div>
-        <dl className={styles.properties}>
-          <div>
-            <dt>{t("owner")}</dt>
-            <dd>
-              <bdi dir="auto">{personName(task.owner, locale)}</bdi>
-            </dd>
-          </div>
-          {task.project && (
-            <div>
-              <dt>{t("project")}</dt>
-              <dd>
-                <bdi dir="auto">{task.project.name}</bdi>
-              </dd>
-            </div>
-          )}
-          {task.dueDate && (
-            <div>
-              <dt>{t("dueDate")}</dt>
-              <dd>
-                <time dateTime={task.dueDate}>
-                  {formatDate(task.dueDate, locale, { dateStyle: "full" })}
-                </time>
-                {task.dueTime && (
-                  <>
-                    {" "}
-                    · <bdi>{task.dueTime}</bdi>
-                  </>
-                )}
-              </dd>
-            </div>
-          )}
-        </dl>
-        {task.isBlocked && (
-          <div className={styles.blockedNote}>
-            <strong>{t("blocked")}</strong>
-            {task.blockedReason && <p dir="auto">{task.blockedReason}</p>}
-          </div>
-        )}
-        {task.checklist.total > 0 && <p>{t("checklist", task.checklist)}</p>}
-        {task.description && (
-          <p className={styles.description} dir="auto">
-            {task.description}
-          </p>
-        )}
-      </div>
-    </SidePanel>
-  );
-}
-
 export function TaskActionSheet({
   task,
   day,
   command,
   online,
   busy,
+  BlockReasonEditor,
+  blockReasonPeople = [],
   onSubmit,
   onClose,
 }: {
-  task: MyDayTask;
-  day: MyDay;
+  task: ActionTask;
+  day: ActionCalendar;
   command: FormCommand | "WIP";
   online: boolean;
   busy: boolean;
+  BlockReasonEditor?: ComponentType<BlockReasonEditorProps>;
+  blockReasonPeople?: readonly TaskDetailPerson[];
   onSubmit(input: MyDayAction): Promise<ActionProblem | undefined>;
   onClose(): void;
 }) {
@@ -131,6 +73,7 @@ export function TaskActionSheet({
   const locale = useLocale() === "ar" ? "ar" : "en";
   const [date, setDate] = useState(task.dueDate ?? day.today);
   const [message, setMessage] = useState("");
+  const [mentionIds, setMentionIds] = useState<string[]>([]);
   const [person, setPerson] = useState(
     command === "SEND_FOR_REVIEW" &&
       task.requesterId !== task.ownerId &&
@@ -167,8 +110,13 @@ export function TaskActionSheet({
       case "RETURN":
         return { action: command, comment: message };
       case "DROP":
-      case "BLOCK":
         return { action: command, reason: message.trim() };
+      case "BLOCK":
+        return {
+          action: command,
+          reason: message.trim(),
+          ...(mentionIds.length ? { mentionIds } : {}),
+        };
     }
   }
 
@@ -256,15 +204,28 @@ export function TaskActionSheet({
               command === "RETURN" ? "dialogs.changes" : "dialogs.reason",
             )}
           >
-            <Textarea
-              id={fieldId}
-              ref={textFocus}
-              value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              disabled={busy}
-              required
-              rows={3}
-            />
+            {command === "BLOCK" && BlockReasonEditor ? (
+              <BlockReasonEditor
+                id={fieldId}
+                inputRef={textFocus}
+                disabled={busy}
+                people={blockReasonPeople}
+                onChange={(value, ids) => {
+                  setMessage(value);
+                  setMentionIds(ids);
+                }}
+              />
+            ) : (
+              <Textarea
+                id={fieldId}
+                ref={textFocus}
+                value={message}
+                onChange={(event) => setMessage(event.target.value)}
+                disabled={busy}
+                required
+                rows={3}
+              />
+            )}
           </Field>
         )}
         {problem && (

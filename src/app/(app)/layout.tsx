@@ -3,7 +3,13 @@ import { AppShell } from "../../components/shell/app-shell";
 import { AppDataProvider } from "../../components/app-data-provider";
 import { requireCompletedEntry } from "../../server/entry-context";
 
-export default async function AppLayout({ children }: { children: ReactNode }) {
+export default async function AppLayout({
+  children,
+  taskDetail,
+}: {
+  children: ReactNode;
+  taskDetail: ReactNode;
+}) {
   const { actor, shell } = await requireCompletedEntry();
   return (
     <AppDataProvider actorId={actor.id} key={`${actor.id}:${actor.role}`}>
@@ -13,6 +19,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         pinnedProjects={shell.pinnedProjects}
       >
         {children}
+        {taskDetail}
       </AppShell>
     </AppDataProvider>
   );

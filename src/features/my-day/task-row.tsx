@@ -2,6 +2,7 @@
 
 import { CalendarDays, ClipboardCheck, Ellipsis, Folder } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
 import * as DropdownMenu from "radix-ui/dropdown-menu";
 import { useDirection } from "radix-ui/direction";
 import { DirectionalIcon } from "../../components/directional-icon";
@@ -48,7 +49,17 @@ const transitionCommands = {
   DROPPED: ["REOPEN"],
 } as const satisfies Readonly<Record<Status, readonly TaskCommand[]>>;
 
-export function taskCommands(task: MyDayTask): TaskCommand[] {
+export function taskCommands(
+  task: Pick<
+    MyDayTask,
+    | "status"
+    | "isBlocked"
+    | "canReview"
+    | "canTransition"
+    | "canSchedule"
+    | "canHandOver"
+  >,
+): TaskCommand[] {
   const commands: TaskCommand[] = [];
   const open = task.status !== "DONE" && task.status !== "DROPPED";
   if (task.status === "IN_REVIEW" && task.canReview) {
@@ -165,7 +176,6 @@ export function DayTaskRow({
   section,
   selected,
   disabled,
-  onOpen,
   onAction,
 }: {
   task: MyDayTask;
@@ -173,12 +183,13 @@ export function DayTaskRow({
   section: MyDaySection;
   selected: boolean;
   disabled: boolean;
-  onOpen(): void;
   onAction(action: TaskCommand): void;
 }) {
   const t = useTranslations("MyDay");
   const status = useTranslations("Ui.status");
   const locale = useLocale();
+  const router = useRouter();
+  const href = `/tasks/${encodeURIComponent(task.id)}`;
   const labels: StatusLabels = {
     TODO: status("TODO"),
     IN_PROGRESS: status("IN_PROGRESS"),
@@ -223,9 +234,13 @@ export function DayTaskRow({
         task.priority === "NORMAL" ? undefined : t(`priority.${task.priority}`)
       }
       statusChoices={targets}
-      onOpen={onOpen}
+      href={href}
       onCycle={
-        next ? () => onAction(next) : targets.length ? onOpen : undefined
+        next
+          ? () => onAction(next)
+          : targets.length
+            ? () => router.push(href)
+            : undefined
       }
       onStatusChange={(value) => {
         const action = actions.find(

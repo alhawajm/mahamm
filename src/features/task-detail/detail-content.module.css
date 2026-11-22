@@ -1,0 +1,239 @@
+.detailSection {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.sectionHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.sectionHeading h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+}
+
+.progressLabel,
+.empty,
+.problem {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.progressLabel,
+.empty {
+  color: var(--color-text-muted);
+}
+
+.problem {
+  color: var(--color-danger);
+}
+
+.progress {
+  block-size: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--chart-track);
+}
+
+.progress > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--chart-done);
+}
+
+.checklist,
+.timeline,
+.mentionOptions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checklistItem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  border-block-end: 1px solid var(--color-border);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+.checklistItem[data-dragging] {
+  z-index: 1;
+  background: var(--color-primary-soft);
+}
+
+.checklistItem > label {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.checklistActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.iconAction,
+.dragHandle {
+  inline-size: var(--touch-min);
+  padding-inline: 0;
+}
+
+.iconAction[aria-disabled="true"],
+.dragHandle[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.dragHandle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.dragHandle[aria-pressed="true"] {
+  cursor: grabbing;
+}
+
+.addItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+
+.timeline {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.activityEvent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.activityEvent time,
+.commentHeading time {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+}
+
+.comment {
+  min-inline-size: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.commentHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin-block-end: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.commentForm {
+  display: grid;
+  justify-items: stretch;
+  gap: var(--space-2);
+}
+
+.commentForm > button {
+  justify-self: end;
+}
+
+.markdown {
+  min-inline-size: 0;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.markdown :is(p, ul, ol) {
+  margin-block: 0 var(--space-2);
+}
+
+.markdown :is(p, ul, ol):last-child {
+  margin-block-end: 0;
+}
+
+.markdown :is(ul, ol) {
+  padding-inline-start: var(--space-6);
+}
+
+.markdown ul {
+  list-style: disc;
+}
+
+.markdown ol {
+  list-style: decimal;
+}
+
+.markdown a {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.markdown:lang(ar) {
+  line-height: 1.7;
+}
+
+.markdown:lang(ar) em {
+  font-style: normal;
+  font-weight: var(--weight-medium);
+}
+
+.mentionEditor {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.mentionOptions {
+  max-block-size: calc(var(--touch-min) * 4);
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.mentionOption {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.mentionOption[aria-selected="true"] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-soft-text);
+}
+
+.mentionOption:hover {
+  background: var(--color-hover);
+}

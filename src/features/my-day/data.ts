@@ -23,7 +23,7 @@ export class MyDayApiError extends Error {
   }
 }
 
-async function errorOf(response: Response) {
+export async function taskApiError(response: Response) {
   const value: unknown = await response.json().catch(() => null);
   const error =
     value && typeof value === "object" && "error" in value ? value.error : null;
@@ -50,7 +50,7 @@ export function useMyDay(actorId: string, initialData?: MyDay) {
         cache: "no-store",
       });
       if (response.status === 401 || response.status === 403) return null;
-      if (!response.ok) throw await errorOf(response);
+      if (!response.ok) throw await taskApiError(response);
       const day = myDayDtoSchema.parse(await response.json());
       return day.actor.id === actorId ? day : null;
     },
@@ -73,18 +73,27 @@ const statusChanges = {
   REOPEN: "TODO",
 } as const;
 
-function preview(task: MyDayTask, input: MyDayAction, day: MyDay): MyDayTask {
+export function taskActionPatch(
+  task: Pick<
+    TaskDto,
+    "requesterId" | "reviewerId" | "startedAt" | "isBlocked" | "blockedReason"
+  >,
+  input: MyDayAction,
+  now: string,
+): Partial<TaskDto> {
   switch (input.action) {
     case "SCHEDULE":
-      return { ...task, dueDate: input.dueDate };
-    case "HAND_OVER": {
-      const owner = day.people.find(({ id }) => id === input.ownerId);
-      return owner ? { ...task, owner, ownerId: owner.id } : task;
-    }
+      return { dueDate: input.dueDate };
+    case "HAND_OVER":
+      return { ownerId: input.ownerId };
     case "BLOCK":
-      return { ...task, isBlocked: true, blockedReason: input.reason };
+      return {
+        isBlocked: true,
+        blockedReason: input.reason,
+        blockedSince: now,
+      };
     case "UNBLOCK":
-      return { ...task, isBlocked: false, blockedReason: null };
+      return { isBlocked: false, blockedReason: null, blockedSince: null };
     default: {
       const status = statusChanges[input.action];
       const closing = status === "DONE" || status === "DROPPED";
@@ -93,20 +102,34 @@ function preview(task: MyDayTask, input: MyDayAction, day: MyDay): MyDayTask {
           ? (input.reviewerId ?? task.requesterId)
           : task.reviewerId;
       return {
-        ...task,
         status,
-        completedAt: status === "DONE" ? day.now : null,
+        completedAt: status === "DONE" ? now : null,
         startedAt:
-          status === "IN_PROGRESS"
-            ? (task.startedAt ?? day.now)
-            : task.startedAt,
+          status === "IN_PROGRESS" ? (task.startedAt ?? now) : task.startedAt,
         isBlocked: closing ? false : task.isBlocked,
         blockedReason: closing ? null : task.blockedReason,
+        ...(closing ? { blockedSince: null } : {}),
+        droppedAt: input.action === "DROP" ? now : null,
+        dropReason: input.action === "DROP" ? input.reason : null,
         reviewerId,
-        canReview: reviewerId === day.actor.id,
       };
     }
   }
+}
+
+function preview(task: MyDayTask, input: MyDayAction, day: MyDay): MyDayTask {
+  const optimistic = { ...task, ...taskActionPatch(task, input, day.now) };
+  const owner =
+    optimistic.ownerId === task.ownerId
+      ? task.owner
+      : day.people.find(({ id }) => id === optimistic.ownerId);
+  return owner
+    ? {
+        ...optimistic,
+        owner,
+        canReview: optimistic.reviewerId === day.actor.id,
+      }
+    : task;
 }
 
 function reconcile(day: MyDay, task: MyDayTask, saved: TaskDto): MyDayTask[] {
@@ -143,7 +166,7 @@ function reconcile(day: MyDay, task: MyDayTask, saved: TaskDto): MyDayTask[] {
 
 type Command = { id: string; input: MyDayAction };
 
-async function submit({ id, input }: Command) {
+export async function submitTaskAction({ id, input }: Command) {
   if (!navigator.onLine) throw new MyDayApiError(503);
   const base = `/api/tasks/${encodeURIComponent(id)}`;
   const edit = input.action === "SCHEDULE" || input.action === "HAND_OVER";
@@ -162,7 +185,7 @@ async function submit({ id, input }: Command) {
       body: JSON.stringify(payload),
     },
   );
-  if (!response.ok) throw await errorOf(response);
+  if (!response.ok) throw await taskApiError(response);
   return taskDtoSchema.parse(await response.json());
 }
 
@@ -170,7 +193,7 @@ export function useMyDayAction(actorId: string) {
   const client = useQueryClient();
   const key = myDayKey(actorId);
   return useMutation({
-    mutationFn: submit,
+    mutationFn: submitTaskAction,
     onMutate: async ({ id, input }) => {
       await client.cancelQueries({ queryKey: key });
       const previous = client

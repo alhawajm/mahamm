@@ -38,6 +38,7 @@ The P0-03 helper API takes validated calendar strings (`YYYY-MM-DD`, years 0001�
 | See others' private tasks | ❌ | ❌ | ❌ | ❌ (nobody, ever) |
 | Create tasks, assign non-private tasks to anyone (via inbox) | ✅ | ✅ | ✅ | ✅ |
 | Edit a task | owner, requester, creator | + any task | + any task | + any task |
+| Comment on an accepted task | any visible task | any visible task | any visible task | any visible task |
 | Ordinary lifecycle actions on accepted, visible tasks | owner, requester, creator | + any visible task | + any visible task | + any visible task |
 | Approve / return an assigned review | assigned reviewer only | assigned reviewer only | assigned reviewer only | assigned reviewer only |
 | Change non-private task owner directly (skip inbox) | ❌ | ✅ (receiver notified) | ✅ | ✅ |
@@ -318,11 +319,13 @@ The P1-01b API expresses that confirmation as `WIP_LIMIT`/409 on START without w
 | DROP | Any open status → DROPPED | Nonblank trimmed `reason` |
 | REOPEN | DONE / DROPPED → TODO | — |
 
-`POST /api/tasks/:taskId/block` accepts `{ action: "BLOCK", reason }` or `{ action: "UNBLOCK" }` for accepted open work under ordinary lifecycle authority. BLOCK requires a currently clear flag; UNBLOCK requires a currently set flag. Repeated state/flag commands return CONFLICT/409 without resetting timestamps or adding audit. Reopen does not accept a canceled unaccepted request.
+`POST /api/tasks/:taskId/block` accepts `{ action: "BLOCK", reason, mentionIds? }` or `{ action: "UNBLOCK" }` for accepted open work under ordinary lifecycle authority. BLOCK requires a currently clear flag. UNBLOCK requires a currently set flag. The server resolves selected mention IDs against active people who can read the task and appends them with the BLOCKED event. Repeated commands return CONFLICT/409 without resetting timestamps or adding audit. Reopen requires an accepted task.
 
 START/RETURN initialize `startedAt` only when absent. Reopen clears completion/drop fields and preserves first-start history. Closing clears blocked flag/reason/since and only a future Bahrain-calendar `plannedDate`; the primary event records `clearedPlannedDate` when applicable. An automatic unblock adds UNBLOCKED `{ durationMs, byClosing: true }`. Unblocking or closing a blocked task with missing, invalid or future `blockedSince` conflicts; zero elapsed duration is valid.
 
 Task changes, RETURN Comment/COMMENTED reference and Activity entries commit together using the injected clock. STATUS_CHANGED records from/to/action; DROP and REOPEN use DROPPED and REOPENED. DONE events retain `{ ownerId, dueDate, dueTime, deadlineAt }` under `completion` for §9's deadline-at-completion metrics. BLOCKED/DROPPED retain their business reason in audit history after current fields are cleared; task titles/descriptions are not copied. RETURN's full body is stored in Comment, with only its identifier in COMMENTED Activity. These are technical API/audit details of the existing rules, not new UI or notification delivery.
+
+**Task detail (P1-06).** `GET /api/tasks/:taskId/detail` returns visible accepted work, ordered checklist items, display names and a timeline of comments and selected system events. Inbox clarification comments remain in the request history. Former participants can appear in history. Mutable choices use active people and projects. Checklist add, toggle and reorder require task edit permission and append CHECKLIST_CHANGED with the injected clock. Reorder validates the current item IDs and writes their order atomically. Comment POST requires visibility and appends the Comment and its Activity reference atomically with deduplicated MENTIONED notifications for selected active recipients who can see the task. A person never receives a notification for mentioning themselves. Other notification delivery follows P1-10 and later milestones.
 
 ---
 

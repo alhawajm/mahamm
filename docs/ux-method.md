@@ -95,6 +95,12 @@ My Day answers what needs attention first. Review and Overdue appear before toda
 
 Letter shortcuts work when the task list has focus. Swipe actions also have tap controls in each row or its menu. These choices follow the guidance on character key shortcuts and pointer gestures. [W3C character key shortcuts](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html) · [W3C pointer gestures](https://www.w3.org/WAI/WCAG22/Understanding/pointer-gestures.html)
 
+### P1-06 Task Detail
+
+J5 and J6 ask people to update a task and leave a clear next step for someone else. Keep the current status and next action at the top, then disclose occasional actions through the menu. Put comments near their composer and give routine system events less visual weight. On desktop open from the task list into a panel, then return focus to that task when closing. Direct task links open the full task view. [W3C dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) · [Next.js intercepting routes](https://nextjs.org/docs/app/api-reference/file-conventions/intercepting-routes)
+
+Checklist order can be changed by drag, keyboard, or tap using the reorder controls. The bilingual journey checks cover adding a comment, finding its mention choices, and completing the approval or return path. [W3C dragging movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html)
+
 ## Staff validation protocol for the relevant milestones
 
 Use synthetic tasks and outcome-based instructions. Begin with a small round including an Arabic-first and an English-first colleague and people with little digital confidence. Observe without telling them which control to click; record assistance separately. Keep observations about the interface and aggregate task outcomes.

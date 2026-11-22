@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type PointerEvent, type ReactNode } from "react";
+import Link from "next/link";
 import * as AvatarPrimitive from "radix-ui/avatar";
 import * as ContextMenu from "radix-ui/context-menu";
 import {
@@ -274,7 +275,7 @@ export interface TaskRowProps {
   disabled?: boolean;
   compactActions?: boolean;
   actionMenu?: ReactNode;
-  onOpen?: () => void;
+  href?: string;
   onCycle?: () => void;
   onStatusChange?: (status: Status) => void;
   onStart?: () => void;
@@ -300,7 +301,7 @@ export function TaskRow({
   disabled,
   compactActions,
   actionMenu,
-  onOpen,
+  href,
   onCycle,
   onStatusChange,
   onStart,
@@ -433,9 +434,10 @@ export function TaskRow({
           onChange={onStatusChange}
         />
         <div className={styles.taskBody}>
-          {onOpen ? (
-            <button
-              type="button"
+          {href ? (
+            <Link
+              href={href}
+              prefetch={false}
               className={styles.taskOpen}
               data-task-open=""
               title={title}
@@ -443,13 +445,13 @@ export function TaskRow({
                 if (swiped.current && event.detail !== 0) {
                   event.preventDefault();
                   swiped.current = false;
-                } else onOpen();
+                }
               }}
             >
               <bdi dir="auto" className={titleClass}>
                 {title}
               </bdi>
-            </button>
+            </Link>
           ) : (
             <bdi dir="auto" className={titleClass}>
               {title}

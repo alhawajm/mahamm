@@ -80,6 +80,10 @@ Every product or technical decision that shapes the build. When something change
 
 | D-70 | 2026-11-22 | **Show both planned work and tasks due today in My Day.** The owner explicitly picked this behavior for people who skip daily planning. | Use Bahrain dates and the actual deadline. Review and Overdue come first and each task appears once. Day Plan editing and the planning prompt follow in P1-07. | Active |
 
+| D-71 | 2026-11-22 | **Anyone who can see an accepted shared task can comment on it.** Private tasks support owner-only comments. | The owner explicitly chose shared visibility as the comment permission. The existing Inbox clarification rules apply to pending requests. Comments do not grant task edit or review authority. | Active |
+
+| D-72 | 2026-11-22 | **Duplicate opens a draft with the task title, description and unchecked checklist.** The owner explicitly chose to pick a new due date before creating the copy. | The draft and any existing Capture text are independent. The copy is self-owned and preserves private visibility. It starts a new task and history. | Active |
+
 ## Open questions (current defaults in brackets)
 
 | ID | Question | Owner | Default until answered |

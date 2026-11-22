@@ -55,6 +55,27 @@
   background: var(--color-border-strong);
   border-radius: var(--radius-full);
 }
+.sheet[data-variant="detail"] {
+  inset: 0;
+  max-block-size: 100dvh;
+  border-radius: 0;
+  transform: none;
+}
+.sheet[data-variant="detail"] .handle {
+  display: none;
+}
+.sheet[data-variant="detail"] .header {
+  justify-content: flex-start;
+  padding-block: var(--space-3);
+}
+.sheet[data-variant="detail"] .header > div {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .viewport {
   position: fixed;
   z-index: 60;
@@ -106,7 +127,7 @@
   .sheet:dir(rtl) {
     transform: translate(50%, -50%);
   }
-  .sheet[data-variant="panel"] {
+  .sheet:is([data-variant="panel"], [data-variant="detail"]) {
     inline-size: var(--panel-width);
     inset-block: 0;
     inset-inline-start: auto;
@@ -114,6 +135,9 @@
     max-block-size: 100dvh;
     transform: none;
     border-radius: 0;
+  }
+  .sheet[data-variant="detail"] .header {
+    justify-content: flex-end;
   }
   .handle {
     display: none;

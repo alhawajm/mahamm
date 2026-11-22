@@ -128,6 +128,7 @@ The [foundation review pack](phase-0-review.md) provides one simple preview, eig
 
 **P1-06 · Task detail**
 - S07 side panel (desktop) and full page (phone): inline title edit, properties, blocked banner, checklist (dnd-kit reorder), markdown description (sanitized), activity + comments with `@mention`.
+- D-71 allows anyone with access to a shared accepted task to comment. D-72 opens a duplicate draft with copied details and an unchecked checklist, then asks for a due date. Mention notification records are created here. Delivery and the notification center follow the notification milestones.
 - **Done when:** e2e J5 and J6 in en + ar; comment mention creates a notification; Activity timeline shows system events muted and comments prominent.
 
 **P1-07 · Plan my day**

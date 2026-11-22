@@ -28,7 +28,6 @@ import { MyDayLoadingRows } from "./my-day-loading";
 import {
   requiresForm,
   TaskActionSheet,
-  TaskSummary,
   type ActionProblem,
   type FormCommand,
 } from "./task-dialogs";
@@ -40,7 +39,7 @@ import {
   type TaskCommand,
 } from "./task-row";
 
-type Panel = { kind: FormCommand | "WIP" | "SUMMARY"; taskId: string };
+type Panel = { kind: FormCommand | "WIP"; taskId: string };
 const firstWeekRows = 5;
 
 function WeekGlance({ day }: { day: MyDay }) {
@@ -268,7 +267,7 @@ export function MyDayScreen({
     const row = event.target.closest<HTMLElement>("[data-task-id]");
     if (event.code === "KeyJ" || event.code === "KeyK") {
       const steps = Array.from(
-        list.current.querySelectorAll<HTMLButtonElement>("[data-task-open]"),
+        list.current.querySelectorAll<HTMLAnchorElement>("[data-task-open]"),
       );
       if (steps.length === 0) return;
       const index = steps.findIndex((target) => row?.contains(target));
@@ -409,7 +408,6 @@ export function MyDayScreen({
                   section={section}
                   selected={task.id === focusId || task.id === panel?.taskId}
                   disabled={disabled}
-                  onOpen={() => openPanel(task.id, "SUMMARY")}
                   onAction={(action) => handleAction(task, action)}
                 />
               </li>
@@ -503,22 +501,18 @@ export function MyDayScreen({
         )}
         <WeekGlance day={day} />
       </div>
-      {panel &&
-        activeTask &&
-        (panel.kind === "SUMMARY" ? (
-          <TaskSummary task={activeTask} onClose={closePanel} />
-        ) : (
-          <TaskActionSheet
-            key={`${panel.taskId}:${panel.kind}`}
-            task={activeTask}
-            day={day}
-            command={panel.kind}
-            online={online}
-            busy={mutation.isPending}
-            onClose={closePanel}
-            onSubmit={(input) => run(activeTask.id, input, true)}
-          />
-        ))}
+      {panel && activeTask && (
+        <TaskActionSheet
+          key={`${panel.taskId}:${panel.kind}`}
+          task={activeTask}
+          day={day}
+          command={panel.kind}
+          online={online}
+          busy={mutation.isPending}
+          onClose={closePanel}
+          onSubmit={(input) => run(activeTask.id, input, true)}
+        />
+      )}
     </div>
   );
 }
