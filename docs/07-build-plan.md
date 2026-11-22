@@ -123,7 +123,7 @@ The [foundation review pack](phase-0-review.md) provides one simple preview, eig
 - **Done when:** J3 covers all four branches and requester outcomes in en and ar, including keyboard checks and light/dark snapshots. Real PostgreSQL integration tests cover the acceptance rules in `05` §5.2. Notification delivery follows in its scheduled milestones.
 
 **P1-05 · My Day & task row**
-- S03 sections and ordering; task row per `04` §6; status cycle on icon, full menu on long-press/right-click; phone swipe actions (mirrored in RTL); skeletons and empty/all-done states.
+- S03 sections and ordering per D-70. Reuse the task row from `04` §6 with lifecycle actions, a status menu on long-press or right-click, and phone swipes that mirror in Arabic. Enter and tapping the title open a task summary. The Schedule swipe uses the due date picker.
 - **Done when:** visual snapshots (light/dark × ar/en) committed; keyboard J/K/Enter/S/D work; swipe works on touch emulation.
 
 **P1-06 · Task detail**

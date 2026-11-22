@@ -18,8 +18,8 @@ import styles from "./overlays.module.css";
 
 type SheetProps = {
   trigger: ReactNode;
-  title: string;
-  description: string;
+  title: ReactNode;
+  description: ReactNode;
   closeLabel: string;
   children: ReactNode;
   variant?: "sheet" | "panel";

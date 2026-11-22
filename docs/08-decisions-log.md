@@ -78,6 +78,8 @@ Every product or technical decision that shapes the build. When something change
 
 | D-69 | 2026-11-22 | **The receiver can merge a duplicate request into any visible, open, accepted shared task.** The owner explicitly chose to include a colleague's view-only tasks. Merge drops the duplicate, links the target and adds the requester as a helper. | The merge command applies only to an open request for the current receiver. It preserves the target's owner, deadline, status and ordinary edit permissions. Private tasks are excluded. | Active |
 
+| D-70 | 2026-11-22 | **Show both planned work and tasks due today in My Day.** The owner explicitly picked this behavior for people who skip daily planning. | Use Bahrain dates and the actual deadline. Review and Overdue come first and each task appears once. Day Plan editing and the planning prompt follow in P1-07. | Active |
+
 ## Open questions (current defaults in brackets)
 
 | ID | Question | Owner | Default until answered |

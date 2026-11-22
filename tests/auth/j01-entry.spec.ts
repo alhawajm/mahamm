@@ -603,7 +603,13 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
       });
       await signIn(context.request);
       await page.goto("/");
-      const sidebar = page.locator("aside");
+      const sidebar = page.locator("aside").filter({
+        has: page.getByRole("navigation", {
+          name: messages.Shell.navigationLabel,
+          exact: true,
+          includeHidden: true,
+        }),
+      });
       const more = page.getByRole("button", {
         name: messages.Shell.more,
         exact: true,
@@ -661,6 +667,11 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
         ["/stats", "stats"],
       ] as const) {
         await page.goto(route);
+        if (key === "myDay") {
+          await expect(page.locator("[data-my-day]")).toBeVisible();
+          await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+          continue;
+        }
         if (key === "inbox") {
           await expect(page.getByRole("heading", { level: 1 })).toHaveText(
             messages.Inbox.title,

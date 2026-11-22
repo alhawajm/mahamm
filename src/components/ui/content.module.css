@@ -111,8 +111,31 @@
 }
 
 .taskShell {
+  position: relative;
   overflow: clip;
   border-block-end: 1px solid var(--color-border);
+}
+.swipeReveal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: var(--text-sm);
+}
+.swipeReveal[data-toward-end="true"] {
+  justify-content: flex-start;
+  background: var(--color-status-done-soft);
+  color: var(--color-status-done);
+}
+.swipeReveal span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-inline-size: calc(var(--space-16) + var(--space-12));
+  padding-inline: var(--space-2);
 }
 .taskRow {
   position: relative;
@@ -143,7 +166,7 @@
 .taskRow[data-selected]::before {
   opacity: 1;
 }
-.taskRow[data-status="IN_PROGRESS"] {
+.taskRow[data-working]:not([data-selected]) {
   background: var(--color-status-progress-soft);
 }
 .taskRow[data-dragging] {
@@ -423,7 +446,7 @@ button.statTile:hover {
   gap: var(--space-1);
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 64rem) and (hover: hover) and (pointer: fine) {
   .taskActions {
     opacity: 0;
   }
@@ -441,6 +464,18 @@ button.statTile:hover {
   }
   .taskActions {
     margin-inline-start: calc(var(--touch-min) + var(--space-2));
+  }
+  .taskRow[data-compact-actions] {
+    flex-wrap: nowrap;
+  }
+  .taskRow[data-compact-actions] .taskBody {
+    flex-basis: auto;
+  }
+  .taskRow[data-compact-actions] .taskActions {
+    margin-inline-start: 0;
+  }
+  .taskRow[data-compact-actions] .taskQuickAction {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

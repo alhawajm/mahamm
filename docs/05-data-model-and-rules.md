@@ -294,6 +294,7 @@ Request actions and their audit entries commit together. Clarifications append c
 
 ### 5.4 Planning (My Day)
 - Planning sets `plannedDate = today` on chosen tasks and creates `DayPlan(userId, today)`.
+- D-70: Today includes open owned work planned for today or due today. Review and Overdue take precedence. Show accepted work only, and restrict private work to its owner.
 - A task planned for a past date and still open simply shows in Overdue (if past due) or This week; `plannedDate` is not auto-moved.
 - "You usually finish N": median count of tasks the user completed per working day over the last 20 working days; hidden until 10 working days of history.
 
