@@ -130,12 +130,16 @@ test("person partitions shared declared plans, current work and remaining dates 
     nameEn: "Technology",
     nameAr: "التقنية",
   });
-  expect(result.counts).toEqual({
+  const directory = await listTeam(database, actors.manager, clock);
+  expect(
+    directory.people.find(({ id }) => id === actors.owner.id)?.counts,
+  ).toEqual({
     planned: 5,
     done: 1,
     blocked: 2,
     overdue: 3,
   });
+  expect(result).not.toHaveProperty("counts");
   expect(result.inProgress).toEqual([
     expect.objectContaining({
       id: current.id,
@@ -249,7 +253,7 @@ test("private and unaccepted rows cannot affect identifiers, counts, timestamps,
         ? null
         : { planned: 0, done: 0, blocked: 1, overdue: 1 };
     expect(directory.people[target].counts).toEqual(counts);
-    expect(detail.counts).toEqual(counts);
+    expect(detail).toEqual(baseline.get(actor.id)?.detail);
   }
 });
 
@@ -267,9 +271,9 @@ test("resolves active authenticated viewers and active subjects before returning
     where: { id: actors.manager.id },
     data: { role: "MEMBER" },
   });
+  const directory = await listTeam(database, actors.manager, clock);
   expect(
-    (await getTeamPerson(database, actors.manager, actors.owner.id, clock))
-      .counts,
+    directory.people.find(({ id }) => id === actors.owner.id)?.counts,
   ).toBeNull();
   await database.user.update({
     where: { id: actors.owner.id },

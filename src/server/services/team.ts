@@ -278,12 +278,11 @@ export async function getTeamPerson(
       select: personFields,
     });
     if (!person) throw new TaskError("NOT_FOUND");
-    const authorized = canReadCounts(current, person.id);
     const tasks = await readTeamRows(
       transaction,
       current,
       [person.id],
-      authorized ? [person.id] : [],
+      [],
       today,
       true,
     );
@@ -293,7 +292,6 @@ export async function getTeamPerson(
       now: now.toISOString(),
       today,
       person,
-      counts: authorized ? teamCounts(tasks, now) : null,
       ...teamWork(tasks, now, today, since),
     };
   });

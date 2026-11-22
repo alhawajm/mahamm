@@ -130,7 +130,6 @@ describe("Team read-only HTTP boundaries", () => {
     mocks.person.mockReset().mockResolvedValue({
       ...base,
       person,
-      counts: null,
       inProgress: [],
       todayTasks: [],
       weekTasks: [],
@@ -151,7 +150,7 @@ describe("Team read-only HTTP boundaries", () => {
       person.id,
       systemClock,
     );
-    expect((await profile.json()).counts).toBeNull();
+    expect(await profile.json()).not.toHaveProperty("counts");
   });
 
   test("requires auth, rejects private caller selectors, and maps missing profiles to opaque 404", async () => {
@@ -172,20 +171,27 @@ describe("Team read-only HTTP boundaries", () => {
     expect((await personGet(request("/subject"), context)).status).toBe(401);
   });
 
-  test("fails safely when a result contains unrecognized personal fields", async () => {
-    const bad = { ...person, email: "private-staff@example.invalid" };
-    mocks.person.mockResolvedValueOnce({
+  test("fails safely when a person result contains unrecognized personal fields or counts", async () => {
+    const clean = {
       ...base,
-      person: bad,
-      counts: null,
+      person,
       inProgress: [],
       todayTasks: [],
       weekTasks: [],
-    });
-    const response = await personGet(request("/subject"), context);
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({
-      error: { code: "UNAVAILABLE", messageKey: "TaskErrors.unavailable" },
-    });
+    };
+    for (const unwanted of [
+      {
+        ...clean,
+        person: { ...person, email: "private-staff@example.invalid" },
+      },
+      { ...clean, counts: { planned: 1, done: 0, blocked: 0, overdue: 0 } },
+    ]) {
+      mocks.person.mockResolvedValueOnce(unwanted);
+      const response = await personGet(request("/subject"), context);
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({
+        error: { code: "UNAVAILABLE", messageKey: "TaskErrors.unavailable" },
+      });
+    }
   });
 });
