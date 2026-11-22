@@ -114,6 +114,7 @@ export interface StatusButtonProps {
   labels: StatusLabels;
   menuLabel: string;
   disabled?: boolean;
+  choices?: readonly Status[];
   onCycle?: () => void;
   onChange?: (status: Status) => void;
 }
@@ -123,30 +124,102 @@ export function StatusButton({
   labels,
   menuLabel,
   disabled,
+  choices,
   onCycle,
   onChange,
 }: StatusButtonProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const touch = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    time: number;
+  } | null>(null);
+  const skipTouchClick = useRef(false);
   const Icon = statusIcons[status];
+  const hasMenu = Boolean(
+    onChange && (choices === undefined || choices.length),
+  );
   const cycle = () => {
-    if (menuOpen) return;
+    if (disabled || menuOpen) return;
     if (onCycle) onCycle();
-    else onChange?.(statuses[(statuses.indexOf(status) + 1) % statuses.length]);
+    else if (choices === undefined)
+      onChange?.(statuses[(statuses.indexOf(status) + 1) % statuses.length]);
   };
+  function trackTouch(event: PointerEvent<HTMLButtonElement>) {
+    skipTouchClick.current = false;
+    touch.current =
+      event.isPrimary && event.pointerType === "touch"
+        ? {
+            id: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+            time: event.timeStamp,
+          }
+        : null;
+  }
+  function moved(event: PointerEvent<HTMLButtonElement>) {
+    const start = touch.current;
+    return Boolean(
+      start &&
+      Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10,
+    );
+  }
+  function releaseTouch(event: PointerEvent<HTMLButtonElement>) {
+    const start = touch.current;
+    if (
+      start?.id !== event.pointerId ||
+      moved(event) ||
+      event.timeStamp - start.time >= 700 ||
+      !event.currentTarget.contains(
+        document.elementFromPoint(event.clientX, event.clientY),
+      )
+    ) {
+      touch.current = null;
+      return;
+    }
+    // A browser can omit the compatibility click after a menu or dialog closes.
+    touch.current = null;
+    skipTouchClick.current = true;
+    cycle();
+  }
   return (
-    <ContextMenu.Root onOpenChange={setMenuOpen}>
-      <ContextMenu.Trigger asChild disabled={disabled || !onChange}>
+    <ContextMenu.Root
+      onOpenChange={(open) => {
+        if (open) {
+          touch.current = null;
+          skipTouchClick.current = true;
+        }
+        setMenuOpen(open);
+      }}
+    >
+      <ContextMenu.Trigger asChild disabled={disabled || !hasMenu}>
         <Button
           type="button"
           variant="ghost"
           size="lg"
           className={`${styles.statusButton} ${statusClasses[status]}`}
           aria-label={labels[status]}
-          aria-description={onChange ? menuLabel : undefined}
-          aria-haspopup={onChange ? "menu" : undefined}
-          aria-keyshortcuts={onChange ? "Shift+F10" : undefined}
-          disabled={disabled || (!onCycle && !onChange)}
-          onClick={cycle}
+          aria-description={hasMenu ? menuLabel : undefined}
+          aria-haspopup={hasMenu ? "menu" : undefined}
+          aria-keyshortcuts={hasMenu ? "Shift+F10" : undefined}
+          title={hasMenu ? menuLabel : labels[status]}
+          disabled={disabled || (!onCycle && !hasMenu)}
+          onPointerDown={trackTouch}
+          onPointerMove={(event) => {
+            if (moved(event)) touch.current = null;
+          }}
+          onPointerUp={releaseTouch}
+          onPointerCancel={() => {
+            touch.current = null;
+          }}
+          onClick={(event) => {
+            if (event.detail !== 0 && skipTouchClick.current) {
+              skipTouchClick.current = false;
+              return;
+            }
+            cycle();
+          }}
         >
           <Icon aria-hidden="true" size={22} strokeWidth={1.75} />
         </Button>
@@ -162,7 +235,11 @@ export function StatusButton({
               <ContextMenu.Item
                 key={value}
                 className={styles.statusMenuItem}
-                disabled={disabled || !onChange}
+                disabled={
+                  disabled ||
+                  !onChange ||
+                  (choices !== undefined && !choices.includes(value))
+                }
                 onSelect={() => onChange?.(value)}
               >
                 <ItemIcon
@@ -192,11 +269,18 @@ export interface TaskRowProps {
   selected?: boolean;
   blockedLabel?: string;
   priorityLabel?: string;
+  workingLabel?: string | false;
+  statusChoices?: readonly Status[];
+  disabled?: boolean;
+  compactActions?: boolean;
+  actionMenu?: ReactNode;
   onOpen?: () => void;
   onCycle?: () => void;
   onStatusChange?: (status: Status) => void;
+  onStart?: () => void;
   onComplete?: () => void;
   onSchedule?: () => void;
+  startLabel?: string;
   completeLabel?: string;
   scheduleLabel?: string;
 }
@@ -211,11 +295,18 @@ export function TaskRow({
   selected,
   blockedLabel,
   priorityLabel,
+  workingLabel,
+  statusChoices,
+  disabled,
+  compactActions,
+  actionMenu,
   onOpen,
   onCycle,
   onStatusChange,
+  onStart,
   onComplete,
   onSchedule,
+  startLabel,
   completeLabel,
   scheduleLabel,
 }: TaskRowProps) {
@@ -226,10 +317,15 @@ export function TaskRow({
     rtl: boolean;
   } | null>(null);
   const swiped = useRef(false);
-  const [offset, setOffset] = useState(0);
+  const [swipe, setSwipe] = useState<{
+    offset: number;
+    towardEnd: boolean;
+  } | null>(null);
   const canSchedule = Boolean(onSchedule && scheduleLabel);
   const start = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.isPrimary) swiped.current = false;
     if (
+      disabled ||
       event.pointerType !== "touch" ||
       !event.isPrimary ||
       (!onComplete && !canSchedule) ||
@@ -244,7 +340,6 @@ export function TaskRow({
       y: event.clientY,
       rtl: getComputedStyle(event.currentTarget).direction === "rtl",
     };
-    swiped.current = false;
   };
   const move = (event: PointerEvent<HTMLDivElement>) => {
     const current = gesture.current;
@@ -253,18 +348,24 @@ export function TaskRow({
     const vertical = event.clientY - current.y;
     if (Math.abs(vertical) > Math.max(12, Math.abs(delta))) {
       gesture.current = null;
-      setOffset(0);
+      setSwipe(null);
       return;
     }
     if (Math.abs(delta) > 8) {
       event.currentTarget.setPointerCapture(event.pointerId);
-      setOffset(Math.max(-96, Math.min(96, delta)));
+      swiped.current = true;
+      const towardEnd = (current.rtl ? -delta : delta) > 0;
+      setSwipe(
+        (towardEnd ? onComplete : canSchedule)
+          ? { offset: Math.max(-112, Math.min(112, delta)), towardEnd }
+          : null,
+      );
     }
   };
   const finish = (event: PointerEvent<HTMLDivElement>) => {
     const current = gesture.current;
     gesture.current = null;
-    setOffset(0);
+    setSwipe(null);
     if (!current || current.id !== event.pointerId) return;
     const delta = event.clientX - current.x;
     if (Math.abs(delta) < 64 || Math.abs(event.clientY - current.y) > 32)
@@ -280,9 +381,8 @@ export function TaskRow({
   };
   const arabicTitle = /\p{Script=Arabic}/u.test(title);
   const inProgress = status === "IN_PROGRESS";
-  const hasMetadata = Boolean(
-    meta || blockedLabel || priorityLabel || inProgress,
-  );
+  const working = inProgress && workingLabel !== false;
+  const hasMetadata = Boolean(meta || blockedLabel || priorityLabel || working);
   const titleClass = [
     styles.taskTitle,
     arabicTitle && styles.arabicText,
@@ -293,24 +393,42 @@ export function TaskRow({
 
   return (
     <div className={styles.taskShell}>
+      {swipe && (
+        <div
+          aria-hidden="true"
+          className={styles.swipeReveal}
+          data-toward-end={swipe.towardEnd}
+        >
+          <span>
+            {swipe.towardEnd ? <Check size={16} /> : <CalendarDays size={16} />}
+            {swipe.towardEnd ? (completeLabel ?? labels.DONE) : scheduleLabel}
+          </span>
+        </div>
+      )}
       <div
         className={styles.taskRow}
         data-selected={selected || undefined}
+        data-working={working || undefined}
         data-status={status}
-        data-dragging={offset !== 0 || undefined}
-        style={{ transform: `translateX(${offset}px)` }}
+        data-dragging={swipe !== null || undefined}
+        data-compact-actions={compactActions || undefined}
+        style={
+          swipe ? { transform: `translateX(${swipe.offset}px)` } : undefined
+        }
         onPointerDown={start}
         onPointerMove={move}
         onPointerUp={finish}
         onPointerCancel={() => {
           gesture.current = null;
-          setOffset(0);
+          setSwipe(null);
         }}
       >
         <StatusButton
           status={status}
           labels={labels}
           menuLabel={menuLabel}
+          choices={statusChoices}
+          disabled={disabled}
           onCycle={onCycle}
           onChange={onStatusChange}
         />
@@ -320,8 +438,9 @@ export function TaskRow({
               type="button"
               className={styles.taskOpen}
               data-task-open=""
+              title={title}
               onClick={(event) => {
-                if (swiped.current) {
+                if (swiped.current && event.detail !== 0) {
                   event.preventDefault();
                   swiped.current = false;
                 } else onOpen();
@@ -339,9 +458,9 @@ export function TaskRow({
           {hasMetadata && (
             <div className={styles.taskMeta}>
               {meta}
-              {inProgress && (
+              {working && (
                 <span className={styles.workingLabel}>
-                  {labels.IN_PROGRESS}
+                  {workingLabel || labels.IN_PROGRESS}
                 </span>
               )}
               {priorityLabel && (
@@ -360,14 +479,31 @@ export function TaskRow({
           )}
         </div>
         {owner && <Avatar name={owner} />}
-        {(onComplete || canSchedule) && (
+        {(onStart || onComplete || canSchedule || actionMenu) && (
           <div className={styles.taskActions}>
+            {onStart && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                className={styles.taskQuickAction}
+                aria-label={startLabel || labels.IN_PROGRESS}
+                title={startLabel || labels.IN_PROGRESS}
+                disabled={disabled}
+                onClick={onStart}
+              >
+                <CircleDot aria-hidden="true" size={18} />
+              </Button>
+            )}
             {onComplete && (
               <Button
                 type="button"
                 variant="ghost"
                 size="lg"
+                className={styles.taskQuickAction}
                 aria-label={completeLabel || labels.DONE}
+                title={completeLabel || labels.DONE}
+                disabled={disabled}
                 onClick={onComplete}
               >
                 <Check aria-hidden="true" size={18} />
@@ -378,12 +514,16 @@ export function TaskRow({
                 type="button"
                 variant="ghost"
                 size="lg"
+                className={styles.taskQuickAction}
                 aria-label={scheduleLabel}
+                title={scheduleLabel}
+                disabled={disabled}
                 onClick={onSchedule}
               >
                 <CalendarDays aria-hidden="true" size={18} />
               </Button>
             )}
+            {actionMenu}
           </div>
         )}
       </div>

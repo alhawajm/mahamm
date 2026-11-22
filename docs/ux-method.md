@@ -89,6 +89,12 @@ The two panels share an already loaded dataset, so arrow-key focus can activate 
 
 The first review follows J3 with separate receiver and requester sessions in English and Arabic. Staff observation and native Arabic review are separate follow-ups.
 
+### P1-05 My Day
+
+My Day answers what needs attention first. Review and Overdue appear before today's task list. Work in progress rises to the top of Today, and lower-priority information stays under This week, Waiting on others, and Done today.
+
+Letter shortcuts work when the task list has focus. Swipe actions also have tap controls in each row or its menu. These choices follow the guidance on character key shortcuts and pointer gestures. [W3C character key shortcuts](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html) · [W3C pointer gestures](https://www.w3.org/WAI/WCAG22/Understanding/pointer-gestures.html)
+
 ## Staff validation protocol for the relevant milestones
 
 Use synthetic tasks and outcome-based instructions. Begin with a small round including an Arabic-first and an English-first colleague and people with little digital confidence. Observe without telling them which control to click; record assistance separately. Keep observations about the interface and aggregate task outcomes.

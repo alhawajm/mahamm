@@ -1,5 +1,5 @@
-import { RouteSkeleton } from "../../../components/shell/route-placeholder";
+import { MyDayLoadingRows } from "../../../features/my-day/my-day-loading";
 
 export default function Loading() {
-  return <RouteSkeleton />;
+  return <MyDayLoadingRows />;
 }

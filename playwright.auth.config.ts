@@ -32,6 +32,7 @@ export default defineConfig({
     "auth/**/*.spec.ts",
     "e2e/j02-capture.spec.ts",
     "e2e/j03-inbox.spec.ts",
+    "e2e/j05-my-day.spec.ts",
   ],
   snapshotPathTemplate:
     "{testDir}/{testFileDir}/{testFileName}-snapshots/{arg}{ext}",

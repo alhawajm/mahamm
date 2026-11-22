@@ -64,7 +64,7 @@ Shortcuts never fire while typing in a field. Shortcut letters are the same in A
   2. **Plan your day** card (only if not planned yet; hides at 12:00)
   3. **Waiting for your review** (only if any) — always first, unblocks others
   4. **Overdue** (danger heading, count) — each row with quick decision buttons
-  5. **Today** — planned tasks; in-progress task pinned at top with a subtle "Working on" highlight
+  5. **Today** — planned tasks and tasks due today, even when planning was skipped (D-70). In-progress work appears first with a subtle "Working on" highlight. A task already shown under Review or Overdue appears only there.
   6. **This week** — due later this week, not planned today (collapsed after 5 rows, "Show 3 more")
   7. **Waiting on others** — tasks I requested from others, with their status (collapsed by default)
   8. **Done today** — collapsed, count only ("4 done today ✓")

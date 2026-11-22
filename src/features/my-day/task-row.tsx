@@ -1,0 +1,275 @@
+"use client";
+
+import { CalendarDays, ClipboardCheck, Ellipsis, Folder } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import * as DropdownMenu from "radix-ui/dropdown-menu";
+import { useDirection } from "radix-ui/direction";
+import { DirectionalIcon } from "../../components/directional-icon";
+import {
+  TaskRow,
+  type Status,
+  type StatusLabels,
+} from "../../components/ui/content";
+import { Button } from "../../components/ui/controls";
+import type { MyDay, MyDaySection, MyDayTask } from "../../lib/my-day";
+import {
+  addCalendarDays,
+  calendarDateToStorage,
+  deadlineInstant,
+  workingDaysBetween,
+} from "../../lib/time";
+import type { MyDayAction } from "./data";
+import styles from "./my-day-screen.module.css";
+
+export type TaskCommand = MyDayAction["action"];
+
+export function formatDate(
+  date: string,
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+) {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-BH" : "en-GB", {
+    ...options,
+    calendar: "gregory",
+    numberingSystem: "latn",
+    timeZone: "UTC",
+  }).format(calendarDateToStorage(date));
+}
+
+export function personName(person: MyDay["people"][number], locale: string) {
+  return locale === "ar" ? person.nameAr || person.nameEn : person.nameEn;
+}
+
+const transitionCommands = {
+  TODO: ["START", "COMPLETE", "DROP"],
+  IN_PROGRESS: ["COMPLETE", "PAUSE", "SEND_FOR_REVIEW", "DROP"],
+  IN_REVIEW: ["DROP"],
+  DONE: ["REOPEN"],
+  DROPPED: ["REOPEN"],
+} as const satisfies Readonly<Record<Status, readonly TaskCommand[]>>;
+
+export function taskCommands(task: MyDayTask): TaskCommand[] {
+  const commands: TaskCommand[] = [];
+  const open = task.status !== "DONE" && task.status !== "DROPPED";
+  if (task.status === "IN_REVIEW" && task.canReview) {
+    commands.push("APPROVE", "RETURN");
+  }
+  if (task.canTransition) {
+    commands.push(...transitionCommands[task.status]);
+    if (open) commands.push(task.isBlocked ? "UNBLOCK" : "BLOCK");
+  }
+  if (open && task.canSchedule) commands.push("SCHEDULE");
+  if (open && task.canHandOver) commands.push("HAND_OVER");
+  return commands;
+}
+
+const targetStatus: Partial<Record<TaskCommand, Status>> = {
+  START: "IN_PROGRESS",
+  PAUSE: "TODO",
+  COMPLETE: "DONE",
+  SEND_FOR_REVIEW: "IN_REVIEW",
+  APPROVE: "DONE",
+  RETURN: "IN_PROGRESS",
+  DROP: "DROPPED",
+  REOPEN: "TODO",
+};
+
+function RelativeDue({ task, day }: { task: MyDayTask; day: MyDay }) {
+  const locale = useLocale();
+  const t = useTranslations("MyDay");
+  const dateText = useTranslations("Ui.date");
+  if (!task.dueDate) return null;
+  const date = task.dueDate;
+  const overdue =
+    task.status !== "DONE" &&
+    task.status !== "DROPPED" &&
+    deadlineInstant(date, task.dueTime) < new Date(day.now);
+  const lateDays = overdue
+    ? workingDaysBetween(date, day.today, new Set(day.holidays))
+    : 0;
+  const absolute = formatDate(date, locale, { dateStyle: "full" });
+  let label = formatDate(date, locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  if (overdue) label = lateDays ? t("late", { days: lateDays }) : t("pastDue");
+  else if (date === day.today) label = dateText("today");
+  else if (date === addCalendarDays(day.today, 1)) label = dateText("tomorrow");
+  else if (date > day.today && date <= addCalendarDays(day.today, 6)) {
+    label = formatDate(date, locale, { weekday: "short" });
+  }
+  return (
+    <span
+      className={styles.due}
+      data-overdue={overdue || undefined}
+      data-today={date === day.today || undefined}
+    >
+      <CalendarDays size={14} aria-hidden="true" />
+      <time dateTime={date} title={absolute}>
+        {label}
+      </time>
+    </span>
+  );
+}
+
+function RowMenu({
+  actions,
+  disabled,
+  onAction,
+}: {
+  actions: readonly TaskCommand[];
+  disabled: boolean;
+  onAction(action: TaskCommand): void;
+}) {
+  const t = useTranslations("MyDay");
+  const dir = useDirection();
+  return (
+    <DropdownMenu.Root dir={dir}>
+      <DropdownMenu.Trigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={disabled}
+          aria-label={t("more")}
+          title={t("more")}
+        >
+          <Ellipsis size={20} aria-hidden="true" />
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={4}
+          className={styles.menu}
+          aria-label={t("more")}
+        >
+          {actions.map((action) => (
+            <DropdownMenu.Item
+              key={action}
+              className={styles.menuItem}
+              onSelect={() => requestAnimationFrame(() => onAction(action))}
+            >
+              {t(`action.${action}`)}
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+export function DayTaskRow({
+  task,
+  day,
+  section,
+  selected,
+  disabled,
+  onOpen,
+  onAction,
+}: {
+  task: MyDayTask;
+  day: MyDay;
+  section: MyDaySection;
+  selected: boolean;
+  disabled: boolean;
+  onOpen(): void;
+  onAction(action: TaskCommand): void;
+}) {
+  const t = useTranslations("MyDay");
+  const status = useTranslations("Ui.status");
+  const locale = useLocale();
+  const labels: StatusLabels = {
+    TODO: status("TODO"),
+    IN_PROGRESS: status("IN_PROGRESS"),
+    IN_REVIEW: status("IN_REVIEW"),
+    DONE: status("DONE"),
+    DROPPED: status("DROPPED"),
+  };
+  const actions = taskCommands(task);
+  const waiting = section === "waiting";
+  const targets = actions.flatMap((action) => {
+    const value = targetStatus[action];
+    return value ? [value] : [];
+  });
+  const has = (action: TaskCommand) => actions.includes(action);
+  const next: TaskCommand | undefined = has("START")
+    ? "START"
+    : task.status === "IN_PROGRESS" && has("COMPLETE")
+      ? "COMPLETE"
+      : has("REOPEN")
+        ? "REOPEN"
+        : undefined;
+  const menu = actions.length > 0 && (
+    <RowMenu actions={actions} disabled={disabled} onAction={onAction} />
+  );
+  return (
+    <TaskRow
+      title={task.title}
+      status={task.status}
+      labels={labels}
+      menuLabel={status("menu")}
+      selected={selected}
+      disabled={disabled}
+      compactActions
+      owner={
+        task.ownerId === day.actor.id
+          ? undefined
+          : personName(task.owner, locale)
+      }
+      workingLabel={section === "today" ? t("workingOn") : false}
+      blockedLabel={task.isBlocked ? t("blocked") : undefined}
+      priorityLabel={
+        task.priority === "NORMAL" ? undefined : t(`priority.${task.priority}`)
+      }
+      statusChoices={targets}
+      onOpen={onOpen}
+      onCycle={
+        next ? () => onAction(next) : targets.length ? onOpen : undefined
+      }
+      onStatusChange={(value) => {
+        const action = actions.find(
+          (candidate) => targetStatus[candidate] === value,
+        );
+        if (action) requestAnimationFrame(() => onAction(action));
+      }}
+      onStart={has("START") ? () => onAction("START") : undefined}
+      startLabel={t("action.START")}
+      onComplete={has("COMPLETE") ? () => onAction("COMPLETE") : undefined}
+      completeLabel={t("action.COMPLETE")}
+      onSchedule={has("SCHEDULE") ? () => onAction("SCHEDULE") : undefined}
+      scheduleLabel={t("action.SCHEDULE")}
+      actionMenu={menu}
+      meta={
+        <>
+          {waiting && <span>{labels[task.status]}</span>}
+          {task.project && (
+            <span className={styles.project}>
+              <Folder size={14} aria-hidden="true" />
+              <bdi dir="auto">{task.project.name}</bdi>
+            </span>
+          )}
+          <RelativeDue day={day} task={task} />
+          {task.rolloverCount > 0 && (
+            <span title={t("rollover", { count: task.rolloverCount })}>
+              <DirectionalIcon size={14} name="redo" />
+              <bdi>{task.rolloverCount}</bdi>
+              <span className="sr-only">
+                {t("rollover", { count: task.rolloverCount })}
+              </span>
+            </span>
+          )}
+          {task.checklist.total > 0 && (
+            <span title={t("checklist", task.checklist)}>
+              <ClipboardCheck size={14} aria-hidden="true" />
+              <bdi aria-hidden="true">
+                {t("checklistShort", task.checklist)}
+              </bdi>
+              <span className="sr-only">{t("checklist", task.checklist)}</span>
+            </span>
+          )}
+        </>
+      }
+    />
+  );
+}

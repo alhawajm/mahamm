@@ -1,0 +1,234 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { inboxKey } from "../../lib/inbox-key";
+import { myDayDtoSchema, type MyDay, type MyDayTask } from "../../lib/my-day";
+import { myDayKey } from "../../lib/my-day-key";
+import type { TaskBlockInput, TaskStatusInput } from "../../lib/task-lifecycle";
+import { taskDtoSchema, type TaskDto } from "../../lib/tasks";
+import { lockProjectCache, projectCacheKey } from "../projects/cache";
+
+export type MyDayAction =
+  | TaskStatusInput
+  | TaskBlockInput
+  | { action: "SCHEDULE"; dueDate: string }
+  | { action: "HAND_OVER"; ownerId: string };
+
+export class MyDayApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string = "UNAVAILABLE",
+  ) {
+    super(code);
+  }
+}
+
+async function errorOf(response: Response) {
+  const value: unknown = await response.json().catch(() => null);
+  const error =
+    value && typeof value === "object" && "error" in value ? value.error : null;
+  return new MyDayApiError(
+    response.status,
+    error &&
+      typeof error === "object" &&
+      "code" in error &&
+      typeof error.code === "string"
+      ? error.code
+      : undefined,
+  );
+}
+
+export function useMyDay(actorId: string, initialData?: MyDay) {
+  const query = useQuery({
+    queryKey: myDayKey(actorId),
+    initialData,
+    refetchOnMount: "always",
+    refetchInterval: 60_000,
+    queryFn: async ({ signal }) => {
+      const response = await fetch("/api/my-day", {
+        signal,
+        cache: "no-store",
+      });
+      if (response.status === 401 || response.status === 403) return null;
+      if (!response.ok) throw await errorOf(response);
+      const day = myDayDtoSchema.parse(await response.json());
+      return day.actor.id === actorId ? day : null;
+    },
+  });
+  return {
+    ...query,
+    data: query.data ?? undefined,
+    isError: query.isError || query.data === null,
+  };
+}
+
+const statusChanges = {
+  START: "IN_PROGRESS",
+  PAUSE: "TODO",
+  COMPLETE: "DONE",
+  SEND_FOR_REVIEW: "IN_REVIEW",
+  APPROVE: "DONE",
+  RETURN: "IN_PROGRESS",
+  DROP: "DROPPED",
+  REOPEN: "TODO",
+} as const;
+
+function preview(task: MyDayTask, input: MyDayAction, day: MyDay): MyDayTask {
+  switch (input.action) {
+    case "SCHEDULE":
+      return { ...task, dueDate: input.dueDate };
+    case "HAND_OVER": {
+      const owner = day.people.find(({ id }) => id === input.ownerId);
+      return owner ? { ...task, owner, ownerId: owner.id } : task;
+    }
+    case "BLOCK":
+      return { ...task, isBlocked: true, blockedReason: input.reason };
+    case "UNBLOCK":
+      return { ...task, isBlocked: false, blockedReason: null };
+    default: {
+      const status = statusChanges[input.action];
+      const closing = status === "DONE" || status === "DROPPED";
+      const reviewerId =
+        input.action === "SEND_FOR_REVIEW"
+          ? (input.reviewerId ?? task.requesterId)
+          : task.reviewerId;
+      return {
+        ...task,
+        status,
+        completedAt: status === "DONE" ? day.now : null,
+        startedAt:
+          status === "IN_PROGRESS"
+            ? (task.startedAt ?? day.now)
+            : task.startedAt,
+        isBlocked: closing ? false : task.isBlocked,
+        blockedReason: closing ? null : task.blockedReason,
+        reviewerId,
+        canReview: reviewerId === day.actor.id,
+      };
+    }
+  }
+}
+
+function reconcile(day: MyDay, task: MyDayTask, saved: TaskDto): MyDayTask[] {
+  const owner =
+    saved.ownerId === task.ownerId
+      ? task.owner
+      : day.people.find(({ id }) => id === saved.ownerId);
+  if (
+    !owner ||
+    (saved.ownerId !== day.actor.id &&
+      saved.requesterId !== day.actor.id &&
+      !(saved.status === "IN_REVIEW" && saved.reviewerId === day.actor.id))
+  )
+    return [];
+  return [
+    {
+      ...task,
+      owner,
+      ownerId: saved.ownerId,
+      status: saved.status,
+      dueDate: saved.dueDate,
+      dueTime: saved.dueTime,
+      plannedDate: saved.plannedDate,
+      reviewerId: saved.reviewerId,
+      canReview: saved.reviewerId === day.actor.id,
+      isBlocked: saved.isBlocked,
+      blockedReason: saved.blockedReason,
+      startedAt: saved.startedAt,
+      completedAt: saved.completedAt,
+      lastActivityAt: saved.lastActivityAt,
+    },
+  ];
+}
+
+type Command = { id: string; input: MyDayAction };
+
+async function submit({ id, input }: Command) {
+  if (!navigator.onLine) throw new MyDayApiError(503);
+  const base = `/api/tasks/${encodeURIComponent(id)}`;
+  const edit = input.action === "SCHEDULE" || input.action === "HAND_OVER";
+  const block = input.action === "BLOCK" || input.action === "UNBLOCK";
+  const payload =
+    input.action === "SCHEDULE"
+      ? { dueDate: input.dueDate }
+      : input.action === "HAND_OVER"
+        ? { ownerId: input.ownerId }
+        : input;
+  const response = await fetch(
+    edit ? base : base + (block ? "/block" : "/status"),
+    {
+      method: edit ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
+  if (!response.ok) throw await errorOf(response);
+  return taskDtoSchema.parse(await response.json());
+}
+
+export function useMyDayAction(actorId: string) {
+  const client = useQueryClient();
+  const key = myDayKey(actorId);
+  return useMutation({
+    mutationFn: submit,
+    onMutate: async ({ id, input }) => {
+      await client.cancelQueries({ queryKey: key });
+      const previous = client
+        .getQueryData<MyDay | null>(key)
+        ?.tasks.find((task) => task.id === id);
+      client.setQueryData<MyDay | null>(
+        key,
+        (current) =>
+          current && {
+            ...current,
+            tasks: current.tasks.map((task) =>
+              task.id === id ? preview(task, input, current) : task,
+            ),
+          },
+      );
+      return { previous };
+    },
+    onError: (error, _command, context) => {
+      if (error instanceof MyDayApiError && error.status === 401)
+        client.setQueryData(key, null);
+      else if (context?.previous) {
+        const previous = context.previous;
+        client.setQueryData<MyDay | null>(
+          key,
+          (current) =>
+            current && {
+              ...current,
+              tasks: current.tasks.map((task) =>
+                task.id === previous.id ? previous : task,
+              ),
+            },
+        );
+      }
+    },
+    onSuccess: (saved, { id }) => {
+      client.setQueryData<MyDay | null>(key, (current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          tasks: current.tasks.flatMap((task) =>
+            task.id === id ? reconcile(current, task, saved) : [task],
+          ),
+        };
+      });
+      void lockProjectCache(client).then(async (release) => {
+        try {
+          await client.invalidateQueries({
+            queryKey: projectCacheKey(actorId),
+          });
+        } finally {
+          release();
+        }
+      });
+      void client.invalidateQueries({ queryKey: ["capture-context", actorId] });
+      void client.invalidateQueries({ queryKey: inboxKey(actorId) });
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: key });
+    },
+  });
+}

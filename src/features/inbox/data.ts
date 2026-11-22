@@ -9,6 +9,7 @@ import {
   type InboxDto,
 } from "../../lib/inbox";
 import { inboxKey } from "../../lib/inbox-key";
+import { myDayKey } from "../../lib/my-day-key";
 import { taskDtoSchema, type TaskDto } from "../../lib/tasks";
 import { lockProjectCache, projectCacheKey } from "../projects/cache";
 
@@ -159,6 +160,7 @@ export function useInboxAction(actorId: string) {
         }
       });
       void client.invalidateQueries({ queryKey: ["capture-context", actorId] });
+      void client.invalidateQueries({ queryKey: myDayKey(actorId) });
       router.refresh();
     },
     onSettled: () => {
