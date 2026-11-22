@@ -180,80 +180,89 @@ export async function updateTask(
   return taskTransaction(database, async (transaction) => {
     const current = await taskActor(transaction, actor);
     const task = await visibleTask(transaction, current, id);
-    if (!can(current, "task.edit", task)) throw new TaskError("FORBIDDEN");
-    const patch = parsed.data;
-    if (
-      patch.ownerId !== undefined &&
-      patch.ownerId !== task.ownerId &&
-      !can(current, "task.changeOwner", task)
-    )
-      throw new TaskError("FORBIDDEN");
-    if (
-      patch.isPrivate !== undefined &&
-      patch.isPrivate !== task.isPrivate &&
-      (!can(current, "task.changePrivacy", task) ||
-        (patch.isPrivate && (patch.ownerId ?? task.ownerId) !== current.id))
-    )
-      throw new TaskError("FORBIDDEN");
-    await references(transaction, patch, task);
-    const dueDate =
-      patch.dueDate === undefined
-        ? task.dueDate
-        : patch.dueDate === null
-          ? null
-          : calendarDateToStorage(patch.dueDate);
-    const next = { ...task, ...patch, dueDate };
-    requireDate(next);
-    const fields = (Object.keys(patch) as (keyof TaskUpdateInput)[]).filter(
-      (key) =>
-        key === "dueDate"
-          ? (task.dueDate ? calendarDateFromStorage(task.dueDate) : null) !==
-            patch.dueDate
-          : patch[key] !== task[key],
-    );
-    if (!fields.length) return task;
-    const events: Event[] = [];
-    if (fields.includes("dueDate") || fields.includes("dueTime"))
-      events.push({
-        type: "DUE_CHANGED",
-        data: {
-          from: task.dueDate ? calendarDateFromStorage(task.dueDate) : null,
-          to: dueDate ? calendarDateFromStorage(dueDate) : null,
-          fromTime: task.dueTime,
-          toTime: next.dueTime,
-        },
-      });
-    if (fields.includes("ownerId"))
-      events.push({
-        type: "OWNER_CHANGED",
-        data: { from: task.ownerId, to: next.ownerId },
-      });
-    if (fields.includes("isPrivate"))
-      events.push({
-        type: "PRIVACY_CHANGED",
-        data: { from: task.isPrivate, to: next.isPrivate },
-      });
-    const ordinary = fields.filter(
-      (field) =>
-        !["dueDate", "dueTime", "ownerId", "isPrivate"].includes(field),
-    );
-    if (ordinary.length)
-      events.push({ type: "UPDATED", data: { fields: ordinary } });
-    const updated = await transaction.task.update({
-      where: { id: task.id, AND: [visibleTasksWhere(current)] },
+    return applyTaskPatch(transaction, current, task, parsed.data, now);
+  });
+}
+
+/** Apply a validated patch to a task read in the caller's transaction. */
+export async function applyTaskPatch(
+  transaction: Prisma.TransactionClient,
+  current: Actor,
+  task: Task,
+  patch: TaskUpdateInput,
+  now: Date,
+): Promise<Task> {
+  if (!can(current, "task.edit", task)) throw new TaskError("FORBIDDEN");
+  if (
+    patch.ownerId !== undefined &&
+    patch.ownerId !== task.ownerId &&
+    !can(current, "task.changeOwner", task)
+  )
+    throw new TaskError("FORBIDDEN");
+  if (
+    patch.isPrivate !== undefined &&
+    patch.isPrivate !== task.isPrivate &&
+    (!can(current, "task.changePrivacy", task) ||
+      (patch.isPrivate && (patch.ownerId ?? task.ownerId) !== current.id))
+  )
+    throw new TaskError("FORBIDDEN");
+  await references(transaction, patch, task);
+  const dueDate =
+    patch.dueDate === undefined
+      ? task.dueDate
+      : patch.dueDate === null
+        ? null
+        : calendarDateToStorage(patch.dueDate);
+  const next = { ...task, ...patch, dueDate };
+  requireDate(next);
+  const fields = (Object.keys(patch) as (keyof TaskUpdateInput)[]).filter(
+    (key) =>
+      key === "dueDate"
+        ? (task.dueDate ? calendarDateFromStorage(task.dueDate) : null) !==
+          patch.dueDate
+        : patch[key] !== task[key],
+  );
+  if (!fields.length) return task;
+  const events: Event[] = [];
+  if (fields.includes("dueDate") || fields.includes("dueTime"))
+    events.push({
+      type: "DUE_CHANGED",
       data: {
-        ...patch,
-        dueDate,
-        searchText: normalizeForMatch(
-          `${next.title} ${next.description ?? ""}`.trim(),
-        ),
-        updatedAt: now,
-        lastActivityAt: now,
+        from: task.dueDate ? calendarDateFromStorage(task.dueDate) : null,
+        to: dueDate ? calendarDateFromStorage(dueDate) : null,
+        fromTime: task.dueTime,
+        toTime: next.dueTime,
       },
     });
-    await audit(transaction, current, updated, now, events);
-    return updated;
+  if (fields.includes("ownerId"))
+    events.push({
+      type: "OWNER_CHANGED",
+      data: { from: task.ownerId, to: next.ownerId },
+    });
+  if (fields.includes("isPrivate"))
+    events.push({
+      type: "PRIVACY_CHANGED",
+      data: { from: task.isPrivate, to: next.isPrivate },
+    });
+  const ordinary = fields.filter(
+    (field) => !["dueDate", "dueTime", "ownerId", "isPrivate"].includes(field),
+  );
+  if (ordinary.length)
+    events.push({ type: "UPDATED", data: { fields: ordinary } });
+  const updated = await transaction.task.update({
+    where: { id: task.id, AND: [visibleTasksWhere(current)] },
+    data: {
+      ...patch,
+      dueDate,
+      searchText: normalizeForMatch(
+        `${next.title} ${next.description ?? ""}`.trim(),
+      ),
+      updatedAt: now,
+      lastActivityAt: now,
+    },
   });
+  await audit(transaction, current, updated, now, events);
+  return updated;
 }
 
 /** Undefined means the configured window is invalid; detail leaves Delete unavailable. */
