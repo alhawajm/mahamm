@@ -31,7 +31,6 @@ export function evictTeamTask(
         };
       }
       if (
-        current.person.id !== task.ownerId &&
         !current.inProgress.some(matches) &&
         !current.todayTasks.some(matches) &&
         !current.weekTasks.some(matches)
@@ -39,7 +38,6 @@ export function evictTeamTask(
         return current;
       return {
         ...current,
-        counts: null,
         inProgress: current.inProgress.filter((entry) => !matches(entry)),
         todayTasks: current.todayTasks.filter((entry) => !matches(entry)),
         weekTasks: current.weekTasks.filter((entry) => !matches(entry)),
