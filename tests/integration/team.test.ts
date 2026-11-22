@@ -12,6 +12,7 @@ import {
 } from "../../src/lib/team";
 import { calendarDateToStorage } from "../../src/lib/time";
 import { getTeamPerson, listTeam } from "../../src/server/services/team";
+import { updateTask } from "../../src/server/services/tasks";
 import {
   before,
   clock,
@@ -255,6 +256,91 @@ test("private and unaccepted rows cannot affect identifiers, counts, timestamps,
     expect(directory.people[target].counts).toEqual(counts);
     expect(detail).toEqual(baseline.get(actor.id)?.detail);
   }
+});
+
+test("handover clears a new owner's inherited plan and Team checks legacy declaration authors", async () => {
+  const sender = actors.manager;
+  const recipient = actors.outsider;
+  const handedOver = await fixtureTask({ ownerId: sender.id, plannedDate });
+  const plain = await fixtureTask({ ownerId: sender.id });
+  for (const task of [handedOver, plain]) {
+    const updated = await updateTask(
+      database,
+      sender,
+      task.id,
+      { ownerId: recipient.id },
+      clock,
+    );
+    expect(updated).toMatchObject({ ownerId: recipient.id, plannedDate: null });
+    expect(await fixtures.activity(task.id)).toEqual([
+      expect.objectContaining({
+        type: "OWNER_CHANGED",
+        data: {
+          from: sender.id,
+          to: recipient.id,
+          ...(task.id === handedOver.id ? { clearedPlannedDate: today } : {}),
+        },
+      }),
+    ]);
+  }
+
+  const inherited = await fixtureTask({
+    ownerId: recipient.id,
+    plannedDate,
+    status: "IN_PROGRESS",
+    startedAt: before,
+  });
+  const legacyNoEvent = await fixtureTask({
+    ownerId: recipient.id,
+    plannedDate,
+  });
+  const redeclared = await fixtureTask({ ownerId: recipient.id, plannedDate });
+  const earlier = new Date("2026-10-28T05:00:00.000Z");
+  await database.activity.createMany({
+    data: [
+      {
+        taskId: inherited.id,
+        type: "PLANNED",
+        actorId: recipient.id,
+        createdAt: earlier,
+        data: { date: today },
+      },
+      {
+        taskId: inherited.id,
+        type: "PLANNED",
+        actorId: sender.id,
+        createdAt: before,
+        data: { date: today },
+      },
+      {
+        taskId: redeclared.id,
+        type: "PLANNED",
+        actorId: sender.id,
+        createdAt: earlier,
+        data: { date: today },
+      },
+      {
+        taskId: redeclared.id,
+        type: "PLANNED",
+        actorId: recipient.id,
+        createdAt: before,
+        data: { date: today },
+      },
+    ],
+  });
+
+  const person = await getTeamPerson(database, sender, recipient.id, clock);
+  expect(person.inProgress).toEqual([
+    expect.objectContaining({ id: inherited.id, plannedToday: false }),
+  ]);
+  expect(person.todayTasks.map(({ id }) => id).sort()).toEqual(
+    [legacyNoEvent.id, redeclared.id].sort(),
+  );
+  expect(person.weekTasks.map(({ id }) => id)).toContain(handedOver.id);
+  const directory = await listTeam(database, sender, clock);
+  const card = directory.people.find(({ id }) => id === recipient.id);
+  expect(card?.counts?.planned).toBe(2);
+  expect(card?.inProgress).toEqual(person.inProgress);
 });
 
 test("resolves active authenticated viewers and active subjects before returning scoped task data", async () => {

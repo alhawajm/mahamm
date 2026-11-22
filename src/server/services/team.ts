@@ -64,7 +64,7 @@ function allowedWeek(today: string) {
   return { first: today > start ? today : start, last: endOfWorkWeek(today) };
 }
 
-function readTeamRows(
+async function readTeamRows(
   transaction: Prisma.TransactionClient,
   actor: Actor,
   owners: readonly string[],
@@ -97,7 +97,7 @@ function readTeamRows(
         },
       ],
     });
-  return transaction.task.findMany({
+  const rows = await transaction.task.findMany({
     where: {
       AND: [
         visibleTasksWhere(actor),
@@ -116,6 +116,30 @@ function readTeamRows(
       { id: "asc" },
     ],
   });
+  const plannedIds = rows.flatMap(({ id, plannedDate }) =>
+    plannedDate?.getTime() === date.getTime() ? [id] : [],
+  );
+  if (!plannedIds.length) return rows;
+
+  // A declaration belongs to the owner who made it. Legacy rows can lack an audit entry.
+  const declarations = await transaction.activity.findMany({
+    where: {
+      taskId: { in: plannedIds },
+      type: "PLANNED",
+      data: { path: ["date"], equals: today },
+    },
+    select: { taskId: true, actorId: true },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    distinct: ["taskId"],
+  });
+  const declaredBy = new Map(
+    declarations.map(({ taskId, actorId }) => [taskId, actorId]),
+  );
+  return rows.map((row) =>
+    declaredBy.has(row.id) && declaredBy.get(row.id) !== row.ownerId
+      ? { ...row, plannedDate: null }
+      : row,
+  );
 }
 
 async function currentProgressSince(

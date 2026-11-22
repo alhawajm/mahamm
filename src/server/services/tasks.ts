@@ -223,6 +223,11 @@ export async function applyTaskPatch(
         : patch[key] !== task[key],
   );
   if (!fields.length) return task;
+  const ownerChanged = fields.includes("ownerId");
+  const clearedPlannedDate =
+    ownerChanged && task.plannedDate
+      ? calendarDateFromStorage(task.plannedDate)
+      : null;
   const events: Event[] = [];
   if (fields.includes("dueDate") || fields.includes("dueTime"))
     events.push({
@@ -234,10 +239,14 @@ export async function applyTaskPatch(
         toTime: next.dueTime,
       },
     });
-  if (fields.includes("ownerId"))
+  if (ownerChanged)
     events.push({
       type: "OWNER_CHANGED",
-      data: { from: task.ownerId, to: next.ownerId },
+      data: {
+        from: task.ownerId,
+        to: next.ownerId,
+        ...(clearedPlannedDate ? { clearedPlannedDate } : {}),
+      },
     });
   if (fields.includes("isPrivate"))
     events.push({
@@ -254,6 +263,7 @@ export async function applyTaskPatch(
     data: {
       ...patch,
       dueDate,
+      ...(clearedPlannedDate ? { plannedDate: null } : {}),
       searchText: normalizeForMatch(
         `${next.title} ${next.description ?? ""}`.trim(),
       ),
