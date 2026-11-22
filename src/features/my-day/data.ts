@@ -188,10 +188,19 @@ export function useMyDayAction(actorId: string) {
       );
       return { previous };
     },
-    onError: (error, _command, context) => {
-      if (error instanceof MyDayApiError && error.status === 401)
+    onError: (error, { id }, context) => {
+      if (error instanceof MyDayApiError && error.status === 401) {
         client.setQueryData(key, null);
-      else if (context?.previous) {
+      } else if (error instanceof MyDayApiError && error.status === 404) {
+        client.setQueryData<MyDay | null>(
+          key,
+          (current) =>
+            current && {
+              ...current,
+              tasks: current.tasks.filter((task) => task.id !== id),
+            },
+        );
+      } else if (context?.previous) {
         const previous = context.previous;
         client.setQueryData<MyDay | null>(
           key,

@@ -408,6 +408,10 @@ test.describe("J5 My Day", () => {
       await expect(
         page.getByText(messages.MyDay.couldNotSave, { exact: true }),
       ).toBeVisible();
+      const dismissFeedback = page.getByRole("button", {
+        name: messages.Capture.closeToast,
+      });
+      await dismissFeedback.click();
       await expect(
         firstRow.getByRole("button", { name: statuses.TODO, exact: true }),
       ).toBeVisible();
@@ -427,6 +431,7 @@ test.describe("J5 My Day", () => {
           where: { id: first.id, status: "IN_PROGRESS" },
         }),
       ).toBe(1);
+      await dismissFeedback.click();
       await expectWrite(page, statusPath, "POST", () =>
         physicalKey(firstTitle, "d", locale),
       );
@@ -435,6 +440,49 @@ test.describe("J5 My Day", () => {
       expect(
         await database.task.count({ where: { id: first.id, status: "DONE" } }),
       ).toBe(1);
+      await dismissFeedback.click();
+
+      const secondRow = row(section(page, "today"), second.id);
+      const secondPath = `/api/tasks/${second.id}`;
+      await secondRow.hover();
+      await secondRow
+        .getByRole("button", { name: messages.MyDay.more })
+        .click();
+      await page
+        .getByRole("menuitem", { name: messages.MyDay.action.SCHEDULE })
+        .click();
+      const schedule = page.getByRole("dialog", {
+        name: messages.MyDay.action.SCHEDULE,
+        exact: true,
+      });
+      await schedule
+        .getByRole("button", { name: new RegExp(`^${messages.MyDay.dueDate}`) })
+        .click();
+      await page
+        .getByRole("button", { name: messages.Ui.date.today, exact: true })
+        .click();
+      await page.route(`**${secondPath}`, (route) =>
+        route.fulfill({ status: 404 }),
+      );
+      await page.route(`**${endpoint}`, (route) =>
+        route.fulfill({ status: 503 }),
+      );
+      const rejectedSchedule = waitForWrite(page, secondPath, "PATCH");
+      const failedRefresh = page.waitForResponse(
+        (value) =>
+          new URL(value.url()).pathname === endpoint && value.status() === 503,
+      );
+      await schedule
+        .getByRole("button", { name: messages.MyDay.dialogs.saveDate })
+        .click();
+      expect((await rejectedSchedule).status()).toBe(404);
+      await failedRefresh;
+      await expect(schedule).toHaveCount(0);
+      await expect(secondTitle).toHaveCount(0);
+      await expect(heading(page, "done")).toBeVisible();
+      await expect(
+        page.getByText(messages.MyDay.noAccess, { exact: true }),
+      ).toBeVisible();
     });
 
     test(`${locale}: touch swipe changes due date and completes in reading direction`, async ({

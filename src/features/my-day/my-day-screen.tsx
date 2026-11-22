@@ -141,6 +141,7 @@ export function MyDayScreen({
   });
   const [focusId, setFocusId] = useState<string>();
   const [panel, setPanel] = useState<Panel | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const inFlight = useRef(false);
@@ -163,7 +164,7 @@ export function MyDayScreen({
         return;
       if (previous.isConnected && !previous.matches(":disabled"))
         previous.focus({ preventScroll: true });
-      else list.current?.focus({ preventScroll: true });
+      else (list.current ?? heading.current)?.focus({ preventScroll: true });
     });
   }
   function closePanel() {
@@ -215,7 +216,10 @@ export function MyDayScreen({
           : error instanceof MyDayApiError && error.status === 409
             ? "changed"
             : "couldNotSave";
-      if (fromPanel) return problem;
+      const accessLost =
+        error instanceof MyDayApiError && [401, 404].includes(error.status);
+      if (fromPanel && !accessLost) return problem;
+      if (accessLost) setPanel(null);
       restoreFocus();
       toast({
         message: t(problem),
@@ -291,7 +295,9 @@ export function MyDayScreen({
     return (
       <div data-my-day="">
         <header className={styles.header}>
-          <h1>{pages("myDay.title")}</h1>
+          <h1 ref={heading} tabIndex={-1}>
+            {pages("myDay.title")}
+          </h1>
         </header>
         {!online ? (
           <p className={styles.notice} role="status">
@@ -432,7 +438,7 @@ export function MyDayScreen({
   return (
     <div data-my-day="" className={styles.day}>
       <header className={styles.header}>
-        <h1>
+        <h1 ref={heading} tabIndex={-1}>
           {t.rich("greeting", {
             name: () => <bdi dir="auto">{firstName}</bdi>,
           })}
