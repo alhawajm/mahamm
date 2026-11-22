@@ -256,6 +256,27 @@ export async function updateTask(
   });
 }
 
+/** Undefined means the configured window is invalid; detail leaves Delete unavailable. */
+export async function creatorDeleteWindowOpen(
+  transaction: Prisma.TransactionClient,
+  task: Pick<Task, "createdAt">,
+  now: Date,
+): Promise<boolean | undefined> {
+  const setting = await transaction.setting.findUnique({
+    where: { key: "delete.creatorWindowMinutes" },
+    select: { value: true },
+  });
+  const minutes = setting?.value ?? 10;
+  if (
+    typeof minutes !== "number" ||
+    minutes < 0 ||
+    !Number.isSafeInteger(minutes * 60_000)
+  )
+    return undefined;
+  const age = now.getTime() - task.createdAt.getTime();
+  return age >= 0 && age < minutes * 60_000;
+}
+
 export async function deleteTask(
   database: TaskDatabase,
   actor: Actor | null | undefined,
@@ -267,19 +288,9 @@ export async function deleteTask(
     const current = await taskActor(transaction, actor);
     const task = await visibleTask(transaction, current, id);
     if (!can(current, "task.delete", task)) throw new TaskError("FORBIDDEN");
-    const setting = await transaction.setting.findUnique({
-      where: { key: "delete.creatorWindowMinutes" },
-      select: { value: true },
-    });
-    const minutes = setting?.value ?? 10;
-    if (
-      typeof minutes !== "number" ||
-      minutes < 0 ||
-      !Number.isSafeInteger(minutes * 60_000)
-    )
-      throw new TaskError("UNAVAILABLE");
-    const age = now.getTime() - task.createdAt.getTime();
-    if (age < 0 || age >= minutes * 60_000) throw new TaskError("FORBIDDEN");
+    const windowOpen = await creatorDeleteWindowOpen(transaction, task, now);
+    if (windowOpen === undefined) throw new TaskError("UNAVAILABLE");
+    if (!windowOpen) throw new TaskError("FORBIDDEN");
     await transaction.task.delete({
       where: { id: task.id, AND: [visibleTasksWhere(current)] },
     });

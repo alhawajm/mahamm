@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Prisma, Task } from "../generated/prisma/client";
+import { taskMentionIdsSchema } from "./task-detail";
 import { taskIdentifierSchema } from "./tasks";
 import {
   calendarDateFromStorage,
@@ -32,7 +33,13 @@ export const taskStatusInputSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("REOPEN") }).strict(),
 ]);
 export const taskBlockInputSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("BLOCK"), reason }).strict(),
+  z
+    .object({
+      action: z.literal("BLOCK"),
+      reason,
+      mentionIds: taskMentionIdsSchema,
+    })
+    .strict(),
   z.object({ action: z.literal("UNBLOCK") }).strict(),
 ]);
 export type TaskStatusInput = z.infer<typeof taskStatusInputSchema>;
