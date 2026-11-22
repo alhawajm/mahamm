@@ -281,10 +281,15 @@ export async function startDayPlan(
     );
     if (draft.decisions.length !== overdue.size)
       throw new TaskError("CONFLICT");
-    const decisions = draft.decisions.map((decision) => ({
-      decision,
-      task: matchTask(overdue, decision),
-    }));
+    const decisions = draft.decisions.map((decision) => {
+      const task = matchTask(overdue, decision);
+      if (
+        decision.action === "HAND_OVER" &&
+        !can(current, "task.changeOwner", task)
+      )
+        throw new TaskError("CONFLICT");
+      return { decision, task };
+    });
     const selected = draft.selections.map((selection) =>
       matchTask(suggestions, selection),
     );

@@ -311,7 +311,7 @@ test("later invalid decisions roll back earlier due date changes and the whole p
   await fixtures.unchangedAfterRejection(
     first,
     () => startDayPlan(database, actors.owner, input, clock),
-    "FORBIDDEN",
+    "CONFLICT",
   );
   expect(await saved(actors.owner.id)).toBeNull();
   const forbidden = input.decisions[1];
@@ -349,6 +349,38 @@ test("later invalid decisions roll back earlier due date changes and the whole p
     "UNAVAILABLE",
   );
   expect(await saved(actors.owner.id)).toBeNull();
+});
+
+test("losing handover permission keeps the plan open for rereading its eligible choices", async () => {
+  const ownerId = actors.manager.id;
+  const task = await fixtureTask({ ownerId, dueDate: late });
+  const initial = await getDayPlanContext(database, actors.manager, clock);
+  expect(initial.overdue[0]).toMatchObject({ id: task.id, canHandOver: true });
+  const input: DayPlanInput = {
+    ...empty(ownerId),
+    decisions: [
+      {
+        ...version(initial.overdue[0]),
+        action: "HAND_OVER",
+        ownerId: actors.outsider.id,
+      },
+    ],
+  };
+  await database.user.update({
+    where: { id: ownerId },
+    data: { role: "MEMBER" },
+  });
+  await fixtures.unchangedAfterRejection(
+    task,
+    () => startDayPlan(database, actors.manager, input, clock),
+    "CONFLICT",
+  );
+  const latest = await getDayPlanContext(database, actors.manager, clock);
+  expect(latest.overdue[0]).toMatchObject({
+    ...initial.overdue[0],
+    canHandOver: false,
+  });
+  expect(await saved(ownerId)).toBeNull();
 });
 
 test("concurrent identical submissions converge, and competing drafts cannot both apply", async () => {
