@@ -6,7 +6,7 @@ const text = z.string().refine((value) => !value.includes("\u0000"));
 const identifier = text.trim().min(1);
 export const taskIdentifierSchema = identifier;
 const nullableText = text.nullable();
-const date = z
+export const taskDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((value) => {
@@ -25,7 +25,7 @@ const editable = {
   ownerId: identifier,
   requesterId: identifier,
   projectId: identifier.nullable(),
-  dueDate: date.nullable(),
+  dueDate: taskDateSchema.nullable(),
   dueTime: time.nullable(),
   priority,
   isPrivate: z.boolean(),
@@ -38,7 +38,7 @@ export const taskCreateInputSchema = z
     ownerId: identifier.optional(),
     requesterId: identifier.optional(),
     projectId: identifier.nullable().optional(),
-    dueDate: date.nullable().optional(),
+    dueDate: taskDateSchema.nullable().optional(),
     dueTime: time.nullable().optional(),
     priority: priority.default("NORMAL"),
     isPrivate: z.boolean().default(false),
@@ -74,9 +74,9 @@ export const taskDtoSchema = z
     status: z.enum(["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE", "DROPPED"]),
     acceptance: z.enum(["PENDING", "ACCEPTED", "DECLINED"]),
     priority,
-    dueDate: date.nullable(),
+    dueDate: taskDateSchema.nullable(),
     dueTime: time.nullable(),
-    plannedDate: date.nullable(),
+    plannedDate: taskDateSchema.nullable(),
     isPrivate: z.boolean(),
     isBlocked: z.boolean(),
     blockedReason: nullableText,
