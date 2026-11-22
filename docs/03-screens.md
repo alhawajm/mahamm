@@ -69,6 +69,7 @@ Shortcuts never fire while typing in a field. Shortcut letters are the same in A
   7. **Waiting on others** — tasks I requested from others, with their status (collapsed by default)
   8. **Done today** — collapsed, count only ("4 done today ✓")
 - **Task row content:** status icon (tap to cycle To Do → In Progress → Done; long-press/right-click for all statuses) · title · chips: project, due (relative: "Today", "Thu", "2d late"), rollover ↻n, blocked, priority icon · owner avatar (only when not me) · checklist progress "3/7".
+- **Opening a task:** the title opens Task Detail and preserves the list behind the desktop panel. Phones show a full-screen task view. The task URL works directly on either size.
 - **Desktop:** two columns at ≥ 1280 px: main list (start) and a narrow "This week at a glance" column (end): mini calendar strip Sun–Thu with dots per day, inbox preview (3 items).
 - **States:** empty → "Nothing on your plate. Add a task or check the Inbox."; all done → "All done for today. Nice work." with a small illustration; loading → skeleton rows (never spinners).
 
@@ -102,6 +103,7 @@ Shortcuts never fire while typing in a field. Shortcut letters are the same in A
   - Attachments (Phase 2): drop zone, thumbnails for images, file chips otherwise.
   - **Activity** timeline merged with comments: comments are prominent; system events (status changes, date changes, decisions) are small muted lines. Comment box at bottom with `@mention`.
 - **States:** Dropped → banner with reason and "Reopen". Done → banner "Completed Wed 28 Oct by Sara" + "Reopen".
+- **Permissions:** accepted shared tasks support comments from any active viewer. A private task supports comments from its owner. Pending and declined request discussion follows Inbox rules (D-71). Helpers are shown in the properties. A visible task's Duplicate action opens a fresh copy draft with its title, description and unchecked checklist. The person creating the copy chooses a due date (D-72).
 
 ## S08 · Team
 - **Purpose:** who's working on what, right now. **Primary action:** open a person's tasks.

@@ -199,6 +199,7 @@
 }
 .taskOpen {
   display: block;
+  align-content: center;
   inline-size: 100%;
   min-block-size: var(--touch-min);
   border: 0;
@@ -206,6 +207,7 @@
   background: none;
   color: inherit;
   text-align: start;
+  text-decoration: none;
 }
 .taskMeta {
   display: flex;

@@ -584,9 +584,8 @@ test.describe("J2 capture through isolated fixture sessions", () => {
       await page
         .locator(`#capture-option-desktop-person-${SEED_IDS.users.sara}`)
         .click();
-      await controls.input.fill(
-        `${await controls.input.inputValue()} #${name}`,
-      );
+      await controls.input.press("End");
+      await page.keyboard.insertText(` #${name}`);
       await expect(
         page.locator("#capture-suggestions-desktop").getByRole("option"),
       ).toHaveCount(2);
@@ -594,9 +593,8 @@ test.describe("J2 capture through isolated fixture sessions", () => {
         .locator(`#capture-option-desktop-project-${selectedProject.id}`)
         .click();
       const literalDate = locale === "ar" ? "الجمعة بكرة" : "Friday tomorrow";
-      await controls.input.fill(
-        `${await controls.input.inputValue()} ${literalDate} !`,
-      );
+      await controls.input.press("End");
+      await page.keyboard.insertText(` ${literalDate} !`);
       await page
         .locator("#capture-chip-date-desktop")
         .getByRole("button")

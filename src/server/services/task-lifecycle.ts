@@ -10,6 +10,7 @@ import {
   type TaskStatusInput,
 } from "../../lib/task-lifecycle";
 import { can, visibleTasksWhere, type Actor } from "../auth/permissions";
+import { taskMentionRecipients } from "./task-mentions";
 import {
   TaskError,
   appendTaskActivity,
@@ -163,6 +164,19 @@ export async function changeTaskBlock(
     if (!can(current, "task.transition", task))
       throw new TaskError("FORBIDDEN");
     const plan = policy(() => planBlockChange(task, parsed.data, now));
+    if (parsed.data.action === "BLOCK") {
+      const mentionIds = await taskMentionRecipients(
+        transaction,
+        current,
+        task,
+        parsed.data.mentionIds,
+      );
+      if (mentionIds.length) {
+        for (const event of plan.events)
+          if (event.type === "BLOCKED")
+            event.data = { ...event.data, mentionIds };
+      }
+    }
     return savePlan(transaction, current, task, plan, now);
   });
 }

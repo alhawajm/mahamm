@@ -204,12 +204,18 @@ function Composer({
 
   function refocus() {
     requestAnimationFrame(() => {
-      inputRef.current?.focus({ preventScroll: true });
-      if (inputRef.current) {
-        const end = inputRef.current.value.length;
-        inputRef.current.setSelectionRange(end, end);
-        setCursor(end);
-      }
+      const input = inputRef.current;
+      if (!input) return;
+      // Keep a selection made after choosing a suggestion or removing a chip.
+      if (
+        document.activeElement === input &&
+        input.selectionStart !== input.selectionEnd
+      )
+        return;
+      input.focus({ preventScroll: true });
+      const end = input.value.length;
+      input.setSelectionRange(end, end);
+      setCursor(end);
     });
   }
   function choose(

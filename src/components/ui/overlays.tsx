@@ -21,8 +21,9 @@ type SheetProps = {
   title: ReactNode;
   description: ReactNode;
   closeLabel: string;
+  closeIcon?: ReactNode;
   children: ReactNode;
-  variant?: "sheet" | "panel";
+  variant?: "sheet" | "panel" | "detail";
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   initialFocusRef?: RefObject<HTMLElement | null>;
@@ -34,6 +35,7 @@ export function Sheet({
   title,
   description,
   closeLabel,
+  closeIcon,
   children,
   variant = "sheet",
   open: controlledOpen,
@@ -75,9 +77,15 @@ export function Sheet({
             }
           }}
           onCloseAutoFocus={(event) => {
-            if (opener.current?.isConnected) {
+            const target = opener.current?.isConnected
+              ? opener.current
+              : variant === "detail"
+                ? (document.querySelector<HTMLElement>("[data-my-day-list]") ??
+                  document.getElementById("main-content"))
+                : null;
+            if (target) {
               event.preventDefault();
-              opener.current.focus({ preventScroll: true });
+              target.focus({ preventScroll: true });
             }
           }}
         >
@@ -116,7 +124,7 @@ export function Sheet({
             </div>
             <Dialog.Close asChild>
               <Button variant="ghost" aria-label={closeLabel}>
-                <X aria-hidden="true" size={20} />
+                {closeIcon ?? <X aria-hidden="true" size={20} />}
               </Button>
             </Dialog.Close>
           </header>

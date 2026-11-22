@@ -9,6 +9,7 @@ export default defineConfig({
     "**/j02-capture.spec.ts",
     "**/j03-inbox.spec.ts",
     "**/j05-my-day.spec.ts",
+    "**/j06-review.spec.ts",
   ],
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),

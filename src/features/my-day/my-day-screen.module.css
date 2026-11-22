@@ -187,8 +187,7 @@
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
-.form,
-.summary {
+.form {
   display: grid;
   gap: var(--space-4);
 }
@@ -197,42 +196,6 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
-}
-.summaryStatus {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-}
-.properties {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-}
-.properties dt {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-.properties dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.description {
-  margin: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.blockedNote {
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-danger-soft);
-  color: var(--color-danger);
-}
-.blockedNote p {
-  margin: 0;
-  overflow-wrap: anywhere;
 }
 .glance {
   display: none;

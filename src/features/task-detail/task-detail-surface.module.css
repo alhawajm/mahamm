@@ -1,0 +1,69 @@
+.page {
+  max-inline-size: 46rem;
+  margin-inline: auto;
+}
+.back,
+.phoneBack {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.back {
+  min-block-size: var(--touch-min);
+  margin-block-end: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+.heading {
+  margin-block: 0 var(--space-4);
+  overflow-wrap: anywhere;
+  font-size: var(--text-xl);
+}
+.skeleton,
+.problem,
+.draft {
+  display: grid;
+  gap: var(--space-4);
+  align-items: start;
+}
+.problem,
+.notice {
+  margin-block: 0 var(--space-4);
+}
+.problem > p,
+.draft p {
+  margin: 0;
+}
+.notice,
+.copied {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+.draft > button,
+.problem > button {
+  justify-self: start;
+}
+.copied {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.copied summary {
+  min-block-size: var(--touch-min);
+  display: list-item;
+  align-content: center;
+  cursor: pointer;
+}
+.copied p {
+  white-space: pre-wrap;
+}
+.desktopClose {
+  display: none;
+}
+@media (min-width: 40rem) {
+  .phoneBack {
+    display: none;
+  }
+  .desktopClose {
+    display: block;
+  }
+}

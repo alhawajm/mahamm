@@ -25,6 +25,7 @@ export interface UserTarget {
 
 export type Action =
   | "task.read"
+  | "task.comment"
   | "task.create"
   | "task.edit"
   | "task.changeOwner"
@@ -160,6 +161,7 @@ export function can(
     case "team.read":
       return true;
     case "task.read":
+    case "task.comment":
       return visibleTask(actor, resource);
     case "task.edit":
     case "task.transition":

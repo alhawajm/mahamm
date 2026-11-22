@@ -1,7 +1,8 @@
-import { notFound } from "next/navigation";
-import { requireCompletedEntry } from "../../../../server/entry-context";
+import {
+  TaskDetailRoute,
+  type TaskDetailRouteProps,
+} from "../task-detail-route";
 
-export default async function TaskPage() {
-  await requireCompletedEntry();
-  notFound();
+export default function TaskPage(props: TaskDetailRouteProps) {
+  return <TaskDetailRoute {...props} />;
 }

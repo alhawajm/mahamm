@@ -869,7 +869,9 @@ export function ProjectScreen({
                             label={statusText(task.status)}
                           />
                           <div className={styles.taskContent}>
-                            <p
+                            <Link
+                              href={`/tasks/${encodeURIComponent(task.id)}`}
+                              prefetch={false}
                               dir="auto"
                               className={styles.taskTitle}
                               data-closed={
@@ -879,7 +881,7 @@ export function ProjectScreen({
                               }
                             >
                               {task.title}
-                            </p>
+                            </Link>
                             <div className={styles.meta}>
                               {owner && task.ownerId !== actorId && (
                                 <bdi>{name(owner)}</bdi>
