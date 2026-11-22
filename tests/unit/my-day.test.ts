@@ -1,0 +1,269 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { GET } from "../../src/app/api/my-day/route";
+import { systemClock } from "../../src/lib/clock";
+import {
+  groupMyDay,
+  myDayDtoSchema,
+  myDaySections,
+  type MyDay,
+  type MyDayTask,
+} from "../../src/lib/my-day";
+import type { SessionIdentity } from "../../src/server/auth/identity";
+import type { getMyDay } from "../../src/server/services/my-day";
+
+const route = vi.hoisted(() => ({
+  getActor: vi.fn<() => Promise<SessionIdentity | null>>(),
+  service: vi.fn<typeof getMyDay>(),
+}));
+vi.mock("../../src/server/auth/auth", () => ({ getActor: route.getActor }));
+vi.mock("../../src/server/services/my-day", () => ({
+  getMyDay: route.service,
+}));
+vi.mock("../../src/server/db", () => ({ db: {} }));
+
+const today = "2026-10-28";
+const now = "2026-10-28T07:00:00.000Z";
+const self = { id: "self", nameEn: "Sara Ali", nameAr: "سارة علي" };
+const colleague = { id: "colleague", nameEn: "Yousif Hasan", nameAr: null };
+
+function row(id: string, fields: Partial<MyDayTask> = {}): MyDayTask {
+  return {
+    id,
+    title: id,
+    description: null,
+    ownerId: self.id,
+    requesterId: self.id,
+    reviewerId: null,
+    projectId: null,
+    status: "TODO",
+    priority: "NORMAL",
+    dueDate: today,
+    dueTime: null,
+    plannedDate: null,
+    isPrivate: false,
+    isBlocked: false,
+    blockedReason: null,
+    rolloverCount: 0,
+    completedAt: null,
+    startedAt: null,
+    lastActivityAt: now,
+    createdAt: now,
+    owner: self,
+    project: null,
+    checklist: { done: 0, total: 0 },
+    canTransition: true,
+    canReview: false,
+    canSchedule: true,
+    canHandOver: false,
+    ...fields,
+  };
+}
+
+function day(tasks: MyDayTask[], fields: Partial<MyDay> = {}): MyDay {
+  return {
+    actor: self,
+    now,
+    today,
+    holidays: [],
+    tasks,
+    people: [self, colleague],
+    inbox: [],
+    ...fields,
+  };
+}
+
+function sections(value: MyDay) {
+  const groups = groupMyDay(value);
+  return Object.fromEntries(
+    myDaySections.map((section) => [
+      section,
+      groups[section].map(({ id }) => id),
+    ]),
+  );
+}
+
+describe("My Day sections", () => {
+  test("reviews rank first and expired deadlines take precedence over today's plans", () => {
+    const value = day([
+      row("weekly", { dueDate: "2026-10-29" }),
+      row("planned", { dueDate: "2026-11-08", plannedDate: today }),
+      row("late-planned", { dueTime: "09:59", plannedDate: today }),
+      row("due-now", { dueTime: "10:00" }),
+      row("review-late", {
+        status: "IN_REVIEW",
+        reviewerId: self.id,
+        dueTime: "09:40",
+      }),
+      row("review-requested", {
+        status: "IN_REVIEW",
+        reviewerId: self.id,
+        ownerId: colleague.id,
+      }),
+      row("waiting", { ownerId: colleague.id }),
+      row("past-plan", { dueDate: "2026-10-29", plannedDate: "2026-10-27" }),
+      row("out-of-week", { dueDate: "2026-11-01" }),
+      row("done", { status: "DONE", completedAt: now }),
+    ]);
+    expect(sections(value)).toEqual({
+      review: ["review-late", "review-requested"],
+      overdue: ["late-planned"],
+      today: ["due-now", "planned"],
+      week: ["past-plan", "weekly"],
+      waiting: ["waiting"],
+      done: ["done"],
+    });
+  });
+
+  test("pins working tasks today and sorts work by deadline before urgency and stable ties", () => {
+    expect(
+      sections(
+        day([
+          row("urgent", { priority: "URGENT", dueTime: "14:00" }),
+          row("ordinary", { dueTime: "14:00" }),
+          row("b", { priority: "HIGH", dueTime: "15:00" }),
+          row("a", { priority: "HIGH", dueTime: "15:00" }),
+          row("earliest", { dueTime: "10:30" }),
+          row("working", { status: "IN_PROGRESS", dueTime: "17:00" }),
+          row("working-first", { status: "IN_PROGRESS", dueTime: "16:00" }),
+          row("waiting-later", {
+            ownerId: colleague.id,
+            dueDate: "2026-11-03",
+          }),
+          row("waiting-first", {
+            ownerId: colleague.id,
+            dueDate: "2026-10-27",
+          }),
+        ]),
+      ),
+    ).toMatchObject({
+      today: [
+        "working-first",
+        "working",
+        "earliest",
+        "urgent",
+        "ordinary",
+        "a",
+        "b",
+      ],
+      waiting: ["waiting-first", "waiting-later"],
+    });
+  });
+
+  test("keeps Bahrain today's owned completions and sorts newest first", () => {
+    expect(
+      sections(
+        day([
+          row("early", {
+            status: "DONE",
+            completedAt: "2026-10-27T21:00:00.000Z",
+          }),
+          row("latest", { status: "DONE", completedAt: now }),
+          row("prior", {
+            status: "DONE",
+            completedAt: "2026-10-27T20:59:59.999Z",
+          }),
+          row("next", {
+            status: "DONE",
+            completedAt: "2026-10-28T21:00:00.000Z",
+          }),
+          row("away", {
+            status: "DONE",
+            completedAt: now,
+            ownerId: colleague.id,
+          }),
+          row("dropped", { status: "DROPPED" }),
+          row("no-completion", { status: "DONE" }),
+        ]),
+      ).done,
+    ).toEqual(["latest", "early"]);
+  });
+
+  test("includes weekend due work today and looks ahead to the next Sunday through Thursday", () => {
+    const friday = "2026-10-30";
+    expect(
+      sections(
+        day(
+          [
+            row("today", { dueDate: friday }),
+            row("sunday", { dueDate: "2026-11-01" }),
+            row("thursday", { dueDate: "2026-11-05" }),
+            row("next-friday", { dueDate: "2026-11-06" }),
+          ],
+          { today: friday, now: "2026-10-30T07:00:00.000Z" },
+        ),
+      ),
+    ).toMatchObject({ today: ["today"], week: ["sunday", "thursday"] });
+  });
+});
+
+test("My Day DTO rejects extra account and task internals and too many inbox rows", () => {
+  const value = day([row("owned")]);
+  expect(myDayDtoSchema.safeParse(value).success).toBe(true);
+  expect(
+    myDayDtoSchema.safeParse({ ...value, actor: { ...self, email: "hidden" } })
+      .success,
+  ).toBe(false);
+  expect(
+    myDayDtoSchema.safeParse({
+      ...value,
+      tasks: [{ ...row("owned"), searchText: "hidden" }],
+    }).success,
+  ).toBe(false);
+  expect(
+    myDayDtoSchema.safeParse({
+      ...value,
+      inbox: Array.from({ length: 4 }, (_, index) => ({
+        id: `request-${index}`,
+        title: "New request",
+        requester: colleague,
+        fromChairman: false,
+      })),
+    }).success,
+  ).toBe(false);
+});
+
+describe("My Day HTTP boundary", () => {
+  const actor: SessionIdentity = {
+    ...self,
+    email: "sara@example.invalid",
+    role: "MEMBER",
+    active: true,
+    locale: "en",
+    theme: "SYSTEM",
+  };
+  const request = (search = "") =>
+    new Request(`http://localhost/api/my-day${search}`);
+
+  beforeEach(() => {
+    route.getActor.mockReset().mockResolvedValue(actor);
+    route.service.mockReset().mockResolvedValue(day([row("owned")]));
+  });
+
+  test("returns a strict uncached result for the authenticated actor and system clock", async () => {
+    const response = await GET(request());
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual(day([row("owned")]));
+    expect(route.service).toHaveBeenCalledWith({}, actor, systemClock);
+  });
+
+  test("rejects caller selectors and anonymous requests before reading the day", async () => {
+    const override = await GET(request("?actorId=colleague"));
+    expect(override.status).toBe(400);
+    expect(override.headers.get("cache-control")).toBe("no-store");
+    route.getActor.mockResolvedValue(null);
+    const anonymous = await GET(request());
+    expect(anonymous.status).toBe(401);
+    expect(route.service).not.toHaveBeenCalled();
+  });
+
+  test("fails safely before returning unrecognized account fields", async () => {
+    route.service.mockResolvedValue({ ...day([]), actor });
+    const response = await GET(request());
+    expect(response.status).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({
+      error: { code: "UNAVAILABLE", messageKey: "TaskErrors.unavailable" },
+    });
+  });
+});
