@@ -129,23 +129,33 @@ export async function changeTaskStatus(
   return taskTransaction(database, async (transaction) => {
     const current = await taskActor(transaction, actor);
     const task = await visibleTask(transaction, current, id);
-    const command = parsed.data;
-    authorizeStatus(current, task, command);
-    const selectedReviewer = await reviewer(transaction, task, command);
-    const plan = policy(() =>
-      planStatusChange(task, command, now, selectedReviewer),
-    );
-    if (command.action === "START" && !command.startAnyway)
-      await checkWip(transaction, current, task);
-    return savePlan(
-      transaction,
-      current,
-      task,
-      plan,
-      now,
-      command.action === "RETURN" ? command.comment : undefined,
-    );
+    return applyTaskStatus(transaction, current, task, parsed.data, now);
   });
+}
+
+/** Run the ordinary lifecycle command inside a transaction owned by the caller. */
+export async function applyTaskStatus(
+  transaction: Prisma.TransactionClient,
+  current: Actor,
+  task: Task,
+  command: TaskStatusInput,
+  now: Date,
+): Promise<Task> {
+  authorizeStatus(current, task, command);
+  const selectedReviewer = await reviewer(transaction, task, command);
+  const plan = policy(() =>
+    planStatusChange(task, command, now, selectedReviewer),
+  );
+  if (command.action === "START" && !command.startAnyway)
+    await checkWip(transaction, current, task);
+  return savePlan(
+    transaction,
+    current,
+    task,
+    plan,
+    now,
+    command.action === "RETURN" ? command.comment : undefined,
+  );
 }
 
 export async function changeTaskBlock(

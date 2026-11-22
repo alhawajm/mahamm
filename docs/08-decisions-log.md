@@ -86,6 +86,8 @@ Every product or technical decision that shapes the build. When something change
 
 | D-73 | 2026-11-22 | **Use an original Mahamm product logo with a folded ribbon and one localized wordform.** The owner requested a modern Mahamm identity in place of the company logo beside a separate product label. | The active app surfaces use the same artwork. The compact mark carries into the app and browser icons. The Raedat palette, company identity assets and account copy stay in use where the company is represented. This updates the sidebar treatment in D-22. | Active |
 
+| D-74 | 2026-11-22 | **Plan Your Day shows the original overdue deadline and stages Today as a tentative inclusion. Commit overdue choices and planning selections together at Start my day.** | The owner explicitly chose to preserve the displayed deadline and save the decisions together. Today updates the planned date. D-70 gives Overdue precedence, with a Planned today label on that row after saving. | Active |
+
 ## Open questions (current defaults in brackets)
 
 | ID | Question | Owner | Default until answered |

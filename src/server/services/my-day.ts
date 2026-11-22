@@ -18,6 +18,7 @@ import {
   taskTransaction,
   type TaskDatabase,
 } from "./task-transaction";
+import { readDayPlanPrompt } from "./day-plan";
 
 const person = { id: true, nameEn: true, nameAr: true } as const;
 const taskFields = {
@@ -141,13 +142,23 @@ export async function getMyDay(
       orderBy: { date: "asc" },
     });
     const inbox = await inboxPreview(transaction, current);
+    const holidayDates = holidays.map(({ date }) =>
+      calendarDateFromStorage(date),
+    );
+    const planPrompt = await readDayPlanPrompt(
+      transaction,
+      current.id,
+      now,
+      new Set(holidayDates),
+    );
     const profile = people.find(({ id }) => id === current.id);
     if (!profile) throw new TaskError("FORBIDDEN");
     return {
       actor: profile,
       now: now.toISOString(),
       today,
-      holidays: holidays.map(({ date }) => calendarDateFromStorage(date)),
+      holidays: holidayDates,
+      planPrompt,
       people,
       inbox,
       tasks: rows.map((row) => {

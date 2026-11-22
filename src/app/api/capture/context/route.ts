@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { systemClock } from "../../../../lib/clock";
 import { captureContextDtoSchema } from "../../../../lib/capture-context";
 import { getActor } from "../../../../server/auth/auth";
+import { requestClock } from "../../../../server/request-clock";
 import { getCaptureContext } from "../../../../server/services/capture-context";
 import { TaskError } from "../../../../server/services/task-transaction";
 
@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     const { db } = await import("../../../../server/db");
     return json(
       captureContextDtoSchema.parse(
-        await getCaptureContext(db, actor, systemClock),
+        await getCaptureContext(db, actor, requestClock(request.headers)),
       ),
     );
   } catch (error) {

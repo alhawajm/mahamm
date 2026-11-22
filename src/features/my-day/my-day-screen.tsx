@@ -17,6 +17,7 @@ import {
 } from "../../lib/my-day";
 import { addCalendarDays, startOfWorkWeek } from "../../lib/time";
 import { useCapture } from "../capture/provider";
+import { DayPlanEntry } from "../day-plan/day-plan-entry";
 import {
   MyDayApiError,
   useMyDay,
@@ -461,44 +462,47 @@ export function MyDayScreen({
         </div>
       )}
       <div className={styles.layout}>
-        {empty ? (
-          <div className={styles.empty}>
-            <EmptyState
-              headingLevel={2}
-              title={t("emptyTitle")}
-              description={t("emptyDescription")}
-              action={
-                <Button variant="primary" onClick={() => openCapture()}>
-                  <Plus size={18} aria-hidden="true" />
-                  {t("addTask")}
-                </Button>
+        <div className={styles.work}>
+          <DayPlanEntry day={day} heading={heading} empty={empty} />
+          {empty ? (
+            <div className={styles.empty}>
+              <EmptyState
+                headingLevel={2}
+                title={t("emptyTitle")}
+                description={t("emptyDescription")}
+                action={
+                  <Button variant="primary" onClick={() => openCapture()}>
+                    <Plus size={18} aria-hidden="true" />
+                    {t("addTask")}
+                  </Button>
+                }
+              />
+            </div>
+          ) : (
+            <div
+              ref={list}
+              data-my-day-list=""
+              className={styles.list}
+              tabIndex={0}
+              role="region"
+              aria-label={pages("myDay.title")}
+              onKeyDown={listShortcut}
+              onFocusCapture={(event) =>
+                setFocusId(
+                  (event.target as HTMLElement).closest<HTMLElement>(
+                    "[data-task-id]",
+                  )?.dataset.taskId,
+                )
               }
-            />
-          </div>
-        ) : (
-          <div
-            ref={list}
-            data-my-day-list=""
-            className={styles.list}
-            tabIndex={0}
-            role="region"
-            aria-label={pages("myDay.title")}
-            onKeyDown={listShortcut}
-            onFocusCapture={(event) =>
-              setFocusId(
-                (event.target as HTMLElement).closest<HTMLElement>(
-                  "[data-task-id]",
-                )?.dataset.taskId,
-              )
-            }
-            onBlurCapture={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget))
-                setFocusId(undefined);
-            }}
-          >
-            {myDaySections.map((section) => renderSection(section, day))}
-          </div>
-        )}
+              onBlurCapture={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget))
+                  setFocusId(undefined);
+              }}
+            >
+              {myDaySections.map((section) => renderSection(section, day))}
+            </div>
+          )}
+        </div>
         <WeekGlance day={day} />
       </div>
       {panel && activeTask && (

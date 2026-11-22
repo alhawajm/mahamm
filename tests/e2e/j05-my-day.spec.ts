@@ -102,6 +102,65 @@ async function openDay(page: Page) {
   await expect(page.locator("[data-my-day]")).toBeVisible();
 }
 
+async function waitForVisualAssets(page: Page, locale: Locale) {
+  const brand = page.locator("[data-mahamm-brand]:visible");
+  await expect(brand).toHaveCount(1);
+  const paths = [
+    "/brand/mahamm-mark.png",
+    `/brand/mahamm-wordmark-${locale}.png`,
+  ];
+  const masks = await brand.evaluate((element) =>
+    [...element.children].map((layer) => getComputedStyle(layer).maskImage),
+  );
+  expect(masks).toEqual(paths.map((path) => expect.stringContaining(path)));
+  const loaded = await page.evaluate(
+    async ({ assets, arabic }) => {
+      const styles = getComputedStyle(document.documentElement);
+      const fontCases = [
+        {
+          token: "--font-montserrat",
+          text: "Mahamm 2026",
+          weights: [400, 500, 600],
+        },
+        ...(arabic
+          ? [
+              {
+                token: "--font-tajawal",
+                text: "مهام",
+                weights: [400, 500, 700],
+              },
+            ]
+          : []),
+      ];
+      const [, loadedFaces] = await Promise.all([
+        Promise.all(
+          assets.map(async (path) => {
+            const image = new Image();
+            image.src = path;
+            await image.decode();
+          }),
+        ),
+        Promise.all(
+          fontCases.flatMap(({ token, text, weights }) => {
+            const family = styles.getPropertyValue(token).trim();
+            return weights.map(async (weight) => {
+              const faces = await document.fonts.load(
+                `${weight} 16px ${family}`,
+                text,
+              );
+              return faces.some((face) => face.status === "loaded");
+            });
+          }),
+        ),
+      ]);
+      await document.fonts.ready;
+      return loadedFaces;
+    },
+    { assets: paths, arabic: locale === "ar" },
+  );
+  expect(loaded).toEqual(Array(locale === "ar" ? 6 : 3).fill(true));
+}
+
 async function physicalKey(
   target: Locator,
   letter: "j" | "k" | "s" | "d",
@@ -1165,6 +1224,7 @@ test.describe("J5 My Day", () => {
           await expect(
             page.locator("nextjs-portal").getByText(/\bIssues?\b/),
           ).toHaveCount(0);
+          await waitForVisualAssets(page, locale);
           await expect(page).toHaveScreenshot(
             `task-detail-${locale}-${theme.toLowerCase()}-${width}.png`,
             {
@@ -1276,6 +1336,7 @@ test.describe("J5 My Day", () => {
           await expect(
             page.locator("[data-my-day] > header time"),
           ).toHaveAttribute("datetime", fixedToday);
+          await expect(page.locator("[data-day-plan-prompt]")).toBeVisible();
           await expect(
             row(section(page, "review"), SEED_IDS.tasks.review),
           ).toBeVisible();
@@ -1337,6 +1398,10 @@ test.describe("J5 My Day", () => {
               ({ impact }) => impact === "serious" || impact === "critical",
             ),
           ).toEqual([]);
+          await expect(
+            page.locator("nextjs-portal").getByText(/\bIssues?\b/),
+          ).toHaveCount(0);
+          await waitForVisualAssets(page, locale);
           await expect(page).toHaveScreenshot(
             `my-day-${locale}-${theme.toLowerCase()}-${width}.png`,
             {

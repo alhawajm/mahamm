@@ -40,7 +40,7 @@ import { calendarDateToStorage } from "../../lib/time";
 import { useCapture } from "./provider";
 import styles from "./composer.module.css";
 
-type Surface = "desktop" | "phone";
+type Surface = "desktop" | "phone" | "plan";
 const media = "(min-width: 40rem)";
 function subscribeDesktop(changed: () => void) {
   const query = window.matchMedia(media);
@@ -109,7 +109,7 @@ function Composer({
     wasActive.current = active;
     if (
       active &&
-      ((surface === "phone" && justOpened) ||
+      ((surface !== "desktop" && justOpened) ||
         form.current?.contains(document.activeElement))
     )
       inputRef.current?.focus({ preventScroll: true });
@@ -472,7 +472,9 @@ function Composer({
         <Button
           id={`capture-add-${surface}`}
           type="submit"
-          variant={hasInput ? "primary" : "ghost"}
+          variant={
+            hasInput ? (surface === "plan" ? "secondary" : "primary") : "ghost"
+          }
           loading={capture.saving}
           disabled={!capture.online || !capture.context}
         >
@@ -727,6 +729,11 @@ export function DesktopCapture() {
       <Composer surface="desktop" inputRef={input} active={desktop} />
     </div>
   );
+}
+
+export function InlinePlanCapture() {
+  const input = useRef<HTMLInputElement>(null);
+  return <Composer surface="plan" inputRef={input} active />;
 }
 
 export function PhoneCapture() {

@@ -89,7 +89,7 @@ Shortcuts never fire while typing in a field. Shortcut letters are the same in A
 
 ## S06 · Plan my day (sheet)
 - **Purpose:** commit to today in 60 seconds. **Primary action:** Start my day.
-- **Layout:** two steps in one sheet. Step 1 Overdue (only if any): each task with buttons *Today* · *New date* · *Hand over* · *Drop*. Step 2 Pick for today: checklist of suggestions (in progress, due today, due this week, high priority), with a counter "5 planned · you usually finish 4". "Add another" opens capture inline.
+- **Layout:** two steps in one sheet. Step 1 Overdue (only if any) shows each original deadline. *Today* tentatively includes the task. A More menu contains *New date*, *Hand over* when permitted, and *Drop*. Step 2 Pick for today shows the included overdue tasks, a checklist of suggestions (in progress, due today, due this week, high priority), and a counter such as "5 planned · you usually finish 4". "Add another" opens Capture inline. Back preserves choices for review. Start my day saves the overdue decisions and selected tasks together (D-74).
 - **Notes:** "usually finish" = median completed tasks per working day over the last 20 working days (hidden until 10 days of history exist).
 
 ## S07 · Task detail

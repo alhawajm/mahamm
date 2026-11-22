@@ -1,6 +1,6 @@
-import { systemClock } from "../../../lib/clock";
 import { taskCreateInputSchema } from "../../../lib/tasks";
 import { getActor } from "../../../server/auth/auth";
+import { requestClock } from "../../../server/request-clock";
 import {
   readTaskJson,
   requireTaskOrigin,
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     if (!actor) throw new TaskError("UNAUTHENTICATED");
     const { db } = await import("../../../server/db");
     return taskResponse(
-      await createTask(db, actor, input.data, systemClock),
+      await createTask(db, actor, input.data, requestClock(request.headers)),
       201,
     );
   });

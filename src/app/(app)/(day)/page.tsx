@@ -1,8 +1,9 @@
 import { forbidden, redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { MyDayScreen } from "../../../features/my-day/my-day-screen";
-import { systemClock } from "../../../lib/clock";
 import type { MyDay } from "../../../lib/my-day";
 import { requireCompletedEntry } from "../../../server/entry-context";
+import { requestClock } from "../../../server/request-clock";
 import { getMyDay } from "../../../server/services/my-day";
 import { TaskError } from "../../../server/services/task-transaction";
 
@@ -11,7 +12,7 @@ export default async function MyDayPage() {
   const { db } = await import("../../../server/db");
   let data: MyDay | undefined;
   try {
-    data = await getMyDay(db, actor, systemClock);
+    data = await getMyDay(db, actor, requestClock(await headers()));
   } catch (error) {
     if (error instanceof TaskError && error.code === "UNAUTHENTICATED")
       redirect("/sign-in");

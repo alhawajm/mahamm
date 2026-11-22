@@ -635,6 +635,67 @@
       "startAnyway": "Start anyway"
     }
   },
+  "DayPlan": {
+    "card": {
+      "title": "Plan your day",
+      "description": "Choose what to work on today."
+    },
+    "title": "Plan your day",
+    "description": "Your choices are saved when you start your day.",
+    "overdue": "Decide on overdue work",
+    "today": "Pick today’s tasks",
+    "step": "Step {step} of {total}",
+    "originalDeadline": "Original deadline <date></date>",
+    "more": "More options",
+    "change": "Change",
+    "back": "Back",
+    "next": "Next",
+    "cancel": "Cancel",
+    "close": "Close",
+    "apply": "Use this choice",
+    "start": "Start my day",
+    "starting": "Starting your day…",
+    "addAnother": "Add another task",
+    "dropReason": "Reason for dropping",
+    "newDatePast": "Choose a deadline that hasn’t passed.",
+    "newOwner": "New owner",
+    "choosePerson": "Choose a person",
+    "choice": {
+      "TODAY": "Today",
+      "NEW_DATE": "New date",
+      "HAND_OVER": "Hand over",
+      "DROP": "Drop"
+    },
+    "decision": {
+      "TODAY": "Include today",
+      "NEW_DATE": "New date <date></date>",
+      "HAND_OVER": "Hand over to <name></name>",
+      "DROP": "Drop this task"
+    },
+    "reason": {
+      "IN_PROGRESS": "In progress",
+      "DUE_TODAY": "Due today",
+      "DUE_THIS_WEEK": "Due this week",
+      "HIGH_PRIORITY": "High priority"
+    },
+    "remaining": "{count, plural, one {Choose what to do with one more overdue task.} other {Choose what to do with # more overdue tasks.}}",
+    "planned": "{count, plural, one {One task planned} other {# tasks planned}}",
+    "usuallyFinish": "You usually finish {count}",
+    "fromOverdue": "Included from overdue",
+    "empty": "There are no suggested tasks for today.",
+    "loading": "Loading your day plan",
+    "loadError": "Couldn’t load your plan. Try again.",
+    "retry": "Retry",
+    "offline": "Reconnect to start your day.",
+    "couldNotSave": "Couldn’t start your day. Your choices are still here.",
+    "changed": "Some tasks changed. Review your choices and try again.",
+    "noAccess": "Your day plan is no longer available.",
+    "alreadyPlanned": "Your day is already planned.",
+    "nonWorking": "Day planning opens on working days.",
+    "backToMyDay": "Back to My Day",
+    "saved": "Your day is planned.",
+    "plannedToday": "Planned today"
+  },
   "TaskDetail": {
     "context": "Task details",
     "back": "Back to tasks",

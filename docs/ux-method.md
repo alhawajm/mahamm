@@ -101,6 +101,12 @@ J5 and J6 ask people to update a task and leave a clear next step for someone el
 
 Checklist order can be changed by drag, keyboard, or tap using the reorder controls. The bilingual journey checks cover adding a comment, finding its mention choices, and completing the approval or return path. [W3C dragging movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html)
 
+### P1-07 Plan Your Day
+
+One morning prompt opens a two-step sheet. The first step keeps the original deadline visible and reveals less common decisions in a menu. The second shows the selected work and a chance to go back before saving. The same date picker, Capture form and task labels carry over from My Day. [W3C multi-page form guidance](https://www.w3.org/WAI/tutorials/forms/multi-page/) · [W3C review before commit](https://www.w3.org/WAI/WCAG22/Techniques/general/G98.html)
+
+Daily suggestions give staff a short list to choose from. Planning work for a day and changing the deadline are distinct actions. Preserve the original date when a person chooses Today and keep the completion forecast advisory. [Microsoft To Do suggestions](https://support.microsoft.com/en-us/todo/my-day-and-suggestions) · [Things planning and deadlines](https://culturedcode.com/things/support/articles/2803579/)
+
 ## Staff validation protocol for the relevant milestones
 
 Use synthetic tasks and outcome-based instructions. Begin with a small round including an Arabic-first and an English-first colleague and people with little digital confidence. Observe without telling them which control to click; record assistance separately. Keep observations about the interface and aggregate task outcomes.

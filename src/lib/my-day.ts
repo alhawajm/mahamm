@@ -57,6 +57,11 @@ export const myDayDtoSchema = z
     actor: person,
     now: z.iso.datetime(),
     today: taskDateSchema,
+    planPrompt: z
+      .object({ hideAt: z.iso.datetime() })
+      .strict()
+      .nullable()
+      .optional(),
     holidays: z.array(taskDateSchema),
     tasks: z.array(myDayTaskSchema),
     people: z.array(person),
