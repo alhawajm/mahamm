@@ -123,22 +123,18 @@ describe("Team read-only HTTP boundaries", () => {
 
   beforeEach(() => {
     mocks.actor.mockReset().mockResolvedValue(actor);
-    mocks.directory
-      .mockReset()
-      .mockResolvedValue({
-        ...base,
-        people: [{ ...person, counts: null, inProgress: [] }],
-      });
-    mocks.person
-      .mockReset()
-      .mockResolvedValue({
-        ...base,
-        person,
-        counts: null,
-        inProgress: [],
-        todayTasks: [],
-        weekTasks: [],
-      });
+    mocks.directory.mockReset().mockResolvedValue({
+      ...base,
+      people: [{ ...person, counts: null, inProgress: [] }],
+    });
+    mocks.person.mockReset().mockResolvedValue({
+      ...base,
+      person,
+      counts: null,
+      inProgress: [],
+      todayTasks: [],
+      weekTasks: [],
+    });
   });
 
   test("passes only the authenticated actor, route target, and clock to scoped readers", async () => {
