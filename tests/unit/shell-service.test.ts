@@ -49,7 +49,7 @@ describe("read-only shell summaries", () => {
           {
             OR: [{ isPrivate: false }, { isPrivate: true, ownerId: actor.id }],
           },
-          { ownerId: actor.id, acceptance: "PENDING" },
+          { ownerId: actor.id, acceptance: "PENDING", status: "TODO" },
         ],
       },
     });
