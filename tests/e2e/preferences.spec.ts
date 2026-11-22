@@ -1,5 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import ar from "../../messages/ar.json" with { type: "json" };
+import en from "../../messages/en.json" with { type: "json" };
 
 type Locale = "en" | "ar";
 type Theme = "SYSTEM" | "LIGHT" | "DARK";
@@ -336,7 +338,7 @@ for (const locale of ["en", "ar"] as const) {
   });
 }
 
-test("wordmarks follow appearance without mirroring the brand", async ({
+test("Mahamm branding follows appearance and language without mirroring the artwork", async ({
   baseURL,
   context,
   page,
@@ -346,16 +348,47 @@ test("wordmarks follow appearance without mirroring the brand", async ({
   ]);
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/sign-in");
-  await expect(page.locator(".brand-wordmark--light")).toBeVisible();
-  await expect(page.locator(".brand-wordmark--dark")).toBeHidden();
-  await page.locator("#preference-language").selectOption("ar");
+  const brand = page.locator("[data-mahamm-brand]:visible");
+  async function layers() {
+    await expect(brand).toHaveCount(1);
+    return brand.evaluate((element) =>
+      [...element.children].map((layer) => {
+        const css = getComputedStyle(layer);
+        const rect = layer.getBoundingClientRect();
+        return {
+          mask: css.maskImage,
+          ink: css.backgroundColor,
+          orientation:
+            css.transform === "none"
+              ? 1
+              : new DOMMatrixReadOnly(css.transform).a,
+          scale: css.scale === "none" ? 1 : Number.parseFloat(css.scale),
+          x: rect.x,
+          width: rect.width,
+        };
+      }),
+    );
+  }
+  await expect(brand).toHaveAccessibleName(en.App.brand);
+  const light = await layers();
+  expect(light).toHaveLength(2);
+  expect(light[0].mask).toContain("/brand/mahamm-mark.png");
+  expect(light[1].mask).toContain("/brand/mahamm-wordmark-en.png");
   await page.emulateMedia({ colorScheme: "dark" });
-  const wordmark = page.locator(".brand-wordmark--dark");
-  await expect(wordmark).toBeVisible();
-  await expect(page.locator(".brand-wordmark--light")).toBeHidden();
-  const orientation = await wordmark.evaluate((element) => {
-    const transform = getComputedStyle(element).transform;
-    return transform === "none" ? 1 : new DOMMatrixReadOnly(transform).a;
-  });
-  expect(orientation).toBeGreaterThan(0);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const dark = await layers();
+  expect(dark.map(({ mask }) => mask)).toEqual(light.map(({ mask }) => mask));
+  expect(dark.map(({ ink }) => ink)).not.toEqual(light.map(({ ink }) => ink));
+
+  await page.locator("#preference-language").selectOption("ar");
+  await expect(brand).toHaveAccessibleName(ar.App.brand);
+  await expect(brand).toHaveAttribute("dir", "rtl");
+  const rtl = await layers();
+  expect(rtl[0].mask).toBe(dark[0].mask);
+  expect(rtl[1].mask).toContain("/brand/mahamm-wordmark-ar.png");
+  expect(rtl[0].x).toBeGreaterThanOrEqual(rtl[1].x + rtl[1].width);
+  for (const layer of rtl) {
+    expect(layer.orientation).toBeGreaterThan(0);
+    expect(layer.scale).toBeGreaterThan(0);
+  }
 });

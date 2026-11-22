@@ -26,13 +26,28 @@ for (const locale of ["en", "ar"] as const) {
         locale === "ar" ? "rtl" : "ltr",
       );
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-        messages.App.name,
-      );
-      await expect(page.getByText(messages.App.description)).toBeVisible();
       await expect(
-        page.getByRole("img", { name: messages.App.brand }),
+        page.getByRole("heading", {
+          name: messages.App.name,
+          level: 1,
+          exact: true,
+        }),
       ).toBeVisible();
+      await expect(page.getByText(messages.App.description)).toBeVisible();
+      const mark = page.locator("[data-mahamm-brand]:visible");
+      await expect(mark).toHaveCount(1);
+      await expect(mark).toHaveRole("img");
+      await expect(mark).toHaveAccessibleName(messages.App.brand);
+      await expect(mark).not.toHaveAttribute("data-compact", "true");
+      for (const path of [
+        "/brand/mahamm-mark.png",
+        `/brand/mahamm-wordmark-${locale}.png`,
+        "/icons/icon-192.png",
+      ]) {
+        const asset = await page.request.get(path);
+        expect(asset.status()).toBe(200);
+        expect(asset.headers()["content-type"]).toContain("image/png");
+      }
       await expect(page.locator("#preference-language")).toHaveValue(locale);
       await expect(page.locator("#preference-theme")).toHaveCount(0);
       await expect(
