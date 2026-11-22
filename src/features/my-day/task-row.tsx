@@ -200,6 +200,7 @@ export function DayTaskRow({
   };
   const actions = taskCommands(task);
   const waiting = section === "waiting";
+  const plannedToday = section === "overdue" && task.plannedDate === day.today;
   const targets = actions.flatMap((action) => {
     const value = targetStatus[action];
     return value ? [value] : [];
@@ -266,9 +267,7 @@ export function DayTaskRow({
             </span>
           )}
           <RelativeDue day={day} task={task} />
-          {section === "overdue" && task.plannedDate === day.today && (
-            <span>{plan("plannedToday")}</span>
-          )}
+          {plannedToday && <span>{plan("plannedToday")}</span>}
           {task.rolloverCount > 0 && (
             <span title={t("rollover", { count: task.rolloverCount })}>
               <DirectionalIcon size={14} name="redo" />
