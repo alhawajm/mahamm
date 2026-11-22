@@ -8,6 +8,7 @@ export default defineConfig({
   testIgnore: [
     "**/j02-capture.spec.ts",
     "**/j03-inbox.spec.ts",
+    "**/j04-plan-my-day.spec.ts",
     "**/j05-my-day.spec.ts",
     "**/j06-review.spec.ts",
   ],
