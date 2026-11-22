@@ -83,7 +83,7 @@ Shortcuts never fire while typing in a field. Shortcut letters are the same in A
 - **Layout:** list of request cards, newest first, "From Chairman" requests pinned top. Card: requester avatar + name, relative time, title, project chip, suggested date, my load this week. Buttons: **Accept** (primary), Decline, more menu (Merge, Ask).
 - **Accept:** opens a compact date picker pre-filled with suggested date (or end of week). One tap confirms.
 - **Decline:** sheet with reason chips (Not mine / No capacity / Need more info / Other) + optional text. Required reason.
-- **Tabs:** *For me* (default) · *Sent by me* (requests I made, their state: Pending / Accepted / Declined).
+- **Tabs:** *For me* (default) · *Sent by me* (requests attributed to or recorded by me, with their status and the receiver's response). Clarifications appear on the request. Declined requests offer Reassign, Do it myself, and Drop. Closed requests show the recorded merge or cancellation outcome.
 - **States:** empty → "Inbox zero. Nothing waiting for you." (calm illustration).
 
 ## S06 · Plan my day (sheet)

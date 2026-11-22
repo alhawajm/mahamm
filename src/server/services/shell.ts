@@ -46,7 +46,7 @@ export async function readShellData(
       where: {
         AND: [
           visibleTasksWhere(actor),
-          { ownerId: actor.id, acceptance: "PENDING" },
+          { ownerId: actor.id, acceptance: "PENDING", status: "TODO" },
         ],
       },
     }),

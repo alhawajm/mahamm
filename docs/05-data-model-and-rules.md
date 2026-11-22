@@ -280,10 +280,14 @@ Storage implementation (P0-02): all instant fields use PostgreSQL `timestamptz(3
 - Decision D-40: managers, executives and admins share the same explicit "assign directly" permission. Ordinary capture remains an Inbox request for every role; direct assignment requires a due date, notifies the receiver and appears ACCEPTED. Pending executive requests retain their marker and first-in-Inbox ordering.
 - **Accept:** requires a `dueDate` (pre-filled with suggestion or `endOfWorkWeek(today)`); `acceptance = ACCEPTED`; notify requester.
 - **Decline:** requires `declineReason` (+ note if OTHER); `acceptance = DECLINED`; task returns to the requester's *Sent by me* tab where they can **reassign** (new PENDING to another person), **do it myself** (owner = requester, ACCEPTED), or **drop**.
-- **Merge:** pick an existing open task; this task → DROPPED with `duplicateOfId`, requester added as helper on the target; notify requester.
+- **Merge:** pick any visible, open, accepted shared task under D-69. This request becomes DROPPED with `duplicateOfId` and the requester becomes a helper on the target. Ordinary edit permission on the target still applies to other changes.
 - **Ask:** adds a comment; stays PENDING; notify requester.
 - D-54: the creator or requester may cancel a PENDING or DECLINED request by dropping it with a reason. This cancellation does not accept the request or permit work before acceptance.
 - PENDING tasks do **not** appear in the receiver's My Day, Team view counts, overdue rules, rollover, or stats. They appear only in the Inbox and the requester's *Sent by me*.
+
+P1-04 reads open pending requests for the receiver and sent requests for their requester or creator. The sender can see a recorded acceptance date, decline reason, merge, cancellation, or clarification thread. Only the receiver can answer an open pending request. After a question, the requester can reply while the request remains pending. Reassignment preserves the task and history, clears its decline fields, and creates a new pending assignment to another active person. Only a question from the current assignment enables Reply. Taking a declined request requires a due date and makes the requester its owner. Cancellation retains the original acceptance value and ends the request as DROPPED.
+
+Request actions and their audit entries commit together. Clarifications append comments with an assignment counter in the activity metadata so a previous assignment cannot enable replies in a later one. Inbox counts exclude closed pending rows. Request outcomes are visible in the Inbox, with notification delivery scheduled for P1-10 and later.
 
 ### 5.3 Self-created tasks
 - `ownerId = creatorId` → ACCEPTED immediately. If no date given: `dueDate = endOfWorkWeek(today)`.

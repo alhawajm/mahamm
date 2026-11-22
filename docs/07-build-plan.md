@@ -119,8 +119,8 @@ The [foundation review pack](phase-0-review.md) provides one simple preview, eig
 - Implementation/checkpoints: [capture validation](p1-03b-validation.md); [PR23](https://github.com/alhawajm/mahamm/pull/23) holds the final CI/release handoff after P1-03a/PR22.
 
 **P1-04 · Inbox**
-- S05 For me / Sent by me; Accept (date), Decline (reason), Merge, Ask; executive marker and sort; PENDING excluded from other views.
-- **Done when:** e2e J3 all four branches in en + ar; requester sees outcome; integration tests for acceptance rules `05` §5.2.
+- S05 For me / Sent by me. Accept (date), Decline (reason), Merge (D-69), Ask and reply. Executive requests are listed first. Pending work is excluded from accepted work views. Requesters can recover a declined request or cancel an unaccepted request as documented in `05` §5.2 and D-54.
+- **Done when:** J3 covers all four branches and requester outcomes in en and ar, including keyboard checks and light/dark snapshots. Real PostgreSQL integration tests cover the acceptance rules in `05` §5.2. Notification delivery follows in its scheduled milestones.
 
 **P1-05 · My Day & task row**
 - S03 sections and ordering; task row per `04` §6; status cycle on icon, full menu on long-press/right-click; phone swipe actions (mirrored in RTL); skeletons and empty/all-done states.

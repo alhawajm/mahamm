@@ -661,6 +661,15 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
         ["/stats", "stats"],
       ] as const) {
         await page.goto(route);
+        if (key === "inbox") {
+          await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+            messages.Inbox.title,
+          );
+          await expect(
+            page.getByRole("tab", { name: messages.Inbox.forMe, exact: true }),
+          ).toHaveAttribute("aria-selected", "true");
+          continue;
+        }
         if (key === "projects") {
           await expect(page.locator("#projects-heading")).toHaveText(
             messages.Projects.title,

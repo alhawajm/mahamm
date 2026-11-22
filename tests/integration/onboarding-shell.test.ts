@@ -215,6 +215,15 @@ describe("shell count and project privacy on real PostgreSQL", () => {
               acceptance: "DECLINED",
               isPrivate: false,
             },
+            {
+              id: "shell-self-cancelled",
+              ownerId: self.id,
+              creatorId: other.id,
+              requesterId: other.id,
+              acceptance: "PENDING",
+              status: "DROPPED" as const,
+              isPrivate: false,
+            },
           ].map((row) => ({
             ...row,
             acceptance: row.acceptance as "PENDING" | "ACCEPTED" | "DECLINED",

@@ -33,6 +33,8 @@ export type Action =
   | "task.transition"
   | "task.review"
   | "task.cancel"
+  | "task.answerRequest"
+  | "task.manageRequest"
   | "project.read"
   | "project.create"
   | "project.edit"
@@ -188,6 +190,10 @@ export function can(
         visibleTask(actor, resource) &&
         (resource.creatorId === actor.id || resource.requesterId === actor.id)
       );
+    case "task.answerRequest":
+      return visibleTask(actor, resource) && resource.ownerId === actor.id;
+    case "task.manageRequest":
+      return visibleTask(actor, resource) && resource.requesterId === actor.id;
     case "project.edit":
     case "project.archive":
     case "project.delete":

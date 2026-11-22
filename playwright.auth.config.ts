@@ -28,7 +28,13 @@ const baseURL = "http://localhost:3104";
 
 export default defineConfig({
   testDir: "./tests",
-  testMatch: ["auth/**/*.spec.ts", "e2e/j02-capture.spec.ts"],
+  testMatch: [
+    "auth/**/*.spec.ts",
+    "e2e/j02-capture.spec.ts",
+    "e2e/j03-inbox.spec.ts",
+  ],
+  snapshotPathTemplate:
+    "{testDir}/{testFileDir}/{testFileName}-snapshots/{arg}{ext}",
   fullyParallel: false,
   workers: 1,
   retries: 0,
