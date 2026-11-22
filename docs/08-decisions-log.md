@@ -76,6 +76,8 @@ Every product or technical decision that shapes the build. When something change
 
 | D-68 | 2026-11-15 | **P1-03b connects the existing shell to one shared, in-memory capture draft.** Show optional details progressively; preserve explicit-ID choices and make inferred tokens reversible. Save and Undo reconcile actor-scoped project rows, then refetch authoritative summaries. Retry retains the original submission snapshot while later draft edits remain intact. | Implements S04/J2 and D-67 without adding a screen, dependency or direct-assignment control. Phone capture stays open for consecutive tasks; Undo stays within the modal's accessible focus scope. Welcome and basic capture shortcuts now focus working controls. Reload-safe offline storage remains P2-06. Verification is recorded separately; this entry is not a staff usability or native Arabic approval claim. | Active |
 
+| D-69 | 2026-11-22 | **The receiver can merge a duplicate request into any visible, open, accepted shared task.** The owner explicitly chose to include a colleague's view-only tasks. Merge drops the duplicate, links the target and adds the requester as a helper. | The merge command applies only to an open request for the current receiver. It preserves the target's owner, deadline, status and ordinary edit permissions. Private tasks are excluded. | Active |
+
 ## Open questions (current defaults in brackets)
 
 | ID | Question | Owner | Default until answered |

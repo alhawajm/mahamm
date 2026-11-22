@@ -5,7 +5,7 @@ const baseURL = "http://127.0.0.1:3000";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testIgnore: "**/j02-capture.spec.ts",
+  testIgnore: ["**/j02-capture.spec.ts", "**/j03-inbox.spec.ts"],
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,

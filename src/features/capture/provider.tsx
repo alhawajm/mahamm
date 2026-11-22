@@ -27,6 +27,7 @@ import {
 } from "../../lib/capture/draft";
 import { prepareCaptureSubmission } from "../../lib/capture/submission";
 import type { CaptureContext } from "../../lib/capture/types";
+import { inboxKey } from "../../lib/inbox-key";
 import {
   taskDtoSchema,
   taskIdentifierSchema,
@@ -254,6 +255,7 @@ export function CaptureProvider({
     setProblem(null);
   }
   async function refresh() {
+    void client.invalidateQueries({ queryKey: inboxKey(actorId) });
     await Promise.allSettled([
       client.invalidateQueries({ queryKey: projectCacheKey(actorId) }),
       client.invalidateQueries({ queryKey: captureKey(actorId) }),

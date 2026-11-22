@@ -120,7 +120,6 @@ export function ShellNavigation({
   const [pinsOpen, setPinsOpen] = useState(true);
   const [moreOpen, setMoreOpen] = useState(false);
   const pinsId = useId();
-  const badgeId = useId();
   const elevated =
     user.role === "MANAGER" ||
     user.role === "EXECUTIVE" ||
@@ -150,15 +149,18 @@ export function ShellNavigation({
     settings,
   ];
 
-  function badge(
-    key: NavigationItem["key"],
-    location: "sidebar" | "bottom" = "sidebar",
-  ) {
+  function badge(key: NavigationItem["key"]) {
     return key === "inbox" && inboxCount > 0 ? (
-      <bdi id={`${badgeId}-${location}`} className={styles.badge}>
-        {number.format(inboxCount)}
-      </bdi>
+      <bdi className={styles.badge}>{number.format(inboxCount)}</bdi>
     ) : null;
+  }
+
+  function navigationName(key: NavigationItem["key"], badgeFirst = false) {
+    if (key !== "inbox" || inboxCount <= 0) return t(key);
+    return t(badgeFirst ? "inboxBadgeFirst" : "inboxBadgeLast", {
+      count: inboxCount,
+      number: number.format(inboxCount),
+    });
   }
 
   function link(item: NavigationItem, inSheet = false) {
@@ -174,16 +176,11 @@ export function ShellNavigation({
             ? "page"
             : undefined
         }
-        aria-label={t(item.key)}
-        aria-describedby={
-          item.key === "inbox" && inboxCount > 0
-            ? `${badgeId}-sidebar`
-            : undefined
-        }
+        aria-label={navigationName(item.key)}
         onClick={inSheet ? () => setMoreOpen(false) : undefined}
       >
         <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-        <span className={styles.navLabel}>{t(item.key)}</span>
+        <span className={styles.navLabel}>{t(item.key)} </span>
         {badge(item.key)}
       </Link>
     );
@@ -303,19 +300,14 @@ export function ShellNavigation({
               key={item.key}
               href={item.href}
               className={styles.bottomItem}
-              aria-label={t(item.key)}
+              aria-label={navigationName(item.key, true)}
               aria-current={selected(pathname, item.href) ? "page" : undefined}
-              aria-describedby={
-                item.key === "inbox" && inboxCount > 0
-                  ? `${badgeId}-bottom`
-                  : undefined
-              }
             >
               <span className={styles.bottomIcon}>
                 <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-                {badge(item.key, "bottom")}
+                {badge(item.key)}
               </span>
-              <span>{t(item.key)}</span>
+              <span> {t(item.key)}</span>
             </Link>
           );
         })}

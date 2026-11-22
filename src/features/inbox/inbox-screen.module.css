@@ -1,0 +1,262 @@
+﻿.screen {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+.screen h1 {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: var(--leading-tight);
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.tab {
+  min-block-size: var(--touch-min);
+  padding-inline: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+.tab:hover {
+  background: var(--color-hover);
+}
+.tab[data-state="active"] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-soft-text);
+}
+.panel {
+  margin-block-start: var(--space-4);
+  border-radius: var(--radius-lg);
+}
+.workload {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+.cards,
+.thread {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cards,
+.card,
+.cardBody {
+  display: grid;
+  min-inline-size: 0;
+}
+.cards {
+  gap: var(--space-3);
+}
+.card,
+.cardBody {
+  gap: var(--space-2);
+}
+.identity,
+.meta,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.identity,
+.meta,
+.thread {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+.person {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+.identity time,
+.thread time {
+  color: var(--color-text-subtle);
+}
+.chairman,
+.outcome,
+.date,
+.project {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.chairman,
+.outcome {
+  max-inline-size: 100%;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+}
+.chairman {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-soft-text);
+}
+.outcome[data-outcome="ACCEPTED"] {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+.outcome[data-outcome="DECLINED"] {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+.chairman svg,
+.outcome svg,
+.date svg,
+.project svg {
+  flex-shrink: 0;
+}
+.cardTitle {
+  margin: 0;
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+.project > bdi,
+.outcomeDetail {
+  overflow-wrap: anywhere;
+}
+.outcomeDetail,
+.outcomeDetail > p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+.actions {
+  gap: var(--space-1);
+  align-self: start;
+  justify-self: start;
+}
+.more > span {
+  padding-inline: 0;
+}
+.menu {
+  z-index: 50;
+  min-inline-size: 10rem;
+  max-inline-size: calc(100vw - var(--space-8));
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-2);
+}
+.menuItem {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--touch-min);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-sm);
+  outline: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.menuItem[data-highlighted] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-soft-text);
+}
+.thread {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--space-2);
+  margin-block-start: var(--space-1);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--color-border);
+}
+.thread li {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.threadAuthor {
+  color: var(--color-text);
+  margin-inline-end: var(--space-2);
+  font-weight: var(--weight-medium);
+}
+.thread p {
+  margin: 0;
+  color: var(--color-text);
+  white-space: pre-wrap;
+}
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+.dateFields {
+  display: grid;
+  gap: var(--space-2);
+}
+.dateFields p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+}
+.reasonChoices [role="radiogroup"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.reasonChoices label {
+  padding-inline: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+.reasonChoices label:has([data-state="checked"]) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.reasonChoices label > button {
+  flex-shrink: 0;
+}
+.problem,
+.offline,
+.noOptions {
+  margin: 0;
+}
+.problem {
+  color: var(--color-danger);
+}
+.offline,
+.noOptions {
+  color: var(--color-text-muted);
+}
+.readProblem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+@media (min-width: 48rem) {
+  .screen h1 {
+    font-size: var(--text-xl);
+  }
+  .card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-4);
+  }
+  .actions {
+    justify-self: end;
+  }
+}

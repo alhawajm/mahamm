@@ -81,6 +81,14 @@ Targeted desk research read **two primary pages** and screened **20 unique URL s
 
 [P1-03b validation](p1-03b-validation.md) records the observed 2,420-test/55-file checkpoint and passing static/contrast evidence, while explicitly leaving final FIFO integration/type/browser/build/CI checks pending. The first core matrix passed all four phone locale/theme combinations and failed all four desktop cases with a background context request error after teardown; its cause is not yet established as a UI assertion defect. The repeat/full 24-case run, including 16 focused journeys, remains pending. No clean complete runtime matrix, completed selected visual review, native Arabic approval, staff study or full Figma completion is claimed at this checkpoint. P1-03a is merged through PR22; the parent still requires B's verified handoff.
 
+### P1-04 Inbox
+
+Staff need to decide what to do with a request and see what happened to requests they sent. The two Inbox tabs give those jobs a stable home. Each incoming card leads with Accept and a suggested date. Decline offers a short list of reasons, with a required note for Other. Merge and Ask sit in the More menu, while replies stay with the request.
+
+The two panels share an already loaded dataset, so arrow-key focus can activate each tab immediately. The More menu uses a menu button with keyboard activation and focus return. The date and decline sheets reuse the app's existing controls. [W3C tabs pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/) · [W3C menu button pattern](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/)
+
+The first review follows J3 with separate receiver and requester sessions in English and Arabic. Staff observation and native Arabic review are separate follow-ups.
+
 ## Staff validation protocol for the relevant milestones
 
 Use synthetic tasks and outcome-based instructions. Begin with a small round including an Arabic-first and an English-first colleague and people with little digital confidence. Observe without telling them which control to click; record assistance separately. Keep observations about the interface and aggregate task outcomes.
