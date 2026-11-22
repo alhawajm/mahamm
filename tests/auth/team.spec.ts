@@ -627,18 +627,25 @@ test.describe("P1-08 Team", () => {
           active: false,
         },
       });
+      const missingId = `${fixture}missing`;
       await expectMissing(
         context.request,
         inactive.id,
-        `${fixture}missing`,
+        missingId,
         (id) => `${api}/${id}`,
       );
       await expectMissing(
         context.request,
         privateIds[0],
-        `${fixture}missing`,
+        missingId,
         (id) => `/api/tasks/${id}/detail`,
       );
+      for (const id of [inactive.id, missingId]) {
+        const response = await context.request.get(`${directoryPath}/${id}`, {
+          headers,
+        });
+        expect(response.status()).toBe(404);
+      }
 
       await openDirectory(page, managerWidth);
       await expectCardOrder(
@@ -698,7 +705,10 @@ test.describe("P1-08 Team", () => {
             exact: true,
           }),
         ).toBeEnabled();
-        await page.keyboard.press("Escape");
+        await expect(page.getByRole("menu")).toHaveCount(0);
+        await panel
+          .getByRole("button", { name: messages.TaskDetail.back, exact: true })
+          .press("Enter");
         await expect(panel).toHaveCount(0);
         await expect(page).toHaveURL(new URL(personPath, fixtureOrigin).href);
         await expect(active).toHaveCount(0);
