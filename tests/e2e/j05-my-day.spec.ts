@@ -1,10 +1,8 @@
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
-import { PrismaPg } from "@prisma/adapter-pg";
 import {
   expect,
   test,
-  type APIRequestContext,
   type BrowserContext,
   type CDPSession,
   type Locator,
@@ -14,20 +12,21 @@ import ar from "../../messages/ar.json" with { type: "json" };
 import en from "../../messages/en.json" with { type: "json" };
 import { seedDatabase } from "../../prisma/seed";
 import { SEED_IDS, SEED_REFERENCE_ISO } from "../../prisma/seed-data";
-import {
-  PrismaClient,
-  type Prisma,
-  type User,
-} from "../../src/generated/prisma/client";
+import type { Prisma, User } from "../../src/generated/prisma/client";
 import { fixedClock, systemClock } from "../../src/lib/clock";
+import { taskDtoSchema } from "../../src/lib/tasks";
 import {
   addCalendarDays,
   calendarDateToStorage,
   todayInBusinessTz,
 } from "../../src/lib/time";
 import { getMyDay } from "../../src/server/services/my-day";
+import {
+  browserTaskDatabase,
+  fixtureOrigin as origin,
+  signInTaskPersona as signIn,
+} from "../helpers/task-detail-browser";
 
-const origin = "http://localhost:3104";
 const endpoint = "/api/my-day";
 const prefix = `j05-${randomUUID()}-`;
 const instant = new Date(SEED_REFERENCE_ISO);
@@ -37,31 +36,7 @@ type Locale = "en" | "ar";
 type Persona = "sara" | "layla";
 type Theme = "LIGHT" | "DARK";
 
-function requireTestDatabase() {
-  const connection = process.env.TEST_DATABASE_URL;
-  if (connection) {
-    try {
-      const url = new URL(connection);
-      if (
-        ["postgres:", "postgresql:"].includes(url.protocol) &&
-        decodeURIComponent(url.pathname.slice(1)).endsWith("_test")
-      )
-        return connection;
-    } catch {
-      // Never disclose the fixture database connection string.
-    }
-  }
-  throw new Error("J5 requires a dedicated PostgreSQL _test database.");
-}
-
-const database = new PrismaClient({
-  adapter: new PrismaPg({
-    connectionString: requireTestDatabase(),
-    connectionTimeoutMillis: 5_000,
-  }),
-  log: [],
-  errorFormat: "minimal",
-});
+const database = browserTaskDatabase("J5");
 const preferenceSelect = {
   locale: true,
   theme: true,
@@ -69,41 +44,6 @@ const preferenceSelect = {
 } as const;
 let originalPreferences: Pick<User, keyof typeof preferenceSelect | "id">[] =
   [];
-
-async function signIn(request: APIRequestContext, persona: Persona) {
-  try {
-    const response = await request.get("/api/auth/csrf");
-    if (response.status() !== 200) throw new Error();
-    const csrf: unknown = await response.json();
-    if (
-      !csrf ||
-      typeof csrf !== "object" ||
-      !("csrfToken" in csrf) ||
-      typeof csrf.csrfToken !== "string" ||
-      !csrf.csrfToken
-    )
-      throw new Error();
-    const callback = await request.post("/api/auth/callback/test-persona", {
-      headers: { Origin: origin, "X-Auth-Return-Redirect": "1" },
-      form: { persona, csrfToken: csrf.csrfToken, callbackUrl: origin },
-      maxRedirects: 0,
-    });
-    if (callback.status() >= 500) throw new Error();
-    const result: unknown = await callback.json();
-    if (
-      !result ||
-      typeof result !== "object" ||
-      !("url" in result) ||
-      typeof result.url !== "string"
-    )
-      throw new Error();
-    const destination = new URL(result.url, origin);
-    if (destination.origin !== origin || destination.searchParams.has("error"))
-      throw new Error();
-  } catch {
-    throw new Error("The isolated J5 test persona could not sign in.");
-  }
-}
 
 function task(
   title: string,
@@ -185,12 +125,16 @@ async function expectWrite(
   pathname: string,
   method: "POST" | "PATCH",
   action: () => Promise<void>,
+  expectedStatus = 200,
 ) {
-  const [response] = await Promise.all([
-    waitForWrite(page, pathname, method),
-    action(),
-  ]);
-  expect(response.status()).toBe(200);
+  return test.step(`${method} ${pathname}`, async () => {
+    const [response] = await Promise.all([
+      waitForWrite(page, pathname, method),
+      action(),
+    ]);
+    expect(response.status()).toBe(expectedStatus);
+    return response;
+  });
 }
 
 function waitForWrite(page: Page, pathname: string, method: "POST" | "PATCH") {
@@ -287,6 +231,8 @@ test.describe("J5 My Day", () => {
       const methodOptions = { headers: { Origin: origin } };
       const statuses = await Promise.all([
         context.request.get(endpoint),
+        context.request.get(`/tasks/${SEED_IDS.tasks.privateSara}`),
+        context.request.get(`/api/tasks/${SEED_IDS.tasks.privateSara}/detail`),
         context.request.post(`/api/tasks/${prefix}missing/status`, {
           ...methodOptions,
           data: { action: "START" },
@@ -295,13 +241,35 @@ test.describe("J5 My Day", () => {
           ...methodOptions,
           data: { dueDate: fixedToday },
         }),
+        context.request.post(`/api/tasks/${prefix}missing/checklist`, {
+          ...methodOptions,
+          data: { action: "ADD", text: "Warm checklist" },
+        }),
+        context.request.post(`/api/tasks/${prefix}missing/comments`, {
+          ...methodOptions,
+          data: { body: "Warm comment" },
+        }),
+        context.request.post(`/api/tasks/${prefix}missing/block`, {
+          ...methodOptions,
+          data: { action: "BLOCK", reason: "Warm workflow" },
+        }),
+        context.request.post("/api/tasks", { ...methodOptions, data: {} }),
       ])
         .then((responses) => responses.map((response) => response.status()))
         .catch(() => {
           throw new Error("Could not warm the isolated J5 routes.");
         });
-      expect(statuses).toEqual([200, 404, 404]);
-      await openDay(await context.newPage());
+      expect(statuses).toEqual([200, 200, 200, 404, 404, 404, 404, 404, 400]);
+      const warmPage = await context.newPage();
+      await freezeDay(warmPage, "sara");
+      await openDay(warmPage);
+      await expect(
+        warmPage.locator("[data-my-day] > header time"),
+      ).toHaveAttribute("datetime", fixedToday);
+      await titleButton(row(warmPage, SEED_IDS.tasks.review)).click();
+      await expect(warmPage.locator("[data-task-detail]")).toBeVisible({
+        timeout: 30_000,
+      });
     } finally {
       await context.close();
     }
@@ -310,7 +278,14 @@ test.describe("J5 My Day", () => {
   test.afterEach(async ({ page }) => {
     await page.unrouteAll({ behavior: "ignoreErrors" });
     // Clean up only J5-owned tasks. Activity remains append-only.
-    await database.task.deleteMany({ where: { id: { startsWith: prefix } } });
+    await database.notification.deleteMany({
+      where: { taskId: { startsWith: prefix } },
+    });
+    await database.task.deleteMany({
+      where: {
+        OR: [{ id: { startsWith: prefix } }, { title: { startsWith: prefix } }],
+      },
+    });
   });
 
   test.afterAll(async () => {
@@ -350,6 +325,7 @@ test.describe("J5 My Day", () => {
       await page.setViewportSize({ width: 1440, height: 1000 });
       await openDay(page);
       await expect(firstTitle).toBeVisible();
+      await expect(firstTitle).toHaveAttribute("href", `/tasks/${first.id}`);
       await firstRow
         .getByRole("button", { name: statuses.TODO, exact: true })
         .click({ button: "right" });
@@ -368,6 +344,7 @@ test.describe("J5 My Day", () => {
       await physicalKey(secondTitle, "k", locale);
       await expect(firstTitle).toBeFocused();
       await firstTitle.press("Enter");
+      await expect(page).toHaveURL(origin + `/tasks/${first.id}`);
       const detail = page.getByRole("dialog", {
         name: first.title,
         exact: true,
@@ -375,6 +352,7 @@ test.describe("J5 My Day", () => {
       await expect(detail).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(detail).toHaveCount(0);
+      await expect(page).toHaveURL(origin + "/");
       await expect(firstTitle).toBeFocused();
 
       const capture = page.locator("#capture-input-desktop");
@@ -609,6 +587,429 @@ test.describe("J5 My Day", () => {
       }
     });
 
+    test(`${locale}: task detail edits, orders checklist items, and keeps the conversation`, async ({
+      context,
+      page,
+    }) => {
+      const copy = messages.TaskDetail;
+      const due = addCalendarDays(todayInBusinessTz(systemClock.now()), 2);
+      const fixture = await task("Prepare the event pack", "sara", due, {
+        status: "IN_PROGRESS",
+        startedAt: instant,
+      });
+      const path = `/tasks/${fixture.id}`;
+      const api = `/api${path}`;
+      await database.checklistItem.create({
+        data: { taskId: fixture.id, text: "Check the brief", sortKey: "a0" },
+      });
+      await setSession(context, "sara", locale, "LIGHT");
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      expect((await page.goto(path))?.status()).toBe(200);
+      const detail = page.locator("[data-task-detail]");
+      await expect(detail.getByRole("heading", { level: 1 })).toHaveText(
+        fixture.title,
+      );
+
+      await detail
+        .getByRole("button", { name: copy.editTitle, exact: true })
+        .click();
+      const title = detail.getByRole("textbox", {
+        name: copy.title,
+        exact: true,
+      });
+      await expect(title).toBeFocused();
+      await title.fill("Prepare the final event pack");
+      await expectWrite(page, api, "PATCH", () =>
+        detail.getByRole("button", { name: copy.save, exact: true }).click(),
+      );
+      await expect(detail.getByRole("heading", { level: 1 })).toHaveText(
+        "Prepare the final event pack",
+      );
+
+      await detail
+        .getByRole("button", { name: copy.editProperties, exact: true })
+        .click();
+      const properties = page.getByRole("dialog", {
+        name: copy.editProperties,
+        exact: true,
+      });
+      await properties
+        .getByRole("combobox", { name: copy.priority, exact: true })
+        .click();
+      await page
+        .getByRole("option", { name: copy.priorities.HIGH, exact: true })
+        .click();
+      await expectWrite(page, api, "PATCH", () =>
+        properties
+          .getByRole("button", { name: copy.save, exact: true })
+          .click(),
+      );
+      await expect(properties).toHaveCount(0);
+      await expect(detail.locator('[data-priority="HIGH"]')).toHaveText(
+        copy.priorities.HIGH,
+      );
+
+      await detail
+        .getByRole("button", { name: copy.addDescription, exact: true })
+        .click();
+      const description =
+        "**Final brief** and *venue notes*\n\n- Read the map\n\n[Schedule](https://example.com/) [Untrusted](javascript:void%280%29)\n\n<img src=x onerror=void(0)>";
+      await detail
+        .getByRole("textbox", { name: copy.description, exact: true })
+        .fill(description);
+      await expectWrite(page, api, "PATCH", () =>
+        detail.getByRole("button", { name: copy.save, exact: true }).click(),
+      );
+      await expect(
+        detail.locator("strong").filter({ hasText: "Final brief" }),
+      ).toBeVisible();
+      await expect(
+        detail.getByRole("link", { name: "Schedule", exact: true }),
+      ).toHaveAttribute("href", "https://example.com/");
+      await expect(
+        detail.getByRole("link", { name: "Untrusted", exact: true }),
+      ).toHaveCount(0);
+      await expect(detail.locator('img[src="x"]')).toHaveCount(0);
+
+      const checklist = detail.getByRole("region", {
+        name: copy.checklist.title,
+        exact: true,
+      });
+      const items = checklist.getByRole("listitem");
+      const brief = checklist.getByRole("checkbox", {
+        name: "Check the brief",
+        exact: true,
+      });
+      await expectWrite(page, `${api}/checklist`, "POST", () => brief.click());
+      await expect(brief).toBeChecked();
+      const itemInput = checklist.getByRole("textbox", {
+        name: copy.checklist.newItem,
+        exact: true,
+      });
+      await itemInput.fill("Confirm the venue");
+      await test.step("Add a checklist item from the keyboard", async () => {
+        await expect(
+          checklist.getByRole("button", {
+            name: copy.checklist.add,
+            exact: true,
+          }),
+        ).toBeEnabled();
+        await expectWrite(page, `${api}/checklist`, "POST", () =>
+          itemInput.press("Enter"),
+        );
+      });
+      await expect(items).toHaveText(["Check the brief", "Confirm the venue"]);
+      await expect(checklist.getByRole("progressbar")).toHaveAttribute(
+        "aria-valuenow",
+        "1",
+      );
+      const handle = checklist.getByRole("button", {
+        name: copy.checklist.dragItem.replace("{item}", "Check the brief"),
+        exact: true,
+      });
+      await test.step("Reorder the checklist with the keyboard", async () => {
+        const live = checklist.getByRole("status");
+        const position = (number: number) =>
+          copy.checklist.dragPosition
+            .replace("{item}", "Check the brief")
+            .replace("{position}", String(number))
+            .replace("{count}", "2");
+        await expect(handle).toBeEnabled();
+        await handle.press("Space");
+        await expect(handle).toHaveAttribute("aria-pressed", "true");
+        await expect(live).toHaveText(position(1));
+        await page.keyboard.press("ArrowDown");
+        await expect(live).toHaveText(position(2));
+        await expectWrite(page, `${api}/checklist`, "POST", () =>
+          page.keyboard.press("Space"),
+        );
+      });
+      await expect(items).toHaveText(["Confirm the venue", "Check the brief"]);
+      const firstGrip = items.first().getByRole("button", {
+        name: copy.checklist.dragItem.replace("{item}", "Confirm the venue"),
+        exact: true,
+      });
+      await test.step("Reorder the checklist with a pointer drag", async () => {
+        await expect(firstGrip).toBeEnabled();
+        await firstGrip.scrollIntoViewIfNeeded();
+        const from = await firstGrip.boundingBox();
+        const to = await items.last().boundingBox();
+        if (!from || !to)
+          throw new Error("Checklist drag targets have no bounds.");
+        const x = from.x + from.width / 2;
+        await expectWrite(page, `${api}/checklist`, "POST", async () => {
+          await page.mouse.move(x, from.y + from.height / 2);
+          await page.mouse.down();
+          await page.mouse.move(x, to.y + to.height / 2, { steps: 12 });
+          await page.mouse.up();
+        });
+      });
+      await expect(items).toHaveText(["Check the brief", "Confirm the venue"]);
+      await checklist
+        .getByRole("button", { name: copy.checklist.reorder, exact: true })
+        .click();
+      await expectWrite(page, `${api}/checklist`, "POST", () =>
+        items
+          .last()
+          .getByRole("button", { name: copy.checklist.moveUp, exact: true })
+          .click(),
+      );
+      await expect(items).toHaveText(["Confirm the venue", "Check the brief"]);
+
+      const layla = locale === "ar" ? "ليلى" : "Layla";
+      await detail.getByRole("button", { name: statuses.menu }).click();
+      await page
+        .getByRole("menuitem", {
+          name: messages.MyDay.action.BLOCK,
+          exact: true,
+        })
+        .click();
+      const block = page.getByRole("dialog", {
+        name: messages.MyDay.action.BLOCK,
+        exact: true,
+      });
+      const reason = block.getByRole("textbox", {
+        name: messages.MyDay.dialogs.reason,
+        exact: true,
+      });
+      await reason.fill("Waiting for venue details @Lay");
+      await page.getByRole("option", { name: layla, exact: true }).click();
+      await expectWrite(page, `${api}/block`, "POST", () =>
+        block
+          .getByRole("button", {
+            name: messages.MyDay.action.BLOCK,
+            exact: true,
+          })
+          .click(),
+      );
+      await expect(block).toHaveCount(0);
+      await expect(detail.locator('[data-tone="blocked"]')).toContainText(
+        `Waiting for venue details @${layla}`,
+      );
+      const blocked = await database.activity.findFirst({
+        where: { taskId: fixture.id, type: "BLOCKED" },
+        select: { data: true },
+      });
+      expect(blocked?.data).toMatchObject({ mentionIds: [users.layla] });
+      const unblock = detail.getByRole("button", {
+        name: messages.MyDay.action.UNBLOCK,
+        exact: true,
+      });
+      await expectWrite(page, `${api}/block`, "POST", () => unblock.click());
+      await expect(detail.locator('[data-tone="blocked"]')).toHaveCount(0);
+
+      const activity = detail.getByRole("region", {
+        name: copy.activity.title,
+        exact: true,
+      });
+      const comment = activity.getByRole("textbox", {
+        name: copy.activity.comment,
+        exact: true,
+      });
+      const post = activity.getByRole("button", {
+        name: copy.activity.post,
+        exact: true,
+      });
+      await comment.fill("**Venue confirmed** @Lay");
+      await expect(
+        page.getByRole("option", { name: layla, exact: true }),
+      ).toBeVisible();
+      await comment.press("ArrowDown");
+      await comment.press("Enter");
+      const commentText = `**Venue confirmed** @${layla} `;
+      await expect(comment).toHaveValue(commentText);
+      await page.route(`**${api}/comments`, (route) =>
+        route.fulfill({ status: 503 }),
+      );
+      await expectWrite(
+        page,
+        `${api}/comments`,
+        "POST",
+        () => post.click(),
+        503,
+      );
+      await expect(activity.getByRole("alert")).toHaveText(
+        messages.MyDay.couldNotSave,
+      );
+      await expect(comment).toHaveValue(commentText);
+      await page.unroute(`**${api}/comments`);
+      await context.setOffline(true);
+      try {
+        await expect(post).toBeDisabled();
+        await expect(comment).toHaveValue(commentText);
+      } finally {
+        await context.setOffline(false);
+      }
+      await expectWrite(
+        page,
+        `${api}/comments`,
+        "POST",
+        () => post.click(),
+        201,
+      );
+      const commentCard = activity
+        .getByRole("article")
+        .filter({ hasText: "Venue confirmed" });
+      await expect(commentCard.locator("strong")).toHaveText("Venue confirmed");
+      await expect(comment).toHaveValue("");
+      const event = activity
+        .getByRole("listitem")
+        .filter({ hasText: copy.activity.events.UNBLOCKED });
+      await expect(event).toBeVisible();
+      const eventSize = await event.evaluate((element) =>
+        parseFloat(getComputedStyle(element).fontSize),
+      );
+      const commentSize = await commentCard
+        .locator("strong")
+        .evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+      expect(commentSize).toBeGreaterThan(eventSize);
+      expect(
+        await database.notification.count({
+          where: { taskId: fixture.id, userId: users.layla, type: "MENTIONED" },
+        }),
+      ).toBe(1);
+
+      await expectWrite(page, `${api}/status`, "POST", () =>
+        detail
+          .getByRole("button", {
+            name: messages.MyDay.action.COMPLETE,
+            exact: true,
+          })
+          .click(),
+      );
+      await expect(detail.locator('[data-tone="done"]')).toBeVisible();
+      expect(
+        await database.task.count({
+          where: { id: fixture.id, status: "DONE" },
+        }),
+      ).toBe(1);
+    });
+
+    test(`${locale}: phone opens full-screen, duplicates with a fresh date, and protects personal work`, async ({
+      browser,
+      context,
+      page,
+    }) => {
+      const copy = messages.TaskDetail;
+      const today = todayInBusinessTz(systemClock.now());
+      const due = addCalendarDays(today, 3);
+      const fixture = await task("File the signed invitation", "sara", due, {
+        isPrivate: true,
+        plannedDate: calendarDateToStorage(today),
+        description: "Record the signed copy",
+      });
+      await database.checklistItem.create({
+        data: {
+          taskId: fixture.id,
+          text: "Save the event file",
+          done: true,
+          sortKey: "a0",
+        },
+      });
+      await setSession(context, "sara", locale, "DARK");
+      await page.setViewportSize({ width: 375, height: 844 });
+      await openDay(page);
+      const title = titleButton(row(page, fixture.id));
+      await expect(title).toHaveAttribute("href", `/tasks/${fixture.id}`);
+      await title.click();
+      await expect(page).toHaveURL(new RegExp(`/tasks/${fixture.id}$`));
+      const modal = page.getByRole("dialog", {
+        name: fixture.title,
+        exact: true,
+      });
+      await expect(modal).toBeVisible();
+      const bounds = await modal.boundingBox();
+      expect(bounds && Math.round(bounds.width)).toBe(375);
+      await expect(
+        modal.getByRole("button", { name: copy.back, exact: true }),
+      ).toBeVisible();
+      const comment = modal.getByRole("textbox", {
+        name: copy.activity.comment,
+        exact: true,
+      });
+      await comment.fill("Personal note @Lay");
+      await expect(modal.getByRole("listbox")).toHaveCount(0);
+      const forged = await context.request.post(
+        `/api/tasks/${fixture.id}/comments`,
+        {
+          headers: { Origin: origin },
+          data: { body: "Personal note", mentionIds: [users.layla] },
+        },
+      );
+      expect(forged.status()).toBe(400);
+      expect(
+        await database.notification.count({
+          where: { taskId: fixture.id, type: "MENTIONED" },
+        }),
+      ).toBe(0);
+
+      await modal.getByRole("button", { name: copy.more, exact: true }).click();
+      await page
+        .getByRole("menuitem", { name: copy.duplicate, exact: true })
+        .click();
+      const draft = page.getByRole("dialog", {
+        name: copy.duplicateDraft.title,
+        exact: true,
+      });
+      await expect(draft).toBeVisible();
+      const create = draft.getByRole("button", {
+        name: copy.duplicateDraft.create,
+        exact: true,
+      });
+      await expect(create).toBeDisabled();
+      const duplicateTitle = `${prefix}${locale}-copy`;
+      await draft
+        .getByRole("textbox", { name: copy.title, exact: true })
+        .fill(duplicateTitle);
+      await draft
+        .getByRole("button", { name: new RegExp(`^${copy.dueDate}`) })
+        .click();
+      await page
+        .getByRole("button", { name: messages.Ui.date.tomorrow, exact: true })
+        .click();
+      const response = await expectWrite(
+        page,
+        "/api/tasks",
+        "POST",
+        () => create.click(),
+        201,
+      );
+      const duplicated = taskDtoSchema.parse(await response.json());
+      await expect(draft).toHaveCount(0);
+      expect(duplicated).toMatchObject({
+        title: duplicateTitle,
+        status: "TODO",
+        acceptance: "ACCEPTED",
+        isPrivate: true,
+        dueDate: addCalendarDays(today, 1),
+        ownerId: users.sara,
+        description: "Record the signed copy",
+      });
+      expect(
+        await database.checklistItem.findMany({
+          where: { taskId: duplicated.id },
+          select: { text: true, done: true },
+        }),
+      ).toEqual([{ text: "Save the event file", done: false }]);
+
+      await modal.getByRole("button", { name: copy.back, exact: true }).click();
+      await expect(page).toHaveURL(origin + "/");
+      const outsider = await browser.newContext({ baseURL: origin });
+      try {
+        await signIn(outsider.request, "layla");
+        const responses = await Promise.all([
+          outsider.request.get(`/tasks/${fixture.id}`),
+          outsider.request.get(`/tasks/${prefix}missing`),
+          outsider.request.get(`/api/tasks/${fixture.id}/detail`),
+        ]);
+        expect(responses.map((result) => result.status())).toEqual([
+          404, 404, 404,
+        ]);
+      } finally {
+        await outsider.close();
+      }
+    });
+
     test(`${locale}: empty, offline, retry and all-done states use the current work`, async ({
       context,
       page,
@@ -659,6 +1060,120 @@ test.describe("J5 My Day", () => {
 
     for (const theme of ["LIGHT", "DARK"] as const) {
       for (const width of [375, 1440]) {
+        test(`${locale}/${theme}/${width}: task detail appearance and accessibility`, async ({
+          context,
+          page,
+        }) => {
+          const title =
+            locale === "ar" ? "مراجعة موجز الفعالية" : "Review the event brief";
+          const fixture = await task(title, "sara", fixedToday, {
+            plannedDate: calendarDateToStorage(fixedToday),
+            description:
+              locale === "ar"
+                ? "راجع **قائمة الضيوف** قبل إرسال الدعوات."
+                : "Check the **guest list** before sending the invitations.",
+            projectId: SEED_IDS.projects.gala,
+          });
+          await database.checklistItem.createMany({
+            data: [
+              {
+                taskId: fixture.id,
+                text:
+                  locale === "ar"
+                    ? "تأكيد موعد الفعالية"
+                    : "Confirm the event date",
+                done: true,
+                sortKey: "a0",
+              },
+              {
+                taskId: fixture.id,
+                text:
+                  locale === "ar"
+                    ? "مراجعة أسماء الضيوف"
+                    : "Check the guest names",
+                sortKey: "a1",
+              },
+            ],
+          });
+          await database.activity.create({
+            data: {
+              taskId: fixture.id,
+              actorId: users.sara,
+              type: "CREATED",
+              createdAt: instant,
+            },
+          });
+          await database.comment.create({
+            data: {
+              taskId: fixture.id,
+              authorId: users.layla,
+              createdAt: instant,
+              body:
+                locale === "ar"
+                  ? "تم تأكيد موعد الفعالية."
+                  : "The event date is confirmed.",
+            },
+          });
+          await setSession(context, "sara", locale, theme);
+          await page.setViewportSize({
+            width,
+            height: width === 375 ? 844 : 1000,
+          });
+          if (width === 1440) {
+            await freezeDay(page, "sara");
+            await openDay(page);
+            await expect(
+              page.locator("[data-my-day] > header time"),
+            ).toHaveAttribute("datetime", fixedToday);
+            await titleButton(row(page, fixture.id)).click();
+            await expect(
+              page.getByRole("dialog", { name: title, exact: true }),
+            ).toBeVisible();
+          } else {
+            expect((await page.goto(`/tasks/${fixture.id}`))?.status()).toBe(
+              200,
+            );
+          }
+          const detail = page.locator("[data-task-detail]");
+          await expect(detail.getByRole("heading", { level: 1 })).toHaveText(
+            title,
+          );
+          await expect(detail.getByRole("progressbar")).toHaveAttribute(
+            "aria-valuenow",
+            "1",
+          );
+          await expect(
+            detail
+              .getByRole("region", {
+                name: messages.TaskDetail.activity.title,
+                exact: true,
+              })
+              .getByRole("article"),
+          ).toHaveCount(1);
+          const violations = (await new AxeBuilder({ page }).analyze())
+            .violations;
+          expect(
+            violations.filter(
+              ({ impact }) => impact === "serious" || impact === "critical",
+            ),
+          ).toEqual([]);
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          ).toBe(true);
+          await expect(
+            page.locator("nextjs-portal").getByText(/\bIssues?\b/),
+          ).toHaveCount(0);
+          await expect(page).toHaveScreenshot(
+            `task-detail-${locale}-${theme.toLowerCase()}-${width}.png`,
+            {
+              animations: "disabled",
+              maxDiffPixelRatio: 0.015,
+            },
+          );
+        });
+
         test(`${locale}/${theme}/${width}: My Day order, accessibility and appearance`, async ({
           context,
           page,

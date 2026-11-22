@@ -151,6 +151,7 @@ export function DetailChecklist({
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
+      scrollBehavior: "auto",
     }),
   );
   const ids = items.map(({ id }) => id);
