@@ -195,6 +195,7 @@ async function projection(request: APIRequestContext) {
     await directoryResponse.json(),
   );
   const person = teamPersonDtoSchema.parse(await personResponse.json());
+  expect(person).not.toHaveProperty("counts");
   const serialized = JSON.stringify({ directory, person });
   return {
     directory,
@@ -440,13 +441,11 @@ test.describe("P1-08 Team", () => {
           projection(context.request),
           projection(self.request),
         ]);
-        expect(member.person.counts).toBeNull();
         expect(
           member.directory.people
             .filter(({ counts }) => counts !== null)
             .map(({ id }) => id),
         ).toEqual([users.ali]);
-        expect(personal.person.counts).toEqual(expectedCounts);
         expect(
           personal.directory.people.find(({ id }) => id === subject)?.counts,
         ).toEqual(expectedCounts);
@@ -540,12 +539,14 @@ test.describe("P1-08 Team", () => {
         const selfCard = cardFor(selfPage, subject);
         await expect(visibleCounts(selfCard)).toBeVisible();
         await personLink(selfCard).press("Enter");
-        await expect(visibleCounts(personView(selfPage))).toBeVisible();
+        const selfDetail = personView(selfPage);
+        await expect(selfDetail).toBeVisible();
+        await expect(visibleCounts(selfDetail)).toHaveCount(0);
         for (const id of privateIds)
-          await expect(taskLink(personView(selfPage), id)).toHaveCount(0);
+          await expect(taskLink(selfDetail, id)).toHaveCount(0);
 
         if (locale === "en") {
-          const active = taskLink(personView(selfPage), shared.current.id);
+          const active = taskLink(selfDetail, shared.current.id);
           await active.press("Enter");
           const panel = selfPage.getByRole("dialog", {
             name: shared.current.title,
@@ -590,7 +591,9 @@ test.describe("P1-08 Team", () => {
           await expect(active).toHaveCount(0);
           const refreshed = await projection(self.request);
           expect(refreshed.includesTask(shared.current.id)).toBe(false);
-          expect(refreshed.person.counts).toEqual({
+          expect(
+            refreshed.directory.people.find(({ id }) => id === subject)?.counts,
+          ).toEqual({
             ...expectedCounts,
             planned: 1,
           });
@@ -607,7 +610,6 @@ test.describe("P1-08 Team", () => {
       const shared = await sharedWork(locale);
       await setSession(context, "layla", locale, managerTheme);
       const manager = await projection(context.request);
-      expect(manager.person.counts).toEqual(expectedCounts);
       expect(
         manager.directory.people.find(({ id }) => id === subject)?.counts,
       ).toEqual(expectedCounts);
@@ -655,7 +657,7 @@ test.describe("P1-08 Team", () => {
       await expect(
         detail.getByRole("heading", { name: ownerName, exact: true, level: 1 }),
       ).toBeVisible();
-      await expect(visibleCounts(detail)).toBeVisible();
+      await expect(visibleCounts(detail)).toHaveCount(0);
       await checkAccessibility(page, locale, managerTheme);
       for (const id of privateIds)
         await expect(taskLink(detail, id)).toHaveCount(0);
