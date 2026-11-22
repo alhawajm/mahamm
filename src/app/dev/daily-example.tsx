@@ -55,7 +55,7 @@ export function DailyExample() {
 
   return (
     <main className={styles.daily}>
-      <BrandWordmark alt={brand("brand")} priority />
+      <BrandWordmark alt={brand("brand")} />
       <header className={styles.header}>
         <div>
           <p className={styles.date}>{t("preview.date")}</p>

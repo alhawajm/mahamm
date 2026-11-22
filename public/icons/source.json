@@ -1,6 +1,6 @@
 {
-  "source": "design/brand/raedat-app-icon.svg",
-  "sourceSha256": "a508c10a46841f887c38f39f3129b57523c03897aff41636c91b762dc796fa6a",
+  "source": "design/brand/mahamm-identity.json",
+  "sourceSha256": "cafa5eac271bab635cb08ca86043234924490333000e6b959a4fbd2bf1159e77",
   "tokensSource": "design/tokens.css",
   "colors": {
     "themeColor": "#5818D3",
@@ -12,21 +12,11 @@
     "backgroundColor": "--color-bg",
     "darkBackgroundColor": "--brand-black"
   },
-  "renderer": {
-    "sharp": "0.35.5",
-    "librsvg": "2.63.2",
-    "libvips": "8.18.7",
-    "png": "1.6.58"
-  },
+  "renderer": "Chromium Canvas 2D",
   "recipe": {
-    "png": {
-      "compressionLevel": 9,
-      "adaptiveFiltering": false,
-      "palette": false
-    },
-    "ordinary": "Render the supplied SVG at the exact output dimensions; retain its transparent corners.",
-    "maskable": "Center an even-sized source artboard no larger than 80% of the canvas on an opaque brand-purple square.",
-    "favicon": "ICO directory containing exact 16/32/48 PNG renders; no timestamps or metadata."
+    "ordinary": "Round purple tile with centered hand-drawn ribbon.",
+    "maskable": "Opaque purple canvas with the ribbon inside the 40% radius safe circle.",
+    "favicon": "ICO with PNG images at 16, 32 and 48 px."
   },
   "files": [
     {
@@ -36,8 +26,8 @@
       "height": 192,
       "purpose": "any",
       "opaque": false,
-      "bytes": 4103,
-      "sha256": "93404a3c7620ac35b025608a7e01d8d29487c7ac984a25c618d9113e5f4f3dac"
+      "bytes": 7246,
+      "sha256": "7f2e2f77a762c907439efed536f2ef5feb3789756f7d519c5be3d43886a616b7"
     },
     {
       "file": "icon-512.png",
@@ -46,8 +36,8 @@
       "height": 512,
       "purpose": "any",
       "opaque": false,
-      "bytes": 13229,
-      "sha256": "23eb79c61fb36c5f6c235270640a326d0d70e1e8f167c3a7ffe04dc5778bb2aa"
+      "bytes": 24449,
+      "sha256": "64c22c590aac65eb6726f31991f65a1adf6469ae05ab9dd64303345760d60c7e"
     },
     {
       "file": "icon-maskable-512.png",
@@ -56,10 +46,8 @@
       "height": 512,
       "purpose": "maskable",
       "opaque": true,
-      "sourceArtboardSize": 408,
-      "padding": 52,
-      "bytes": 6823,
-      "sha256": "8821652b022e832c50f7588aac5a272456f8346b6aa322c4dc2384c0a3db98d7"
+      "bytes": 19178,
+      "sha256": "400fa783e827c72f72a0d8da254171578811c8527559a4d14414a5e63df13897"
     },
     {
       "file": "apple-touch-icon.png",
@@ -68,19 +56,38 @@
       "height": 180,
       "purpose": "apple-touch",
       "opaque": true,
-      "sourceArtboardSize": 144,
-      "padding": 18,
-      "bytes": 2180,
-      "sha256": "af2f353e8146063d5c2690cd47b074b8e60f304e25e6e6f5e7f1d31b5e25c450"
+      "bytes": 5147,
+      "sha256": "84a5e9ba5159d7e986861d80ab25cd5235bbaca2bdb991c9376182b987d65244"
     },
     {
       "file": "favicon.ico",
       "format": "ico",
-      "sizes": [16, 32, 48],
+      "sizes": [
+        16,
+        32,
+        48
+      ],
       "purpose": "favicon",
-      "encoding": "32-bit PNG entries",
-      "bytes": 2350,
-      "sha256": "ae1b13e7ed1e48a6b5975c9732a89574c0388efe3bcd40a7f085dab1d12462da"
+      "opaque": false,
+      "bytes": 3554,
+      "sha256": "6ec7633ba87a31a4d57475c1c72792915cd49c8a063c1b695d77d2b8f5fef4b9"
+    }
+  ],
+  "wordmarkAssets": [
+    {
+      "file": "mahamm-mark.png",
+      "bytes": 16244,
+      "sha256": "f1cdf6722ac4f6d9573232f9c87c62915d3e3575be183b9a649a910615e8638c"
+    },
+    {
+      "file": "mahamm-wordmark-en.png",
+      "bytes": 26229,
+      "sha256": "c4043cf3aeeef5e0a6d0559897468c9ee1a44589ceca15904ae997db5eaa4723"
+    },
+    {
+      "file": "mahamm-wordmark-ar.png",
+      "bytes": 18893,
+      "sha256": "e736ecbc418114e2d28452685744e483b050b770fbb7c1cd4f0492d2df922335"
     }
   ]
 }

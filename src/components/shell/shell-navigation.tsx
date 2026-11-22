@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -114,6 +113,8 @@ export function ShellNavigation({
   accountMenu: ReactNode;
 }) {
   const t = useTranslations("Shell");
+  const app = useTranslations("App");
+  const brandName = app("brand");
   const { preferences } = usePreferences();
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
@@ -190,23 +191,13 @@ export function ShellNavigation({
     <>
       <aside className={styles.sidebar} data-collapsed={collapsed || undefined}>
         <div className={styles.identity}>
-          <Link
-            href="/"
-            className={styles.brandLink}
-            aria-label={t("productName")}
-          >
+          <Link href="/" className={styles.brandLink} aria-label={brandName}>
             <span className={styles.fullBrand}>
-              <BrandWordmark alt={t("brand")} className={styles.wordmark} />
-              <strong>{t("productName")}</strong>
+              <BrandWordmark alt={brandName} />
             </span>
-            <Image
-              className={styles.compactBrand}
-              src="/brand/raedat-app-icon.svg"
-              alt={t("brand")}
-              width={32}
-              height={32}
-              unoptimized
-            />
+            <span className={styles.compactBrand}>
+              <BrandWordmark alt={brandName} compact />
+            </span>
           </Link>
         </div>
         <nav className={styles.navigation} aria-label={t("navigationLabel")}>

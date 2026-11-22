@@ -156,8 +156,6 @@
     }
   },
   "Shell": {
-    "productName": "مهام",
-    "brand": "رائدات",
     "navigationLabel": "التنقّل الرئيسي",
     "inboxBadgeLast": "الوارد {number} · الطلبات المعلّقة",
     "inboxBadgeFirst": "{number} الوارد · الطلبات المعلّقة",
@@ -296,7 +294,7 @@
   "App": {
     "name": "مهام",
     "description": "عمل فريقك، واضح وفي وقته.",
-    "brand": "رائدات"
+    "brand": "مهام"
   },
   "Projects": {
     "title": "المشاريع",

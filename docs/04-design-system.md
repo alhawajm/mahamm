@@ -267,25 +267,19 @@ The app renders `<html lang="ar" dir="rtl">` for Arabic and `<html lang="en" dir
 
 ---
 
-## 12. Brand elements (Raedat)
+## 12. Mahamm identity
 
-Files in `design/brand/` (vector SVGs extracted from the brand guide; replace with master files from the brand designer when available):
+The product lockup combines the folded ribbon and the localized wordform, **Mahamm** or **مهام**, as one brand element (D-73). The opening between the two forms carries the eye from an incoming request through a decision to a finished task. Drawn Latin letters and the Arabic wordform use a similar weight and soft corners. Arabic keeps its natural joins and the final isolated meem. The ribbon keeps its orientation in both directions.
 
-| File | What | Where it's used |
-|---|---|---|
-| `raedat-logo-lockup.svg` | Bilingual wordmark + chevron | Sign-in page, email header (light) |
-| `raedat-wordmark.svg` | Bilingual wordmark, purple | Sidebar top (light theme), onboarding |
-| `raedat-wordmark-white.svg` | Wordmark, white with orange dot | Sidebar top (dark theme), purple surfaces |
-| `raedat-app-icon.svg` | Purple circle + orange chevron (brand favicon) | Favicon, PWA icons (192/512/maskable), apple-touch icon |
-| `raedat-chevron.svg` | Orange chevron | Loading mark, splash, small brand accents |
-| `raedat-contour-orange.svg`, `raedat-contour-purple.svg` | Contour-line style elements | Sign-in background, onboarding, empty states, email header, Review "week complete" screen |
+| Surface | Artwork |
+|---|---|
+| Expanded sidebar, phone header, sign-in, welcome | The localized lockup. The ribbon follows `--color-primary` and the wordform follows `--color-text`. |
+| Compact rail, browser and installed app | The same ribbon, white on Raedat purple. The maskable icon keeps the ribbon inside the safe circle. |
+| Company brand surfaces | The original Raedat assets remain in `design/brand/`. The contour is used at low emphasis on sign-in and onboarding. |
 
-Rules:
-- **Logos never mirror** in RTL and are never recolored beyond the variations in the brand guide (purple, white-on-purple, white-on-black).
-- **The chevron is a brand mark, not an icon.** Never use it as a "next" or navigation arrow (it would point the wrong way in Arabic). Navigation uses Lucide chevrons through `DirectionalIcon`.
-- **Contour elements are for brand surfaces only** (sign-in, onboarding, empty states, emails, celebrations), at low emphasis: a single element, partly cropped off the edge, max ~30% of the area, never behind text or lists on working screens. In dark mode use them at reduced opacity on `--color-bg`.
-- **The texture image** from the brand guide is for print/marketing; don't use it in the app UI (it adds weight and noise to a screen used all day).
-- **App name in the UI:** the sidebar shows the Raedat wordmark with the product name beside it in text (see `08-decisions-log.md` Q-01).
+`design/brand/mahamm-identity.json` holds the ribbon and letterform geometry. Regenerate the transparent masks, favicons and installed-app icons with `node tools/generate-mahamm-brand.mjs` after installing the project's Playwright Chromium. The asset manifest records checksums. At small sizes, check the opening in the mark and the spacing between adjacent letters before using the artwork in the shell.
+
+The identity studies used the practice of building a symbol from a product action and matching the optical weight of two scripts. [Pentagram's Calendly case study](https://www.pentagram.com/work/calendly-2) · [Pentagram's Sharjah case study](https://pentagram.com/work/sharjah-city-brand?rel=discipline&rel-id=1)
 
 ---
 

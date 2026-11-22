@@ -1,39 +1,36 @@
-import Image from "next/image";
+import { useLocale } from "next-intl";
+import styles from "./brand-wordmark.module.css";
 
 export interface BrandWordmarkProps {
   alt: string;
   className?: string;
-  priority?: boolean;
+  compact?: boolean;
 }
 
-/** CSS displays exactly one matching-size variant, including before hydration. */
 export function BrandWordmark({
   alt,
   className,
-  priority = false,
+  compact = false,
 }: BrandWordmarkProps) {
+  const locale = useLocale() === "ar" ? "ar" : "en";
   return (
-    <span className={["brand-wordmark", className].filter(Boolean).join(" ")}>
-      <Image
-        className="brand-wordmark--light"
-        src="/brand/raedat-wordmark.svg"
-        alt={alt}
-        width={125}
-        height={80}
-        priority={priority}
-        fetchPriority={priority ? "high" : undefined}
-        unoptimized
-      />
-      <Image
-        className="brand-wordmark--dark"
-        src="/brand/raedat-wordmark-white.svg"
-        alt={alt}
-        width={125}
-        height={80}
-        priority={priority}
-        fetchPriority={priority ? "high" : undefined}
-        unoptimized
-      />
+    <span
+      role="img"
+      aria-label={alt}
+      lang={locale}
+      dir={locale === "ar" ? "rtl" : "ltr"}
+      data-mahamm-brand=""
+      data-compact={compact || undefined}
+      className={[compact ? styles.compact : styles.lockup, className]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      {!compact && (
+        <>
+          <span aria-hidden="true" className={styles.symbol} />
+          <span aria-hidden="true" className={styles.wordform} />
+        </>
+      )}
     </span>
   );
 }
