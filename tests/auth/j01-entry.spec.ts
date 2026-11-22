@@ -112,7 +112,14 @@ async function expectStep(page: Page, step: number) {
     "data-step",
     String(step),
   );
-  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("");
+  const brand =
+    (await page.locator("html").getAttribute("lang")) === "ar"
+      ? ar.App.brand
+      : en.App.brand;
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+    brand,
+  );
+  await expect(page.locator("[data-mahamm-brand]:visible")).toHaveCount(1);
 }
 
 async function expectAccessible(page: Page, locale: "en" | "ar") {
@@ -614,8 +621,15 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
         name: messages.Shell.more,
         exact: true,
       });
+      const brand = page.locator("[data-mahamm-brand]:visible");
       for (const width of [375, 639, 640, 1023, 1024, 1440]) {
         await page.setViewportSize({ width, height: 1000 });
+        await expect(brand).toHaveCount(1);
+        await expect(brand).toHaveRole("img");
+        await expect(brand).toHaveAccessibleName(messages.App.brand);
+        if (width >= 640 && width < 1024)
+          await expect(brand).toHaveAttribute("data-compact", "true");
+        else await expect(brand).not.toHaveAttribute("data-compact", "true");
         if (width < 640) {
           await expect(sidebar).toBeHidden();
           await expect(more).toBeVisible();
@@ -650,6 +664,12 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
         })
         .click();
       await expect(sidebar).toHaveCSS("width", "64px");
+      await expect(brand).toHaveCount(1);
+      await expect(brand).toHaveAttribute("data-compact", "true");
+      await expect(brand).toHaveCSS(
+        "background-image",
+        /\/icons\/icon-192\.png/,
+      );
       await page
         .getByRole("button", {
           name: messages.Shell.expandSidebar,
@@ -657,6 +677,8 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
         })
         .click();
       await expect(sidebar).toHaveCSS("width", "240px");
+      await expect(brand).toHaveCount(1);
+      await expect(brand).not.toHaveAttribute("data-compact", "true");
       for (const [route, key] of [
         ["/", "myDay"],
         ["/inbox", "inbox"],

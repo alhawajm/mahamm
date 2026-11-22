@@ -24,8 +24,9 @@ export function EntrySurface({
           </div>
         )}
         <header className={styles.brand}>
-          <BrandWordmark alt={t("brand")} priority />
-          <h1>{t("name")}</h1>
+          <h1>
+            <BrandWordmark alt={t("brand")} className={styles.wordmark} />
+          </h1>
           <p>{t("description")}</p>
         </header>
         {children}

@@ -221,23 +221,9 @@
   }
   .sidebar:not([data-collapsed]) .fullBrand {
     display: flex;
-    align-items: center;
-    gap: var(--space-3);
   }
   .sidebar:not([data-collapsed]) .compactBrand {
     display: none;
-  }
-  .wordmark {
-    inline-size: calc(var(--space-16) + var(--space-5));
-    block-size: auto;
-  }
-  .wordmark img {
-    inline-size: 100%;
-    block-size: auto;
-  }
-  .fullBrand strong {
-    font-size: var(--text-md);
-    font-weight: var(--weight-strong);
   }
   .sidebar:not([data-collapsed]) .navLink {
     justify-content: flex-start;

@@ -130,6 +130,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const t = useTranslations("Shell");
+  const app = useTranslations("App");
   const { preferences } = usePreferences();
   useEffect(() => {
     let requested = false;
@@ -193,11 +194,7 @@ export function AppShell({
             <ConnectivityNotice />
             <header className={styles.topbar}>
               <div className={styles.phoneBrand}>
-                <BrandWordmark
-                  alt={t("brand")}
-                  className={styles.phoneWordmark}
-                />
-                <span>{t("productName")}</span>
+                <BrandWordmark alt={app("brand")} />
               </div>
               <div className={styles.captureArea}>
                 <DesktopCapture />

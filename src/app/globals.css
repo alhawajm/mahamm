@@ -227,33 +227,6 @@
   }
 }
 
-.brand-wordmark {
-  display: inline-block;
-  inline-size: 125px;
-  block-size: 80px;
-}
-
-.brand-wordmark--dark {
-  display: none;
-}
-
-:root[data-theme="dark"] .brand-wordmark--light {
-  display: none;
-}
-
-:root[data-theme="dark"] .brand-wordmark--dark {
-  display: block;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .brand-wordmark--light {
-    display: none;
-  }
-  :root:not([data-theme]) .brand-wordmark--dark {
-    display: block;
-  }
-}
-
 .preferences-controls {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

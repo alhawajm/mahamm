@@ -17,7 +17,8 @@ for (const locale of ["en", "ar"] as const) {
       baseURL,
     }, testInfo) => {
       if (!baseURL) throw new Error("An explicit base URL is required.");
-      const t = (locale === "ar" ? ar : en).Ui;
+      const messages = locale === "ar" ? ar : en;
+      const t = messages.Ui;
       await context.addCookies([
         { name: "NEXT_LOCALE", value: locale, url: baseURL },
         { name: "MAHAMM_THEME", value: theme, url: baseURL },
@@ -36,6 +37,9 @@ for (const locale of ["en", "ar"] as const) {
       ).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await expect(page.locator("html")).toHaveAttribute("lang", locale);
+      const brand = page.locator("[data-mahamm-brand]:visible");
+      await expect(brand).toHaveCount(1);
+      await expect(brand).toHaveAccessibleName(messages.App.brand);
       const primary = page.getByRole("button", {
         name: t.content.emptyAction,
         exact: true,

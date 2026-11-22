@@ -47,7 +47,7 @@ Hand-off: share Figma links in the PR description; Codex implements from the Fig
 
 **P0-05 · i18n, fonts, theme**
 - next-intl with locale from profile/cookie; `<html lang dir>`; reuse the checked-in Tajawal (Arabic subset; 400/500/700) + Montserrat (Latin subset; 400/500/600) files through `next/font/local` (D-31), per `04` §3; theme System/Light/Dark with **no flash** (inline script sets `data-theme` before paint); `DirectionalIcon` component.
-- Brand assets wired: favicon and PWA icons generated from `design/brand/raedat-app-icon.svg`; sidebar wordmark swaps to the white variant in dark mode.
+- The D-73 follow-up replaces the shell and entry logo with one localized Mahamm lockup. The compact rail, favicon and PWA icons use the matching folded-ribbon mark. The brand geometry and generation command are in `04` §12.
 - **Done when:** switching language flips layout without reload glitches; in a mixed sentence Arabic letters render in Tajawal and Latin letters/digits in Montserrat; theme persists per user; Lighthouse shows no layout shift from fonts on the shell; a page with mixed Arabic/English user text renders correctly.
 
 **P0-06 · UI kit** (needs D-01; D-43 records the temporary local review path while Figma is capped)

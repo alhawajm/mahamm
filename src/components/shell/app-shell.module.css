@@ -20,19 +20,7 @@
 }
 .phoneBrand {
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
   min-inline-size: 0;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-.phoneWordmark {
-  inline-size: var(--space-12);
-  block-size: auto;
-}
-.phoneWordmark img {
-  inline-size: 100%;
-  block-size: auto;
 }
 .captureArea {
   display: none;

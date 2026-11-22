@@ -84,6 +84,8 @@ Every product or technical decision that shapes the build. When something change
 
 | D-72 | 2026-11-22 | **Duplicate opens a draft with the task title, description and unchecked checklist.** The owner explicitly chose to pick a new due date before creating the copy. | The draft and any existing Capture text are independent. The copy is self-owned and preserves private visibility. It starts a new task and history. | Active |
 
+| D-73 | 2026-11-22 | **Use an original Mahamm product logo with a folded ribbon and one localized wordform.** The owner requested a modern Mahamm identity in place of the company logo beside a separate product label. | The active app surfaces use the same artwork. The compact mark carries into the app and browser icons. The Raedat palette, company identity assets and account copy stay in use where the company is represented. This updates the sidebar treatment in D-22. | Active |
+
 ## Open questions (current defaults in brackets)
 
 | ID | Question | Owner | Default until answered |

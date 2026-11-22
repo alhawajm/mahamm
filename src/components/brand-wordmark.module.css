@@ -1,0 +1,51 @@
+.lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mahamm-logo-gap, var(--space-2));
+  flex: none;
+}
+
+.symbol,
+.wordform {
+  display: block;
+  flex: none;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+.symbol {
+  inline-size: var(--mahamm-logo-mark-size, 1.75rem);
+  aspect-ratio: 104 / 92;
+  background-color: var(--color-primary);
+  mask-image: url("/brand/mahamm-mark.png");
+}
+
+.wordform {
+  block-size: var(--mahamm-logo-name-size, 1.45rem);
+  aspect-ratio: 281 / 61;
+  background-color: var(--color-text);
+  mask-image: url("/brand/mahamm-wordmark-en.png");
+}
+
+.lockup:lang(ar) .wordform {
+  block-size: calc(var(--mahamm-logo-name-size, 1.45rem) * 1.2);
+  aspect-ratio: 161 / 80;
+  mask-image: url("/brand/mahamm-wordmark-ar.png");
+}
+
+.compact {
+  display: block;
+  flex: none;
+  inline-size: var(--mahamm-logo-compact-size, 2rem);
+  aspect-ratio: 1;
+  background: url("/icons/icon-192.png") center / contain no-repeat;
+}
+
+@media (forced-colors: active) {
+  .symbol,
+  .wordform {
+    background-color: CanvasText;
+    forced-color-adjust: none;
+  }
+}

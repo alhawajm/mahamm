@@ -17,8 +17,12 @@ export async function generateMetadata(): Promise<Metadata> {
     description: t("description"),
     icons: {
       icon: [
-        { url: "/icons/favicon.ico", sizes: "16x16 32x32 48x48" },
-        { url: "/brand/raedat-app-icon.svg", type: "image/svg+xml" },
+        {
+          url: "/icons/favicon.ico",
+          sizes: "16x16 32x32 48x48",
+          type: "image/x-icon",
+        },
+        { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       ],
       apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
     },
