@@ -224,8 +224,8 @@ async function openDirectory(page: Page, width: 375 | 1440) {
   expect((await page.goto(directoryPath))?.status()).toBe(200);
 }
 
-function personLink(scope: Locator | Page) {
-  return scope.locator(`[data-team-card][data-person-id="${subject}"]`);
+function personLink(card: Locator) {
+  return card.locator("[data-team-person-open]");
 }
 
 function taskLink(scope: Locator | Page, taskId: string) {
@@ -390,7 +390,7 @@ test.describe("P1-08 Team", () => {
       expect(statuses).toEqual([200, 200, 200, 200]);
       const page = await context.newPage();
       await openDirectory(page, 1440);
-      await personLink(page).click();
+      await personLink(cardFor(page, subject)).click();
       await expect(page).toHaveURL(new URL(personPath, fixtureOrigin).href);
       expect((await page.goto(`${directoryPath}/${users.ali}`))?.status()).toBe(
         200,
@@ -469,12 +469,13 @@ test.describe("P1-08 Team", () => {
           page,
           member.directory.people.map(({ id }) => id),
         );
-        const opener = personLink(directoryView(page));
+        const card = cardFor(page, subject);
+        const opener = personLink(card);
         await expect(opener).toHaveAccessibleName(ownerName);
         await expect(
-          opener.getByText(shared.current.title, { exact: true }),
+          card.getByText(shared.current.title, { exact: true }),
         ).toBeVisible();
-        await expect(visibleCounts(opener)).toHaveCount(0);
+        await expect(visibleCounts(card)).toHaveCount(0);
         await expect(visibleCounts(cardFor(page, users.ali))).toBeVisible();
         await checkAccessibility(page, locale, memberTheme);
 
@@ -536,10 +537,9 @@ test.describe("P1-08 Team", () => {
 
         const selfPage = await self.newPage();
         await openDirectory(selfPage, memberWidth);
-        await expect(
-          visibleCounts(personLink(directoryView(selfPage))),
-        ).toBeVisible();
-        await personLink(directoryView(selfPage)).press("Enter");
+        const selfCard = cardFor(selfPage, subject);
+        await expect(visibleCounts(selfCard)).toBeVisible();
+        await personLink(selfCard).press("Enter");
         await expect(visibleCounts(personView(selfPage))).toBeVisible();
         for (const id of privateIds)
           await expect(taskLink(personView(selfPage), id)).toHaveCount(0);
@@ -643,10 +643,11 @@ test.describe("P1-08 Team", () => {
         page,
         manager.directory.people.map(({ id }) => id),
       );
-      const opener = personLink(directoryView(page));
-      await expect(visibleCounts(opener)).toBeVisible();
+      const card = cardFor(page, subject);
+      const opener = personLink(card);
+      await expect(visibleCounts(card)).toBeVisible();
       await expect(
-        opener.getByText(shared.current.title, { exact: true }),
+        card.getByText(shared.current.title, { exact: true }),
       ).toBeVisible();
       await checkAccessibility(page, locale, managerTheme);
       await opener.press("Enter");
