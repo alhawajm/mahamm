@@ -12,6 +12,7 @@ import { inboxKey } from "../../lib/inbox-key";
 import { myDayKey } from "../../lib/my-day-key";
 import { taskDtoSchema, type TaskDto } from "../../lib/tasks";
 import { lockProjectCache, projectCacheKey } from "../projects/cache";
+import { teamKey } from "../team/cache";
 
 class InboxApiError extends Error {
   constructor(readonly status: number) {
@@ -161,6 +162,7 @@ export function useInboxAction(actorId: string) {
       });
       void client.invalidateQueries({ queryKey: ["capture-context", actorId] });
       void client.invalidateQueries({ queryKey: myDayKey(actorId) });
+      void client.invalidateQueries({ queryKey: teamKey(actorId) });
       router.refresh();
     },
     onSettled: () => {

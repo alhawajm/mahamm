@@ -13,6 +13,7 @@ import { myDayKey } from "../../lib/my-day-key";
 import { inboxKey } from "../../lib/inbox-key";
 import { MyDayApiError, taskApiError } from "../my-day/data";
 import { lockProjectCache, projectCacheKey } from "../projects/cache";
+import { teamKey } from "../team/cache";
 
 export type DayPlanDraft = Omit<DayPlanInput, "submissionId">;
 export type DayPlanProblem =
@@ -121,6 +122,7 @@ export function useDayPlanWrite(actorId: string) {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: inboxKey(actorId) });
       void client.invalidateQueries({ queryKey: ["capture-context", actorId] });
+      void client.invalidateQueries({ queryKey: teamKey(actorId) });
       void lockProjectCache(client).then(async (release) => {
         try {
           await client.invalidateQueries({

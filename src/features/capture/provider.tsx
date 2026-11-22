@@ -37,6 +37,7 @@ import {
   type TaskDto,
 } from "../../lib/tasks";
 import { todayInBusinessTz } from "../../lib/time";
+import { teamKey } from "../team/cache";
 import {
   lockProjectCache,
   projectCacheKey,
@@ -260,6 +261,7 @@ export function CaptureProvider({
     void client.invalidateQueries({ queryKey: inboxKey(actorId) });
     void client.invalidateQueries({ queryKey: myDayKey(actorId) });
     void client.invalidateQueries({ queryKey: dayPlanKey(actorId) });
+    void client.invalidateQueries({ queryKey: teamKey(actorId) });
     await Promise.allSettled([
       client.invalidateQueries({ queryKey: projectCacheKey(actorId) }),
       client.invalidateQueries({ queryKey: captureKey(actorId) }),

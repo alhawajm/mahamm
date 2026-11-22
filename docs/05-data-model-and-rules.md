@@ -301,6 +301,10 @@ Request actions and their audit entries commit together. Clarifications append c
 - A task planned for a past date and still open simply shows in Overdue (if past due) or This week; `plannedDate` is not auto-moved.
 - "You usually finish N": the median count of completed self-owned tasks over up to 20 fully elapsed Bahrain working days after onboarding, including working days with zero completions. Weekends, holidays and the current day are excluded. The forecast is hidden until there are 10 working days of history.
 
+**Team (D-75).** Select accepted shared work before projecting task rows, counts, or directory order. The viewer can see counts for themselves and, if they are a manager, executive or admin, for others. Today's count is the number of shared tasks currently in the person's declared Bahrain plan. The completed count is the subset completed during that Bahrain date. Count blocked and overdue among open shared work. Management can see people with any shared blocker first. All members' directory order is alphabetical so ranking does not disclose hidden indicators.
+
+The Team person page puts each task in the first matching section: current in-progress work, declared plan for today, or remaining open work with a due date between today and the end of the Bahrain work week. Keep the planned-today label on in-progress work already in that plan. The current-start label uses the most recent status change into In Progress, with first start as a fallback for older tasks.
+
 ### 5.5 WIP soft limit
 - Starting a task when the owner already has `wip.softLimit` tasks IN_PROGRESS shows a non-blocking prompt: "You have 3 tasks in progress. Start this one anyway?" with options *Start anyway* · *Pause one* (pick one to move back to TODO).
 
