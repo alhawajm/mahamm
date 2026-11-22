@@ -565,6 +565,25 @@
     "retry": "Retry",
     "offline": "Reconnect to respond to requests."
   },
+  "Team": {
+    "title": "Team",
+    "person": "Team member",
+    "back": "Back to Team",
+    "now": "Now",
+    "since": "Since <time></time>",
+    "noCurrent": "Nothing in progress",
+    "todayProgress": "Today {done} of {planned}",
+    "noPlan": "No plan today",
+    "blockedCount": "{number} blocked",
+    "overdueCount": "{number} overdue",
+    "loading": "Loading team",
+    "unavailable": "This work is no longer available.",
+    "offlineCached": "Showing the last loaded work.",
+    "offline": "Reconnect to see your team.",
+    "loadError": "Couldn’t load the team’s work.",
+    "emptyTeam": "No team members to show.",
+    "emptyWork": "No shared tasks to show."
+  },
   "MyDay": {
     "greeting": "Hello, <name></name>",
     "review": "Waiting for your review",

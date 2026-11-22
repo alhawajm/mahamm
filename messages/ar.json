@@ -565,6 +565,25 @@
     "retry": "إعادة المحاولة",
     "offline": "أعد الاتصال للرد على الطلبات."
   },
+  "Team": {
+    "title": "الفريق",
+    "person": "عضو الفريق",
+    "back": "العودة إلى الفريق",
+    "now": "الآن",
+    "since": "منذ <time></time>",
+    "noCurrent": "لا توجد مهام قيد التنفيذ",
+    "todayProgress": "اليوم {done} من {planned}",
+    "noPlan": "لا توجد خطة لليوم",
+    "blockedCount": "{number} متوقفة",
+    "overdueCount": "{number} متأخرة",
+    "loading": "جارٍ تحميل الفريق",
+    "unavailable": "هذا العمل لم يعد متاحًا.",
+    "offlineCached": "يُعرض آخر عمل تم تحميله.",
+    "offline": "أعد الاتصال لعرض الفريق.",
+    "loadError": "تعذّر تحميل عمل الفريق.",
+    "emptyTeam": "لا يوجد أعضاء لعرضهم.",
+    "emptyWork": "لا توجد مهام مشتركة لعرضها."
+  },
   "MyDay": {
     "greeting": "مرحبًا، <name></name>",
     "review": "بانتظار مراجعتك",
