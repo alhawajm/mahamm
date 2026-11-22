@@ -63,6 +63,16 @@ export function isOpenTeamTask(status: TeamTask["status"]): boolean {
   return status !== "DONE" && status !== "DROPPED";
 }
 
+export function isTeamTaskOverdue(
+  task: Pick<TeamTask, "status" | "dueDate" | "dueTime">,
+  today: string,
+  now: Date,
+): boolean {
+  if (!isOpenTeamTask(task.status) || task.dueDate === null) return false;
+  if (task.dueDate !== today) return task.dueDate < today;
+  return deadlineInstant(task.dueDate, task.dueTime) < now;
+}
+
 type CountableWork = Pick<
   TeamTask,
   "status" | "dueDate" | "dueTime" | "isBlocked"
@@ -89,8 +99,7 @@ export function countTeamWork(
     }
     if (isOpenTeamTask(task.status)) {
       if (task.isBlocked) result.blocked++;
-      if (task.dueDate && deadlineInstant(task.dueDate, task.dueTime) < now)
-        result.overdue++;
+      if (isTeamTaskOverdue(task, today, now)) result.overdue++;
     }
   }
   return result;

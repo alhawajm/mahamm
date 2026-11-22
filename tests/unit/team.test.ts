@@ -4,6 +4,7 @@ import { GET as personGet } from "../../src/app/api/team/[userId]/route";
 import { systemClock } from "../../src/lib/clock";
 import {
   countTeamWork,
+  isTeamTaskOverdue,
   sortTeamCards,
   type TeamCard,
 } from "../../src/lib/team";
@@ -65,6 +66,23 @@ test("counts only completed declared work today while retaining closed plan memb
       now,
     ),
   ).toEqual({ planned: 3, done: 1, blocked: 2, overdue: 2 });
+});
+
+test("counts a historical missed date without constructing a nonexistent Bahrain instant", () => {
+  const task = {
+    status: "TODO",
+    dueTime: "00:00",
+    isBlocked: false,
+    plannedDate: null,
+    completedAt: null,
+  } as const;
+  const late = { ...task, dueDate: "1920-01-01" };
+  const later = { ...task, dueDate: "2026-10-29" };
+  expect(countTeamWork([late, later], now).overdue).toBe(1);
+  expect(isTeamTaskOverdue({ ...task, dueDate: null }, today, now)).toBe(false);
+  expect(isTeamTaskOverdue({ ...late, status: "DONE" }, today, now)).toBe(
+    false,
+  );
 });
 
 test("sorts in the viewer locale and never treats hidden counts as ordering signals", () => {

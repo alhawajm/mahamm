@@ -295,6 +295,7 @@ Request actions and their audit entries commit together. Clarifications append c
 
 ### 5.4 Planning (My Day)
 - Planning sets `plannedDate = today` on chosen tasks and creates `DayPlan(userId, today)`.
+- A handover clears the previous owner's planned date in the same transaction so the recipient can choose their own plan. Team checks the latest dated planning event, when available, to exclude older handovers that still carry the previous owner's selection.
 - D-74: an overdue Today choice preserves the original due date and time and includes the task in the draft. Start my day applies all overdue decisions and planning selections in one transaction. An overdue task planned today keeps its original deadline and appears in Overdue with a Planned today label.
 - The prompt appears on a Bahrain working morning before `plan.cardHideAt` and before that person has saved a plan. An open draft for the same date can finish after the cutoff. A stale task revision or a competing plan requires fresh context before another save. Exact retries are idempotent.
 - D-70: Today includes open owned work planned for today or due today. Review and Overdue take precedence. Show accepted work only, and restrict private work to its owner.

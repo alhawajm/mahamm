@@ -345,7 +345,9 @@ export function useTaskDetailWrite(actorId: string, id: string) {
           previous &&
           !previous.isPrivate &&
           (reply.kind === "DELETED" ||
-            (reply.kind === "TASK" && reply.task.isPrivate));
+            (reply.kind === "TASK" &&
+              (reply.task.isPrivate ||
+                reply.task.ownerId !== previous.ownerId)));
         refreshRelated(
           client,
           actorId,

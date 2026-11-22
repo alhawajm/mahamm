@@ -13,7 +13,7 @@ import {
 import { Button } from "../../components/ui/controls";
 import type { Role } from "../../generated/prisma/client";
 import {
-  isOpenTeamTask,
+  isTeamTaskOverdue,
   type TeamCard,
   type TeamCounts,
   type TeamDirectoryDto,
@@ -22,11 +22,7 @@ import {
   type TeamPersonDto,
   type TeamTask,
 } from "../../lib/team";
-import {
-  BUSINESS_TZ,
-  deadlineInstant,
-  todayInBusinessTz,
-} from "../../lib/time";
+import { BUSINESS_TZ, todayInBusinessTz } from "../../lib/time";
 import { formatDate } from "../my-day/task-row";
 import { useTeamDirectory, useTeamPerson } from "./data";
 import styles from "./team-screen.module.css";
@@ -301,12 +297,7 @@ function PersonTask({
   const id = useId();
   const current = "since" in task;
   const completed = task.status === "DONE";
-  const overdue =
-    isOpenTeamTask(task.status) &&
-    Boolean(
-      task.dueDate &&
-      deadlineInstant(task.dueDate, task.dueTime) < new Date(now),
-    );
+  const overdue = !current && isTeamTaskOverdue(task, today, new Date(now));
   const due = task.dueDate;
   const hasMeta = current
     ? Boolean(task.since || task.plannedToday || task.isBlocked)
