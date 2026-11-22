@@ -122,52 +122,49 @@ function TeamPersonCard({
 }) {
   const t = useTranslations("Team");
   const locale = useLocale();
-  const nameId = useId();
   return (
-    <li>
-      <Link
-        href={`/team/${encodeURIComponent(person.id)}`}
-        prefetch={false}
-        className={styles.cardLink}
-        aria-labelledby={nameId}
-        data-team-card=""
-        data-person-id={person.id}
-      >
-        <Card className={styles.card}>
-          <div className={styles.cardHeader}>
-            <PersonAvatar person={person} />
-            <div className={styles.identity}>
-              <h2 id={nameId}>
+    <li data-team-card="" data-person-id={person.id}>
+      <Card className={styles.card}>
+        <div className={styles.cardHeader}>
+          <PersonAvatar person={person} />
+          <div className={styles.identity}>
+            <h2>
+              <Link
+                href={`/team/${encodeURIComponent(person.id)}`}
+                prefetch={false}
+                className={styles.cardLink}
+                data-team-person-open=""
+              >
                 <bdi dir="auto">{displayName(person, locale)}</bdi>
-              </h2>
-              <Department department={person.department} />
-            </div>
-            <DirectionalIcon name="chevron-right" size={16} />
+              </Link>
+            </h2>
+            <Department department={person.department} />
           </div>
-          <div className={styles.now}>
-            <p className={styles.label}>{t("now")}</p>
-            {person.inProgress.length ? (
-              <ul className={styles.nowList}>
-                {person.inProgress.map((task) => (
-                  <li key={task.id} data-task-id={task.id}>
-                    <bdi dir="auto" className={styles.nowTitle}>
-                      {task.title}
-                    </bdi>
-                    {task.since && (
-                      <span className={styles.label}>
-                        <Since at={task.since} today={today} />
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className={styles.nowEmpty}>{t("noCurrent")}</p>
-            )}
-          </div>
-          {person.counts && <WorkCounts counts={person.counts} />}
-        </Card>
-      </Link>
+          <DirectionalIcon name="chevron-right" size={16} />
+        </div>
+        <div className={styles.now}>
+          <p className={styles.label}>{t("now")}</p>
+          {person.inProgress.length ? (
+            <ul className={styles.nowList}>
+              {person.inProgress.map((task) => (
+                <li key={task.id} data-task-id={task.id}>
+                  <bdi dir="auto" className={styles.nowTitle}>
+                    {task.title}
+                  </bdi>
+                  {task.since && (
+                    <span className={styles.label}>
+                      <Since at={task.since} today={today} />
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={styles.nowEmpty}>{t("noCurrent")}</p>
+          )}
+        </div>
+        {person.counts && <WorkCounts counts={person.counts} />}
+      </Card>
     </li>
   );
 }
@@ -322,68 +319,69 @@ function PersonTask({
       data-current={current || undefined}
       data-completed={completed || undefined}
     >
-      <Link
-        href={`/tasks/${encodeURIComponent(task.id)}`}
-        prefetch={false}
-        className={styles.taskLink}
-        data-task-open=""
-        aria-labelledby={`${id}-title`}
-        aria-describedby={hasMeta ? `${id}-status ${id}-meta` : `${id}-status`}
-      >
-        <span className={styles.taskStatus} id={`${id}-status`}>
-          <StatusPill status={task.status} label={ui(task.status)} />
-        </span>
-        <span className={styles.taskContent}>
-          <bdi dir="auto" id={`${id}-title`} className={styles.taskTitle}>
+      <span className={styles.taskStatus} id={`${id}-status`}>
+        <StatusPill status={task.status} label={ui(task.status)} />
+      </span>
+      <span className={styles.taskContent}>
+        <Link
+          href={`/tasks/${encodeURIComponent(task.id)}`}
+          prefetch={false}
+          className={styles.taskLink}
+          data-task-open=""
+          aria-describedby={
+            hasMeta ? `${id}-status ${id}-meta` : `${id}-status`
+          }
+        >
+          <bdi dir="auto" className={styles.taskTitle}>
             {task.title}
           </bdi>
-          {hasMeta && (
-            <span className={styles.taskMeta} id={`${id}-meta`}>
-              {current ? (
-                <>
-                  {task.since && (
-                    <span>
-                      <Since at={task.since} today={today} />
-                    </span>
-                  )}
-                  {task.plannedToday && <span>{dayPlan("plannedToday")}</span>}
-                </>
-              ) : (
-                <>
-                  {task.project && <bdi dir="auto">{task.project.name}</bdi>}
-                  {due && (
-                    <span data-overdue={overdue || undefined}>
-                      <time dateTime={due}>
-                        {due === today
-                          ? t("today")
-                          : formatDate(due, locale, {
-                              day: "numeric",
-                              month: "short",
-                            })}
-                      </time>
-                      {task.dueTime && (
-                        <>
-                          {" "}
-                          · <bdi>{task.dueTime}</bdi>
-                        </>
-                      )}
-                      {overdue && <> · {t("overdue")}</>}
-                    </span>
-                  )}
-                </>
-              )}
-              {task.isBlocked && (
-                <span className={styles.concerns}>{t("blocked")}</span>
-              )}
-            </span>
-          )}
-          {current && (
-            <span className={styles.working} aria-hidden="true">
-              {ui("IN_PROGRESS")}
-            </span>
-          )}
-        </span>
-      </Link>
+        </Link>
+        {hasMeta && (
+          <span className={styles.taskMeta} id={`${id}-meta`}>
+            {current ? (
+              <>
+                {task.since && (
+                  <span>
+                    <Since at={task.since} today={today} />
+                  </span>
+                )}
+                {task.plannedToday && <span>{dayPlan("plannedToday")}</span>}
+              </>
+            ) : (
+              <>
+                {task.project && <bdi dir="auto">{task.project.name}</bdi>}
+                {due && (
+                  <span data-overdue={overdue || undefined}>
+                    <time dateTime={due}>
+                      {due === today
+                        ? t("today")
+                        : formatDate(due, locale, {
+                            day: "numeric",
+                            month: "short",
+                          })}
+                    </time>
+                    {task.dueTime && (
+                      <>
+                        {" "}
+                        · <bdi>{task.dueTime}</bdi>
+                      </>
+                    )}
+                    {overdue && <> · {t("overdue")}</>}
+                  </span>
+                )}
+              </>
+            )}
+            {task.isBlocked && (
+              <span className={styles.concerns}>{t("blocked")}</span>
+            )}
+          </span>
+        )}
+        {current && (
+          <span className={styles.working} aria-hidden="true">
+            {ui("IN_PROGRESS")}
+          </span>
+        )}
+      </span>
     </li>
   );
 }
