@@ -186,6 +186,7 @@ export function DayTaskRow({
   onAction(action: TaskCommand): void;
 }) {
   const t = useTranslations("MyDay");
+  const plan = useTranslations("DayPlan");
   const status = useTranslations("Ui.status");
   const locale = useLocale();
   const router = useRouter();
@@ -265,6 +266,9 @@ export function DayTaskRow({
             </span>
           )}
           <RelativeDue day={day} task={task} />
+          {section === "overdue" && task.plannedDate === day.today && (
+            <span>{plan("plannedToday")}</span>
+          )}
           {task.rolloverCount > 0 && (
             <span title={t("rollover", { count: task.rolloverCount })}>
               <DirectionalIcon size={14} name="redo" />
