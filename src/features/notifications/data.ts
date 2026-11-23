@@ -154,7 +154,12 @@ export function useMarkNotificationsRead(actorId: string) {
       toast({
         tone: "error",
         message: t("markFailed"),
-        action: { label: t("retry"), onClick: () => mark(input) },
+        action: {
+          label: t("retry"),
+          onClick: () => {
+            void queue.current.then(() => mark(input));
+          },
+        },
       });
     },
     onSettled: () =>

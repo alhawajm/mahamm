@@ -437,7 +437,7 @@ Channels: **in-app** (always), **push** (installed web app / browser; respects q
 
 | Type | Trigger | Recipient | Default channels | Batching / dedupe key |
 |---|---|---|---|---|
-| `REQUEST_RECEIVED` | Task created PENDING or request reassigned through Inbox | new owner | in-app, push | once per task, request cycle and recipient; template batch apply = one per person |
+| `REQUEST_RECEIVED` | Task created PENDING or request reassigned through Inbox | new owner | in-app, push | once per task, request cycle and recipient; template batch apply = one per person: `req:{batchId}:{userId}` |
 | `REQUEST_ANSWERED` | Accepted / declined / merged / question | requester | in-app, push | `ans:{taskId}:{acceptance}:{n}` |
 | `DIRECT_ASSIGNED` | Accepted task assigned directly or handed to a new owner | new owner | in-app | once per assignment event and recipient |
 | `VERBAL_REQUEST_RECEIPT` | A person captures accepted work for themselves on behalf of someone else | requester | in-app, push | once per task and requester |
