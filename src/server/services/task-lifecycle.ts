@@ -6,6 +6,7 @@ import {
   planStatusChange,
   taskBlockInputSchema,
   taskStatusInputSchema,
+  taskStatusPermission,
   type LifecyclePlan,
   type TaskStatusInput,
 } from "../../lib/task-lifecycle";
@@ -22,13 +23,8 @@ import {
 } from "./task-transaction";
 
 function authorizeStatus(actor: Actor, task: Task, input: TaskStatusInput) {
-  const permission =
-    input.action === "APPROVE" || input.action === "RETURN"
-      ? "task.review"
-      : input.action === "DROP" && task.acceptance !== "ACCEPTED"
-        ? "task.cancel"
-        : "task.transition";
-  if (!can(actor, permission, task)) throw new TaskError("FORBIDDEN");
+  if (!can(actor, taskStatusPermission(input.action, task.acceptance), task))
+    throw new TaskError("FORBIDDEN");
 }
 
 async function reviewer(

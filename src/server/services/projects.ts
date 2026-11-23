@@ -9,11 +9,13 @@ import {
   projectPinInputSchema,
   projectTaskFiltersSchema,
   projectUpdateInputSchema,
+  type ProjectDetailDto,
   type ProjectDto,
   type ProjectPerson,
+  type ProjectTaskFilters,
   type ProjectUpdateInput,
 } from "../../lib/projects";
-import { taskDto, type TaskDto } from "../../lib/tasks";
+import { taskDto } from "../../lib/tasks";
 import {
   calendarDateFromStorage,
   calendarDateToStorage,
@@ -466,54 +468,72 @@ export async function getProject(
   id: string,
   input: unknown,
   clock: Clock,
-): Promise<ProjectDto & { people: ProjectPerson[]; tasks: TaskDto[] }> {
+): Promise<ProjectDetailDto> {
   const parsed = projectTaskFiltersSchema.safeParse(input);
   if (!parsed.success) throw new ProjectError("INVALID_INPUT");
   const now = projectInstant(clock);
   return projectTransaction(database, async (transaction) => {
     const current = await projectActor(transaction, actor);
-    const project = await record(transaction, id);
-    const [tasks, ctx] = await Promise.all([
-      transaction.task.findMany({
-        where: taskScope(current, project.id),
-        include: {
-          owner: { select: personSelect },
-          helpers: { select: { user: { select: personSelect } } },
-        },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      }),
-      context(transaction, now),
-    ]);
-    const people = new Map<string, ProjectPerson>([
-      [project.owner.id, project.owner],
-    ]);
-    for (const task of tasks) {
-      people.set(task.owner.id, task.owner);
-      for (const helper of task.helpers)
-        people.set(helper.user.id, helper.user);
-    }
-    const filter = parsed.data;
-    const today = todayInBusinessTz(now),
-      start = startOfWorkWeek(today),
-      end = endOfWorkWeek(today);
-    const filtered = tasks.filter((task) => {
-      if (filter.ownerId && task.ownerId !== filter.ownerId) return false;
-      if (filter.blocked && (!task.isBlocked || !openStatuses.has(task.status)))
+    const { project, tasks } = await readProjectDetail(
+      transaction,
+      current,
+      id,
+      parsed.data,
+      now,
+    );
+    return { ...project, tasks: tasks.map(taskDto) };
+  });
+}
+
+/** Read project data with a fresh actor inside the caller's project transaction. */
+export async function readProjectDetail(
+  transaction: Prisma.TransactionClient,
+  current: Actor,
+  id: string,
+  filter: ProjectTaskFilters,
+  now: Date,
+): Promise<{ project: Omit<ProjectDetailDto, "tasks">; tasks: Task[] }> {
+  const project = await record(transaction, id);
+  const [tasks, ctx] = await Promise.all([
+    transaction.task.findMany({
+      where: taskScope(current, project.id),
+      include: {
+        owner: { select: personSelect },
+        helpers: { select: { user: { select: personSelect } } },
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    }),
+    context(transaction, now),
+  ]);
+  const people = new Map<string, ProjectPerson>([
+    [project.owner.id, project.owner],
+  ]);
+  for (const task of tasks) {
+    people.set(task.owner.id, task.owner);
+    for (const helper of task.helpers) people.set(helper.user.id, helper.user);
+  }
+  const today = todayInBusinessTz(now),
+    start = startOfWorkWeek(today),
+    end = endOfWorkWeek(today);
+  const filtered = tasks.filter((task) => {
+    if (filter.ownerId && task.ownerId !== filter.ownerId) return false;
+    if (filter.blocked && (!task.isBlocked || !openStatuses.has(task.status)))
+      return false;
+    if (filter.due) {
+      if (!openStatuses.has(task.status) || !task.dueDate) return false;
+      const date = calendarDateFromStorage(task.dueDate);
+      if (
+        filter.due === "OVERDUE" &&
+        deadlineInstant(date, task.dueTime).getTime() >= now.getTime()
+      )
         return false;
-      if (filter.due) {
-        if (!openStatuses.has(task.status) || !task.dueDate) return false;
-        const date = calendarDateFromStorage(task.dueDate);
-        if (
-          filter.due === "OVERDUE" &&
-          deadlineInstant(date, task.dueTime).getTime() >= now.getTime()
-        )
-          return false;
-        if (filter.due === "WEEK" && (date < start || date > end)) return false;
-        if (filter.due === "LATER" && date <= end) return false;
-      }
-      return true;
-    });
-    return {
+      if (filter.due === "WEEK" && (date < start || date > end)) return false;
+      if (filter.due === "LATER" && date <= end) return false;
+    }
+    return true;
+  });
+  return {
+    project: {
       ...(await dto(transaction, current, project, ctx, tasks)),
       people: [...people.values()].sort(
         (a, b) =>
@@ -521,7 +541,7 @@ export async function getProject(
           a.nameEn.localeCompare(b.nameEn, "en") ||
           a.id.localeCompare(b.id, "en"),
       ),
-      tasks: filtered.map(taskDto),
-    };
-  });
+    },
+    tasks: filtered,
+  };
 }
