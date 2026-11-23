@@ -9,6 +9,7 @@ import {
   type Actor,
   type TaskResource,
 } from "../auth/permissions";
+import { notify } from "../notify";
 import {
   TaskError,
   appendTaskActivity,
@@ -84,6 +85,19 @@ async function save(
   return updated;
 }
 
+function requestAssignmentCycle(
+  transaction: Prisma.TransactionClient,
+  taskId: string,
+): Promise<number> {
+  return transaction.activity.count({
+    where: {
+      taskId,
+      type: "OWNER_CHANGED",
+      data: { path: ["action"], equals: "REASSIGN" },
+    },
+  });
+}
+
 async function comment(
   transaction: Prisma.TransactionClient,
   actor: Actor,
@@ -91,13 +105,7 @@ async function comment(
   command: Extract<InboxAction, { action: "ASK" | "REPLY" }>,
   now: Date,
 ) {
-  const requestCycle = await transaction.activity.count({
-    where: {
-      taskId: task.id,
-      type: "OWNER_CHANGED",
-      data: { path: ["action"], equals: "REASSIGN" },
-    },
-  });
+  const requestCycle = await requestAssignmentCycle(transaction, task.id);
   if (
     command.action === "REPLY" &&
     !(await transaction.activity.findFirst({
@@ -123,7 +131,7 @@ async function comment(
     },
     select: { id: true },
   });
-  return save(
+  const updated = await save(
     transaction,
     actor,
     task,
@@ -136,6 +144,14 @@ async function comment(
     ],
     now,
   );
+  if (command.action === "ASK")
+    await notify(transaction, actor, updated, now, {
+      type: "REQUEST_ANSWERED",
+      action: "ASK",
+      requestCycle,
+      commentId: entry.id,
+    });
+  return updated;
 }
 
 async function merge(
@@ -214,8 +230,8 @@ export async function applyInboxAction(
         const plan = planStatusChange(task, command, now);
         return save(transaction, current, task, plan.data, plan.events, now);
       }
-      case "ACCEPT":
-        return save(
+      case "ACCEPT": {
+        const updated = await save(
           transaction,
           current,
           task,
@@ -237,8 +253,16 @@ export async function applyInboxAction(
           ],
           now,
         );
-      case "DECLINE":
-        return save(
+        await notify(transaction, current, updated, now, {
+          type: "REQUEST_ANSWERED",
+          action: "ACCEPT",
+          requestCycle: await requestAssignmentCycle(transaction, task.id),
+          dueDate: command.dueDate,
+        });
+        return updated;
+      }
+      case "DECLINE": {
+        const updated = await save(
           transaction,
           current,
           task,
@@ -255,11 +279,32 @@ export async function applyInboxAction(
           ],
           now,
         );
+        await notify(transaction, current, updated, now, {
+          type: "REQUEST_ANSWERED",
+          action: "DECLINE",
+          requestCycle: await requestAssignmentCycle(transaction, task.id),
+          declineReason: command.reason,
+        });
+        return updated;
+      }
       case "ASK":
       case "REPLY":
         return comment(transaction, current, task, command, now);
-      case "MERGE":
-        return merge(transaction, current, task, command.targetId, now);
+      case "MERGE": {
+        const updated = await merge(
+          transaction,
+          current,
+          task,
+          command.targetId,
+          now,
+        );
+        await notify(transaction, current, updated, now, {
+          type: "REQUEST_ANSWERED",
+          action: "MERGE",
+          requestCycle: await requestAssignmentCycle(transaction, task.id),
+        });
+        return updated;
+      }
       case "REASSIGN": {
         if (
           command.ownerId === task.ownerId ||
@@ -272,7 +317,7 @@ export async function applyInboxAction(
         });
         if (!nextOwner) throw new TaskError("INVALID_INPUT");
         if (task.isPrivate) throw new TaskError("FORBIDDEN");
-        return save(
+        const updated = await save(
           transaction,
           current,
           task,
@@ -294,6 +339,11 @@ export async function applyInboxAction(
           ],
           now,
         );
+        await notify(transaction, current, updated, now, {
+          type: "REQUEST_RECEIVED",
+          requestCycle: await requestAssignmentCycle(transaction, task.id),
+        });
+        return updated;
       }
       case "TAKE":
         return save(

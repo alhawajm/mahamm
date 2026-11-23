@@ -300,6 +300,15 @@ async function cleanup() {
     ],
   };
   try {
+    await database.notification.deleteMany({
+      where: {
+        OR: [
+          { task: { is: ownedTaskWhere } },
+          { actorId: { startsWith: prefix } },
+          { userId: { startsWith: prefix } },
+        ],
+      },
+    });
     const tasks = await database.task.findMany({
       where: ownedTaskWhere,
       select: { id: true, creatorId: true, createdAt: true },

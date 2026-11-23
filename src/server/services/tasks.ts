@@ -13,6 +13,7 @@ import {
   todayInBusinessTz,
 } from "../../lib/time";
 import { can, visibleTasksWhere, type Actor } from "../auth/permissions";
+import { notify, taskActivitySequence } from "../notify";
 import {
   TaskError,
   taskActor,
@@ -153,6 +154,21 @@ export async function createTask(
     await audit(transaction, current, task, now, [
       { type: "CREATED", data: {} },
     ]);
+    if (acceptance === "PENDING")
+      await notify(transaction, current, task, now, {
+        type: "REQUEST_RECEIVED",
+        requestCycle: 0,
+      });
+    else if (ownerId !== current.id)
+      await notify(transaction, current, task, now, {
+        type: "DIRECT_ASSIGNED",
+        ownerChange: 0,
+      });
+    else if (requesterId !== current.id && due)
+      await notify(transaction, current, task, now, {
+        type: "VERBAL_REQUEST_RECEIPT",
+        dueDate: due,
+      });
     return task;
   });
 }
@@ -272,6 +288,19 @@ export async function applyTaskPatch(
     },
   });
   await audit(transaction, current, updated, now, events);
+  if (
+    ownerChanged &&
+    updated.acceptance === "ACCEPTED" &&
+    updated.ownerId !== current.id
+  )
+    await notify(transaction, current, updated, now, {
+      type: "DIRECT_ASSIGNED",
+      ownerChange: await taskActivitySequence(
+        transaction,
+        updated.id,
+        "OWNER_CHANGED",
+      ),
+    });
   return updated;
 }
 

@@ -190,6 +190,9 @@ test.describe("task lifecycle through real fixture sessions", () => {
         },
         select: { id: true, creatorId: true },
       });
+      await database.notification.deleteMany({
+        where: { taskId: { in: owned.map(({ id }) => id) } },
+      });
       for (const task of owned) {
         try {
           const removed = await owner.delete(`/api/tasks/${task.id}`, {

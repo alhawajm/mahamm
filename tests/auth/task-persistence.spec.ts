@@ -142,6 +142,9 @@ test.describe("task persistence through real fixture sessions", () => {
         where: { title: { startsWith: prefix } },
         select: { id: true, creatorId: true },
       });
+      await database.notification.deleteMany({
+        where: { taskId: { in: owned.map(({ id }) => id) } },
+      });
       for (const task of owned) {
         try {
           const response = await owner().delete(`/api/tasks/${task.id}`, {

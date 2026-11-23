@@ -35,12 +35,7 @@ beforeAll(fixtures.connect, 30_000);
 beforeEach(async () => {
   actors = await fixtures.createActors();
 });
-afterEach(async () => {
-  await database.notification.deleteMany({
-    where: { userId: { startsWith: fixtures.prefix } },
-  });
-  await fixtures.cleanup();
-});
+afterEach(fixtures.cleanup);
 afterAll(fixtures.dispose);
 
 test("reads accepted task properties, ordered checklist, and safe activity from the same authorized task", async () => {
@@ -320,16 +315,20 @@ test("a visible shared commenter creates one notification per deduplicated expli
     orderBy: { userId: "asc" },
   });
   expect(notifications.map(({ userId }) => userId)).toEqual(
-    [actors.manager.id, actors.owner.id].sort(),
+    [actors.manager.id, actors.owner.id, actors.requester.id].sort(),
   );
   for (const notification of notifications)
     expect(notification).toMatchObject({
-      type: "MENTIONED",
+      type:
+        notification.userId === actors.requester.id ? "COMMENT" : "MENTIONED",
       data: { commentId: result.comment.id },
       actorId: actors.outsider.id,
-      dedupeKey: `mention:${result.comment.id}:${notification.userId}`,
       createdAt: instant,
     });
+  for (const { dedupeKey, userId } of notifications.filter(
+    ({ type }) => type === "MENTIONED",
+  ))
+    expect(dedupeKey).toBe(`mention:${result.comment.id}:${userId}`);
   expect(await activity(task.id)).toEqual([
     expect.objectContaining({
       type: "COMMENTED",
@@ -401,10 +400,13 @@ test("rejects inactive or private outsider selected mentions before writing comm
     clock,
   );
   expect(
-    await database.notification.count({
+    await database.notification.findMany({
       where: { taskId: { in: [privateTask.id, shared.id] } },
+      select: { taskId: true, userId: true, type: true },
     }),
-  ).toBe(0);
+  ).toEqual([
+    { taskId: shared.id, userId: actors.requester.id, type: "BLOCKED" },
+  ]);
   expect(await database.comment.count({ where: { taskId: shared.id } })).toBe(
     0,
   );

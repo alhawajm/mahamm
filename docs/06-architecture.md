@@ -222,7 +222,7 @@ P0-02 uses Prisma **7.10.1**, its matching `@prisma/adapter-pg` and generated `p
 - Markdown sanitized; no `dangerouslySetInnerHTML` except the sanitized renderer.
 - Secrets only in Railway variables; `.env.example` documents every variable; no secrets in client bundles (`NEXT_PUBLIC_` only for the VAPID public key).
 - Audit trail: `Activity` table is append-only (no update/delete paths in code).
-- Data retention: tasks kept indefinitely; notifications older than 180 days pruned; deactivated users keep their history (shown as "Former member").
+- Data retention: tasks kept indefinitely; notifications older than 180 days pruned; deactivated users keep their history (shown as "Former member"). Keep the original notice recipients for a block that is still open, as unblock notices use that audience (§7 in `05-data-model-and-rules.md`).
 - Dependency updates: Renovate or Dependabot weekly, grouped.
 
 ## 13. Performance budgets

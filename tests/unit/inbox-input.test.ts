@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { Prisma } from "../../src/generated/prisma/client";
-import { inboxActionSchema, inboxDtoSchema } from "../../src/lib/inbox";
+import {
+  inboxActionSchema,
+  inboxDtoSchema,
+  readInboxLocation,
+} from "../../src/lib/inbox";
 import { isInboxEvent } from "../../src/server/services/inbox-actions";
 
 describe("Inbox command input boundaries", () => {
@@ -105,5 +109,22 @@ describe("Inbox command input boundaries", () => {
         people: [{ ...dto.people[0], email: "private@example.invalid" }],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("Inbox deep links", () => {
+  test.each([
+    ["", { tab: "received" }],
+    ["task=request-1", { tab: "received" }],
+    ["tab=unknown&task=request-1", { tab: "received" }],
+    ["tab=sent&tab=received&task=request-1", { tab: "received" }],
+    ["tab=sent", { tab: "sent" }],
+    ["tab=sent&task=%20", { tab: "sent" }],
+    ["tab=sent&task=invalid%00task", { tab: "sent" }],
+    ["tab=sent&task=first&task=second", { tab: "sent" }],
+    ["tab=received&task=request-1", { tab: "received", taskId: "request-1" }],
+    ["tab=sent&task=request%2B1", { tab: "sent", taskId: "request+1" }],
+  ])("resolves %j as %j", (search, expected) => {
+    expect(readInboxLocation(new URLSearchParams(search))).toEqual(expected);
   });
 });

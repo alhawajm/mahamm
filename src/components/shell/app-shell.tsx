@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, ChevronDown, Search, X } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import * as Direction from "radix-ui/direction";
@@ -9,6 +9,7 @@ import * as Tooltip from "radix-ui/tooltip";
 import { useEffect, useState, type ReactNode } from "react";
 import { DesktopCapture } from "../../features/capture/composer";
 import { useCapture } from "../../features/capture/provider";
+import { Notifications } from "../../features/notifications/notifications";
 import { BrandWordmark } from "../brand-wordmark";
 import { PreferencesControls } from "../preferences-controls";
 import { usePreferences } from "../preferences-provider";
@@ -25,6 +26,7 @@ import styles from "./app-shell.module.css";
 import { ConnectivityNotice } from "./connectivity-notice";
 
 export interface AppShellProps {
+  actorId: string;
   user: ShellUser;
   inboxCount: number;
   pinnedProjects: readonly PinnedProject[];
@@ -124,6 +126,7 @@ function AccountMenu({
 }
 
 export function AppShell({
+  actorId,
   user,
   inboxCount,
   pinnedProjects,
@@ -208,14 +211,7 @@ export function AppShell({
                     </Button>
                   }
                 />
-                <FeaturePlaceholder
-                  kind="notifications"
-                  trigger={
-                    <Button variant="ghost" aria-label={t("notifications")}>
-                      <Bell size={20} strokeWidth={1.75} aria-hidden="true" />
-                    </Button>
-                  }
-                />
+                <Notifications actorId={actorId} />
                 <div className={styles.phoneAccount}>
                   <AccountMenu user={user} phone />
                 </div>

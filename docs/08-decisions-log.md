@@ -92,6 +92,8 @@ Every product or technical decision that shapes the build. When something change
 
 | D-76 | 2026-11-23 | **Remember the Project view per account. Use seven Bahrain calendar dates in the Board’s Done column.** | List is the account default and keeps closed history. Pointer drag, keyboard drag, and a tap menu send the same project-bound lifecycle command. The four status columns run from the reading start side. Existing review permissions and work-in-progress confirmation govern allowed moves. | Active |
 
+| D-77 | 2026-11-23 | **Notify the new owner on direct assignment and on each Inbox reassignment. Send a receipt for a verbal request logged as self-owned work.** | The owner approved all three. In-app notices follow current task visibility. A person mentioned in a comment gets the mention in place of the general comment notice. Users can read an update by opening it or clear the unread badge with Mark all read. | Active |
+
 ## Open questions (current defaults in brackets)
 
 | ID | Question | Owner | Default until answered |

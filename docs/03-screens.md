@@ -158,6 +158,7 @@ Shortcuts never fire while typing in a field. Shortcut letters are the same in A
 ## S14 · Notifications
 - **Purpose:** catch up. **Primary action:** open the related task.
 - **Layout:** panel from the bell (desktop) or full screen (phone); grouped Today / Earlier; unread dot; "Mark all read". Each item is a sentence with the actor's avatar.
+- **Behavior:** group by the Bahrain calendar date. Opening the panel leaves unread items in place. Opening an update marks it read and opens Task Detail or focuses the authorized request in Inbox. A visible merged task opens directly. Users can load earlier pages.
 
 ## S15 · Settings
 - **Profile:** name (from Microsoft, read-only), avatar (from Microsoft), department tag.
