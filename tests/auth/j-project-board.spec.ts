@@ -409,9 +409,15 @@ test.describe("P1-09 Project Board", () => {
     );
     const afterMove = await taskDetail(page, open);
     await expect(
-      afterMove.getByText(en.Ui.status.IN_PROGRESS, { exact: true }),
-    ).toBeVisible();
-    await page.keyboard.press("Escape");
+      afterMove.getByRole("button", {
+        name: `${en.Ui.status.IN_PROGRESS} · ${en.Ui.status.menu}`,
+        exact: true,
+      }),
+    ).toBeEnabled();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await afterMove
+      .getByRole("button", { name: en.TaskDetail.back, exact: true })
+      .press("Enter");
     await expect(afterMove).toHaveCount(0);
 
     const sameAccount = await browser.newContext({ baseURL: fixtureOrigin });
@@ -504,6 +510,10 @@ test.describe("P1-09 Project Board", () => {
         await page.keyboard.press("Space");
         await expect(dragging(page)).toBeVisible();
         await page.keyboard.press("ArrowLeft");
+        await expect(lane(page, "DONE")).toHaveAttribute(
+          "data-drop-target",
+          "true",
+        );
         await page.keyboard.press("Space");
       },
     );
