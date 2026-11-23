@@ -11,6 +11,11 @@ import {
   type TaskStatusInput,
 } from "../../lib/task-lifecycle";
 import { can, visibleTasksWhere, type Actor } from "../auth/permissions";
+import {
+  notify,
+  taskActivitySequence,
+  type TaskNotificationEvent,
+} from "../notify";
 import { taskMentionRecipients } from "./task-mentions";
 import {
   TaskError,
@@ -83,32 +88,105 @@ function policy(work: () => LifecyclePlan): LifecyclePlan {
   }
 }
 
+type LifecycleCommand =
+  | TaskStatusInput
+  | { action: "BLOCK"; mentionIds: readonly string[] }
+  | { action: "UNBLOCK" };
+type PersistedLifecycleCommand =
+  | Exclude<LifecycleCommand, { action: "RETURN" }>
+  | { action: "RETURN"; commentId: string };
+
+async function lifecycleNotices(
+  transaction: Prisma.TransactionClient,
+  task: Task,
+  plan: LifecyclePlan,
+  command: PersistedLifecycleCommand,
+): Promise<TaskNotificationEvent[]> {
+  const notices: TaskNotificationEvent[] = [];
+  if (command.action === "BLOCK") {
+    const blockCycle = await taskActivitySequence(
+      transaction,
+      task.id,
+      "BLOCKED",
+    );
+    notices.push({
+      type: "BLOCKED",
+      blockCycle,
+      mentionIds: command.mentionIds,
+    });
+  } else if (plan.events.some(({ type }) => type === "UNBLOCKED")) {
+    const blockCycle = await taskActivitySequence(
+      transaction,
+      task.id,
+      "BLOCKED",
+    );
+    notices.push({ type: "UNBLOCKED", blockCycle });
+  }
+  if (
+    command.action === "SEND_FOR_REVIEW" ||
+    command.action === "RETURN" ||
+    command.action === "APPROVE" ||
+    command.action === "COMPLETE"
+  ) {
+    const statusChange = await taskActivitySequence(
+      transaction,
+      task.id,
+      "STATUS_CHANGED",
+    );
+    if (command.action === "SEND_FOR_REVIEW")
+      notices.push({ type: "REVIEW_REQUESTED", statusChange });
+    if (command.action === "RETURN")
+      notices.push({
+        type: "REVIEW_RESULT",
+        action: "RETURN",
+        commentId: command.commentId,
+        statusChange,
+      });
+    if (command.action === "APPROVE")
+      notices.push({ type: "REVIEW_RESULT", action: "APPROVE", statusChange });
+    if (task.status === "DONE")
+      notices.push({ type: "TASK_DONE", statusChange });
+  }
+  return notices;
+}
+
 async function savePlan(
   transaction: Prisma.TransactionClient,
   actor: Actor,
   task: Task,
   plan: LifecyclePlan,
   now: Date,
-  comment?: string,
+  command: LifecycleCommand,
 ): Promise<Task> {
   const updated = await transaction.task.update({
     where: { id: task.id, AND: [visibleTasksWhere(actor)] },
     data: { ...plan.data, updatedAt: now, lastActivityAt: now },
   });
   const events = [...plan.events];
-  if (comment !== undefined) {
+  let persistedCommand: PersistedLifecycleCommand;
+  if (command.action === "RETURN") {
     const entry = await transaction.comment.create({
       data: {
         taskId: task.id,
         authorId: actor.id,
-        body: comment,
+        body: command.comment,
         createdAt: now,
       },
       select: { id: true },
     });
+    persistedCommand = { action: "RETURN", commentId: entry.id };
     events.push({ type: "COMMENTED", data: { commentId: entry.id } });
-  }
+  } else persistedCommand = command;
   await appendTaskActivity(transaction, actor, updated, now, events);
+  if (!updated.isPrivate) {
+    const notices = await lifecycleNotices(
+      transaction,
+      updated,
+      plan,
+      persistedCommand,
+    );
+    await notify(transaction, actor, updated, now, ...notices);
+  }
   return updated;
 }
 
@@ -144,14 +222,7 @@ export async function applyTaskStatus(
   );
   if (command.action === "START" && !command.startAnyway)
     await checkWip(transaction, current, task);
-  return savePlan(
-    transaction,
-    current,
-    task,
-    plan,
-    now,
-    command.action === "RETURN" ? command.comment : undefined,
-  );
+  return savePlan(transaction, current, task, plan, now, command);
 }
 
 export async function changeTaskBlock(
@@ -182,7 +253,11 @@ export async function changeTaskBlock(
           if (event.type === "BLOCKED")
             event.data = { ...event.data, mentionIds };
       }
+      return savePlan(transaction, current, task, plan, now, {
+        action: "BLOCK",
+        mentionIds,
+      });
     }
-    return savePlan(transaction, current, task, plan, now);
+    return savePlan(transaction, current, task, plan, now, parsed.data);
   });
 }

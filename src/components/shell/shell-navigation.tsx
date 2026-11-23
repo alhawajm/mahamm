@@ -73,7 +73,7 @@ export function FeaturePlaceholder({
   kind,
   trigger,
 }: {
-  kind: "search" | "notifications";
+  kind: "search";
   trigger: ReactNode;
 }) {
   const t = useTranslations("Shell");

@@ -14,6 +14,7 @@ import {
 import { taskDateSchema, taskDto, taskDtoSchema } from "../../lib/tasks";
 import { calendarDateFromStorage, todayInBusinessTz } from "../../lib/time";
 import { can, visibleTasksWhere, type Actor } from "../auth/permissions";
+import { notify } from "../notify";
 import { isInboxEvent } from "./inbox-actions";
 import { taskMentionRecipients } from "./task-mentions";
 import {
@@ -356,20 +357,11 @@ export async function addTaskComment(
     await appendTaskActivity(transaction, current, task, now, [
       { type: "COMMENTED", data: { commentId: comment.id } },
     ]);
-    if (recipients.length)
-      await transaction.notification.createMany({
-        data: recipients.map((userId) => ({
-          userId,
-          actorId: current.id,
-          type: "MENTIONED",
-          taskId: task.id,
-          projectId: task.projectId,
-          dedupeKey: `mention:${comment.id}:${userId}`,
-          data: { commentId: comment.id },
-          createdAt: now,
-        })),
-        skipDuplicates: true,
-      });
+    await notify(transaction, current, task, now, {
+      type: "COMMENT",
+      commentId: comment.id,
+      mentionIds: recipients,
+    });
     return {
       comment: { ...comment, kind: "comment", createdAt: now.toISOString() },
       lastActivityAt: now.toISOString(),

@@ -14,6 +14,7 @@ export default async function AppLayout({
   return (
     <AppDataProvider actorId={actor.id} key={`${actor.id}:${actor.role}`}>
       <AppShell
+        actorId={actor.id}
         user={{ nameEn: actor.nameEn, nameAr: actor.nameAr, role: actor.role }}
         inboxCount={shell.pendingInboxCount}
         pinnedProjects={shell.pinnedProjects}

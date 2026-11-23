@@ -201,42 +201,29 @@ async function verifyShellControls(
     )
       writes.push(pathname);
   });
-  const placeholders = [
-    {
-      label: messages.Shell.search,
-      title: messages.Shell.searchTitle,
-      description: messages.Shell.searchDescription,
-    },
-    {
-      label: messages.Shell.notifications,
-      title: messages.Shell.notificationsTitle,
-      description: messages.Shell.notificationsDescription,
-    },
-  ];
-  for (const placeholder of placeholders) {
-    const trigger = page.getByRole("button", {
-      name: placeholder.label,
-      exact: true,
-    });
-    const bounds = await trigger.boundingBox();
-    expect(bounds?.width).toBeGreaterThanOrEqual(44);
-    expect(bounds?.height).toBeGreaterThanOrEqual(44);
-    await trigger.focus();
-    await page.keyboard.press("Enter");
-    const dialog = page.getByRole("dialog", {
-      name: placeholder.title,
-      exact: true,
-    });
-    await expect(dialog).toBeVisible();
-    await expect(dialog).toHaveAccessibleDescription(placeholder.description);
-    await expect(dialog.locator("input, textarea, select")).toHaveCount(0);
-    await expect(dialog.getByRole("button")).toHaveCount(1);
-    if (placeholder.label === messages.Shell.search)
-      await expectAccessible(page, locale);
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-    await expect(trigger).toBeFocused();
-  }
+  const search = page.getByRole("button", {
+    name: messages.Shell.search,
+    exact: true,
+  });
+  const searchBounds = await search.boundingBox();
+  expect(searchBounds?.width).toBeGreaterThanOrEqual(44);
+  expect(searchBounds?.height).toBeGreaterThanOrEqual(44);
+  await search.focus();
+  await page.keyboard.press("Enter");
+  const searchDialog = page.getByRole("dialog", {
+    name: messages.Shell.searchTitle,
+    exact: true,
+  });
+  await expect(searchDialog).toBeVisible();
+  await expect(searchDialog).toHaveAccessibleDescription(
+    messages.Shell.searchDescription,
+  );
+  await expect(searchDialog.locator("input, textarea, select")).toHaveCount(0);
+  await expect(searchDialog.getByRole("button")).toHaveCount(1);
+  await expectAccessible(page, locale);
+  await page.keyboard.press("Escape");
+  await expect(searchDialog).toBeHidden();
+  await expect(search).toBeFocused();
   if (width < 640) {
     const navigation = page.getByRole("navigation", {
       name: messages.Shell.navigationLabel,

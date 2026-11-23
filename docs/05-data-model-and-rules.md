@@ -437,8 +437,10 @@ Channels: **in-app** (always), **push** (installed web app / browser; respects q
 
 | Type | Trigger | Recipient | Default channels | Batching / dedupe key |
 |---|---|---|---|---|
-| `REQUEST_RECEIVED` | Task created PENDING for user | owner | in-app, push | one per task; template batch apply = one per person: `req:{batchId}:{userId}` |
+| `REQUEST_RECEIVED` | Task created PENDING or request reassigned through Inbox | new owner | in-app, push | once per task, request cycle and recipient; template batch apply = one per person |
 | `REQUEST_ANSWERED` | Accepted / declined / merged / question | requester | in-app, push | `ans:{taskId}:{acceptance}:{n}` |
+| `DIRECT_ASSIGNED` | Accepted task assigned directly or handed to a new owner | new owner | in-app | once per assignment event and recipient |
+| `VERBAL_REQUEST_RECEIPT` | A person captures accepted work for themselves on behalf of someone else | requester | in-app, push | once per task and requester |
 | `REQUEST_WAITING` | PENDING ≥ `inbox.remindReceiverAfterWD` | owner | in digest | daily |
 | `REQUEST_NO_RESPONSE` | PENDING ≥ `inbox.notifyRequesterAfterWD` | requester | in-app, push | once per task |
 | `DAILY_DIGEST` | `digest.time` on working days, only if something to say | each user | email (+ push summary) | `digest:{userId}:{date}` |
@@ -462,6 +464,8 @@ Rules:
 - **Quiet hours, weekends and holidays:** push is held and delivered at `quiet.end` on the next working day, merged into the digest if the digest hasn't gone yet. Email digests only on working days.
 - **One digest a day, max.** If a user would get more than 5 pushes in an hour, extra pushes collapse into one "You have 6 updates" push.
 - **Dedupe** via `Notification.dedupeKey` (unique). Jobs can retry safely.
+- **In-app history (D-77).** Task actions persist their notices in the same transaction as the change. An explicit mention takes the place of the general comment notice for that person. Unblock notices use the recipients recorded for the corresponding block and check current access again. Notice metadata carries event identifiers, dates and outcomes. Titles come from the currently visible task, and comments and reasons are read at their source.
+- The feed, unread badge and read actions all apply current task visibility and recipient scope. Deleted tasks and tasks that have become private to another person leave the feed and count. Staff open pending requests in Inbox, answers in their sent requests or Task Detail, and other updates in Task Detail.
 - Push payload never contains private task details on the lock screen if the task is private ("You have an update on a private task").
 
 ### 7.1 Daily digest content (email + push summary)

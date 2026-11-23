@@ -283,6 +283,9 @@ test.describe("J3 Inbox", () => {
   test.afterEach(async ({ page }) => {
     await page.unrouteAll({ behavior: "ignoreErrors" });
     // Test-owned fixtures are the only deletions. Activity remains append-only.
+    await database.notification.deleteMany({
+      where: { taskId: { startsWith: prefix } },
+    });
     await database.task.deleteMany({ where: { id: { startsWith: prefix } } });
   });
   test.afterAll(async () => {
@@ -297,6 +300,79 @@ test.describe("J3 Inbox", () => {
   for (const locale of ["en", "ar"] as const) {
     const copy = messages(locale).Inbox;
     const calendarCopy = messages(locale).Ui.date;
+
+    test(`${locale}: deep links select and focus only a current Inbox card`, async ({
+      context,
+      page,
+    }) => {
+      const declined = await fixture("Send the updated map", {
+        requesterId: userIds.sara,
+        creatorId: userIds.sara,
+        ownerId: userIds.yousif,
+        acceptance: "DECLINED",
+        declineReason: "NO_CAPACITY",
+      });
+      const inaccessible = await fixture(
+        "Confirm the invoice for another receiver",
+        {
+          ownerId: userIds.huda,
+        },
+      );
+      const privateTask = await fixture("Private review notes", {
+        isPrivate: true,
+        acceptance: "ACCEPTED",
+        ownerId: userIds.yousif,
+      });
+      const arabic = locale === "ar";
+      await openInbox(
+        page,
+        context,
+        "sara",
+        locale,
+        arabic ? 375 : 1440,
+        arabic ? "DARK" : "LIGHT",
+      );
+      const path = (tab: "received" | "sent", task: string) =>
+        `/inbox?${new URLSearchParams({ tab, task })}`;
+      const sentTab = page.getByRole("tab", { name: copy.sentByMe });
+      const receivedTab = page.getByRole("tab", { name: copy.forMe });
+
+      const declinedPath = path("sent", declined.id);
+      await page.goto(declinedPath);
+      await expect(sentTab).toHaveAttribute("aria-selected", "true");
+      const declinedCard = card(page, declined.title);
+      await expect(declinedCard.getByRole("heading")).toBeFocused();
+      await expect(declinedCard).toContainText(copy.reasons.NO_CAPACITY);
+
+      await receivedTab.press("Enter");
+      await expect(receivedTab).toHaveAttribute("aria-selected", "true");
+      await expect(page).toHaveURL(/\/inbox$/);
+
+      // Open a notification while an already-mounted Inbox has older list data.
+      const received = await fixture("Review the updated schedule");
+      await page.evaluate(
+        (href) => {
+          window.history.pushState(null, "", href);
+        },
+        path("received", received.id),
+      );
+      const receivedCard = card(page, received.title);
+      await expect(receivedTab).toHaveAttribute("aria-selected", "true");
+      await expect(receivedCard.getByRole("heading")).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(button(receivedCard, copy.action.ACCEPT)).toBeFocused();
+
+      for (const target of [inaccessible, privateTask]) {
+        await page.goto(path("received", target.id));
+        await expect(receivedTab).toHaveAttribute("aria-selected", "true");
+        await expect(page.getByText(copy.requestUnavailable)).toBeFocused();
+        await expect(page.getByText(target.title)).toHaveCount(0);
+        await expect(receivedCard).toBeVisible();
+      }
+
+      await page.goto(declinedPath);
+      await expect(declinedCard.getByRole("heading")).toBeFocused();
+    });
 
     test(`${locale}: accepts, declines, merges and asks from For me with requester-visible results`, async ({
       browser,

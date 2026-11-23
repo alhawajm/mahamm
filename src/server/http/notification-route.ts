@@ -1,0 +1,13 @@
+import { notificationActorHeader } from "../../lib/notifications";
+import { getActor } from "../auth/auth";
+import { TaskError } from "../services/task-transaction";
+
+export async function notificationActor(request: Request) {
+  const actor = await getActor();
+  if (!actor) throw new TaskError("UNAUTHENTICATED");
+  // A tab can outlive the account that issued its view. Auth still comes from the session.
+  const expected = request.headers.get(notificationActorHeader);
+  if (expected !== null && expected !== actor.id)
+    throw new TaskError("FORBIDDEN");
+  return actor;
+}

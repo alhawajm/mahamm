@@ -23,10 +23,11 @@ type SheetProps = {
   closeLabel: string;
   closeIcon?: ReactNode;
   children: ReactNode;
-  variant?: "sheet" | "panel" | "detail";
+  variant?: "sheet" | "panel" | "detail" | "fullscreen-panel";
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   initialFocusRef?: RefObject<HTMLElement | null>;
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 /** shadcn Sheet/Dialog pattern; the handle adds phone-only drag dismissal. */
@@ -41,6 +42,7 @@ export function Sheet({
   open: controlledOpen,
   onOpenChange,
   initialFocusRef,
+  onCloseAutoFocus,
 }: SheetProps) {
   const [internalOpen, setInternalOpen] = useState(false);
   const content = useRef<HTMLDivElement>(null);
@@ -77,6 +79,8 @@ export function Sheet({
             }
           }}
           onCloseAutoFocus={(event) => {
+            onCloseAutoFocus?.(event);
+            if (event.defaultPrevented) return;
             const target = opener.current?.isConnected
               ? opener.current
               : variant === "detail"

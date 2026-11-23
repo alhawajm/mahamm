@@ -14,13 +14,16 @@ import {
 import * as DropdownMenu from "radix-ui/dropdown-menu";
 import * as Tabs from "radix-ui/tabs";
 import { useLocale, useTranslations } from "next-intl";
+import { useSearchParams } from "next/navigation";
 import {
+  useEffect,
   useId,
   useRef,
   useState,
   useSyncExternalStore,
   type FormEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import {
   Avatar,
@@ -40,6 +43,7 @@ import { DatePicker } from "../../components/ui/date-picker";
 import { Sheet, useToast } from "../../components/ui/overlays";
 import {
   inboxActionSchema,
+  readInboxLocation,
   type InboxAction,
   type InboxCard,
   type InboxDto,
@@ -179,12 +183,14 @@ function RequestCard({
   now,
   online,
   onOpen,
+  titleRef,
 }: {
   card: InboxCard;
   received: boolean;
   now: string;
   online: boolean;
   onOpen: OpenAction;
+  titleRef?: RefObject<HTMLHeadingElement | null>;
 }) {
   const t = useTranslations("Inbox");
   const locale = useLocale();
@@ -234,7 +240,13 @@ function RequestCard({
               </span>
             )}
           </div>
-          <h2 id={titleId} dir="auto" className={styles.cardTitle}>
+          <h2
+            id={titleId}
+            dir="auto"
+            className={styles.cardTitle}
+            ref={titleRef}
+            tabIndex={titleRef ? -1 : undefined}
+          >
             {card.title}
           </h2>
           <div className={styles.meta}>
@@ -555,6 +567,57 @@ function ActionSheet({
   );
 }
 
+function LinkedRequest({
+  taskId,
+  cards,
+  query: { refetch, isFetching, isError },
+  titleRef,
+}: {
+  taskId: string;
+  cards: InboxCard[];
+  query: Pick<
+    ReturnType<typeof useInbox>,
+    "refetch" | "isFetching" | "isError"
+  >;
+  titleRef: RefObject<HTMLHeadingElement | null>;
+}) {
+  const t = useTranslations("Inbox");
+  const unavailable = useRef<HTMLParagraphElement>(null);
+  const focused = useRef(false);
+  const [checked, setChecked] = useState(false);
+  const ready = checked && !isFetching && !isError;
+  const missing = !cards.some(({ id }) => id === taskId);
+
+  useEffect(() => {
+    let current = true;
+    // A notification can arrive while this Inbox is already mounted.
+    void refetch({ cancelRefetch: false }).then(() => {
+      if (current) setChecked(true);
+    });
+    return () => {
+      current = false;
+    };
+  }, [refetch]);
+
+  useEffect(() => {
+    if (!ready || focused.current) return;
+    const target = missing ? unavailable.current : titleRef.current;
+    if (!target) return;
+    const frame = requestAnimationFrame(() => {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "center", inline: "nearest" });
+      focused.current = true;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [missing, ready, titleRef]);
+
+  return ready && missing ? (
+    <p className={styles.requestUnavailable} ref={unavailable} tabIndex={-1}>
+      {t("requestUnavailable")}
+    </p>
+  ) : null;
+}
+
 export function InboxScreen({
   actorId,
   initialData,
@@ -566,7 +629,9 @@ export function InboxScreen({
   const locale = useLocale();
   const query = useInbox(actorId, initialData);
   const mutation = useInboxAction(actorId);
+  const { tab: activeTab, taskId } = readInboxLocation(useSearchParams());
   const heading = useRef<HTMLHeadingElement>(null);
+  const linkedTitle = useRef<HTMLHeadingElement>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const online = useSyncExternalStore(
     subscribeOnline,
@@ -574,6 +639,14 @@ export function InboxScreen({
     serverOnline,
   );
   const data = query.data;
+
+  function selectTab(tab: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("task");
+    if (tab === "sent") url.searchParams.set("tab", tab);
+    else url.searchParams.delete("tab");
+    window.history.replaceState(null, "", url);
+  }
 
   function closeAction() {
     const opener = selection?.opener;
@@ -613,7 +686,8 @@ export function InboxScreen({
       )}
       {data && (
         <Tabs.Root
-          defaultValue="received"
+          value={activeTab}
+          onValueChange={selectTab}
           dir={locale === "ar" ? "rtl" : "ltr"}
         >
           <Tabs.List className={styles.tabs} aria-label={t("views")}>
@@ -628,6 +702,15 @@ export function InboxScreen({
             const received = tab === "received";
             return (
               <Tabs.Content className={styles.panel} value={tab} key={tab}>
+                {tab === activeTab && taskId && (
+                  <LinkedRequest
+                    key={taskId}
+                    taskId={taskId}
+                    cards={data[tab]}
+                    query={query}
+                    titleRef={linkedTitle}
+                  />
+                )}
                 {received && data.received.length > 0 && (
                   <p className={styles.workload}>
                     {t("workload", {
@@ -648,6 +731,11 @@ export function InboxScreen({
                           now={data.now}
                           online={online}
                           onOpen={openAction}
+                          titleRef={
+                            tab === activeTab && card.id === taskId
+                              ? linkedTitle
+                              : undefined
+                          }
                         />
                       </li>
                     ))}

@@ -7,7 +7,12 @@ const message = z
   .trim()
   .min(1)
   .refine((value) => !value.includes("\u0000"));
-const reason = z.enum(["NOT_MINE", "NO_CAPACITY", "NEED_INFO", "OTHER"]);
+export const declineReasonSchema = z.enum([
+  "NOT_MINE",
+  "NO_CAPACITY",
+  "NEED_INFO",
+  "OTHER",
+]);
 
 export const inboxActionSchema = z
   .discriminatedUnion("action", [
@@ -15,7 +20,7 @@ export const inboxActionSchema = z
     z
       .object({
         action: z.literal("DECLINE"),
-        reason,
+        reason: declineReasonSchema,
         note: message.optional(),
       })
       .strict(),
@@ -49,7 +54,7 @@ export const inboxCardSchema = z
     dueTime: z.string().nullable(),
     project: z.object({ id, name: z.string() }).strict().nullable(),
     outcome: z.enum(["PENDING", "ACCEPTED", "DECLINED", "MERGED", "CANCELLED"]),
-    declineReason: reason.nullable(),
+    declineReason: declineReasonSchema.nullable(),
     declineNote: z.string().nullable(),
     dropReason: z.string().nullable(),
     mergedInto: z.string().nullable(),
@@ -84,3 +89,19 @@ export const inboxDtoSchema = z
 
 export type InboxDto = z.infer<typeof inboxDtoSchema>;
 export type InboxCard = z.infer<typeof inboxCardSchema>;
+
+export function readInboxLocation(search: Pick<URLSearchParams, "getAll">): {
+  tab: "received" | "sent";
+  taskId?: string;
+} {
+  const tabs = search.getAll("tab");
+  const [tab] = tabs;
+  if (tabs.length !== 1 || (tab !== "received" && tab !== "sent"))
+    return { tab: "received" };
+
+  const tasks = search.getAll("task");
+  const task = taskIdentifierSchema.safeParse(
+    tasks.length === 1 ? tasks[0] : undefined,
+  );
+  return task.success ? { tab, taskId: task.data } : { tab };
+}

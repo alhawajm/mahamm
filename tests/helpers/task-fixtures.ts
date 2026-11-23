@@ -103,6 +103,14 @@ export function taskFixtures(namespace: string) {
   }
 
   async function cleanup() {
+    await database.notification.deleteMany({
+      where: {
+        OR: [
+          { userId: { startsWith: prefix } },
+          { actorId: { startsWith: prefix } },
+        ],
+      },
+    });
     await database.task.deleteMany({
       where: {
         OR: [
