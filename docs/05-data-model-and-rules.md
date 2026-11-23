@@ -295,11 +295,16 @@ Request actions and their audit entries commit together. Clarifications append c
 
 ### 5.4 Planning (My Day)
 - Planning sets `plannedDate = today` on chosen tasks and creates `DayPlan(userId, today)`.
+- A handover clears the previous owner's planned date in the same transaction so the recipient can choose their own plan. Team checks the latest dated planning event, when available, to exclude older handovers that still carry the previous owner's selection.
 - D-74: an overdue Today choice preserves the original due date and time and includes the task in the draft. Start my day applies all overdue decisions and planning selections in one transaction. An overdue task planned today keeps its original deadline and appears in Overdue with a Planned today label.
 - The prompt appears on a Bahrain working morning before `plan.cardHideAt` and before that person has saved a plan. An open draft for the same date can finish after the cutoff. A stale task revision or a competing plan requires fresh context before another save. Exact retries are idempotent.
 - D-70: Today includes open owned work planned for today or due today. Review and Overdue take precedence. Show accepted work only, and restrict private work to its owner.
 - A task planned for a past date and still open simply shows in Overdue (if past due) or This week; `plannedDate` is not auto-moved.
 - "You usually finish N": the median count of completed self-owned tasks over up to 20 fully elapsed Bahrain working days after onboarding, including working days with zero completions. Weekends, holidays and the current day are excluded. The forecast is hidden until there are 10 working days of history.
+
+**Team (D-75).** Select accepted shared work before projecting task rows, counts, or directory order. The viewer can see counts for themselves and, if they are a manager, executive or admin, for others. Today's count is the number of shared tasks currently in the person's declared Bahrain plan. The completed count is the subset completed during that Bahrain date. Count blocked and overdue among open shared work. Management can see people with any shared blocker first. All members' directory order is alphabetical so ranking does not disclose hidden indicators.
+
+The Team person page puts each task in the first matching section: current in-progress work, declared plan for today, or remaining open work with a due date between today and the end of the Bahrain work week. Keep the planned-today label on in-progress work already in that plan. The current-start label uses the most recent status change into In Progress, with first start as a fallback for older tasks.
 
 ### 5.5 WIP soft limit
 - Starting a task when the owner already has `wip.softLimit` tasks IN_PROGRESS shows a non-blocking prompt: "You have 3 tasks in progress. Start this one anyway?" with options *Start anyway* · *Pause one* (pick one to move back to TODO).

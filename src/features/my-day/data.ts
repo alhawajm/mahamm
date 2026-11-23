@@ -7,6 +7,7 @@ import { myDayKey } from "../../lib/my-day-key";
 import type { TaskBlockInput, TaskStatusInput } from "../../lib/task-lifecycle";
 import { taskDtoSchema, type TaskDto } from "../../lib/tasks";
 import { lockProjectCache, projectCacheKey } from "../projects/cache";
+import { teamKey } from "../team/cache";
 
 export type MyDayAction =
   | TaskStatusInput
@@ -258,6 +259,7 @@ export function useMyDayAction(actorId: string) {
       });
       void client.invalidateQueries({ queryKey: ["capture-context", actorId] });
       void client.invalidateQueries({ queryKey: inboxKey(actorId) });
+      void client.invalidateQueries({ queryKey: teamKey(actorId) });
     },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: key });

@@ -703,6 +703,14 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
           ).toHaveAttribute("aria-selected", "true");
           continue;
         }
+        if (key === "team") {
+          const team = page.locator("[data-team-directory]");
+          await expect(team.getByRole("heading", { level: 1 })).toHaveText(
+            messages.Team.title,
+          );
+          await expect(team.locator("[data-team-card]").first()).toBeVisible();
+          continue;
+        }
         if (key === "projects") {
           await expect(page.locator("#projects-heading")).toHaveText(
             messages.Projects.title,

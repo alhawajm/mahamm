@@ -107,10 +107,11 @@ Shortcuts never fire while typing in a field. Shortcut letters are the same in A
 
 ## S08 · Team
 - **Purpose:** who's working on what, right now. **Primary action:** open a person's tasks.
-- **Layout:** one card per person (grid on desktop, list on phone), sorted: people with blocked tasks first, then alphabetically.
-  - Card: avatar, name, department tag · **Now:** in-progress task(s) with "since 10:12" · **Today:** planned count and done count ("2 of 5") · indicators: blocked count, overdue count (only visible to managers+, see permissions).
-  - Tap → person page: their Today, This week, In progress, plus (managers+ or self) their stats link.
-- **Notes:** this is *visibility*, not surveillance. No "last active", no online dots, no time-on-task beyond "since" for current in-progress items.
+- **Directory:** one linked card per active teammate. Show three columns on large desktop, two at intermediate widths, and one on phones. Use an initials avatar, name, and department. **Now** shows shared tasks in progress, with the time the current work started. Members get a localized alphabetical directory. Management sees people with a shared blocker first, followed by localized alphabetical order (D-75).
+- **Directory counts:** the person and management can see the number of today's planned tasks completed ("2 of 5") and open blocked and overdue totals on cards. Other viewers' cards omit these numbers.
+- **Person page:** **In progress**, followed by the rest of their declared **Today** plan, then remaining open work due by the end of **This week**. A task already in progress carries its **Planned today** label. Each task appears once and opens Task Detail. The permitted personal stats link arrives with S13 in P3-03.
+- **Visibility:** all Team surfaces show accepted shared work only, including a person's own card and page. Current task start time is the only activity-time signal.
+- **Design handoff:** [English desktop directory](https://www.figma.com/design/OgDLLHBcSXIKa8SjV7NhuP?node-id=12-2) and [Arabic dark phone person page](https://www.figma.com/design/OgDLLHBcSXIKa8SjV7NhuP?node-id=12-3154) represent the reviewed D-03 Team slice. The source file has the matching English and Arabic, light and dark, phone and desktop variants.
 
 ## S09 · Projects list
 - **Purpose:** find a project. **Primary action:** open project; secondary: New project.

@@ -88,6 +88,8 @@ Every product or technical decision that shapes the build. When something change
 
 | D-74 | 2026-11-22 | **Plan Your Day shows the original overdue deadline and stages Today as a tentative inclusion. Commit overdue choices and planning selections together at Start my day.** | The owner explicitly chose to preserve the displayed deadline and save the decisions together. Today updates the planned date. D-70 gives Overdue precedence, with a Planned today label on that row after saving. | Active |
 
+| D-75 | 2026-11-22 | **Team shows accepted shared work and limits personal counts to self and management.** | Applies privacy principle D-09 to the directory. Management sees shared blockers first. Members see an alphabetical directory so card position does not disclose hidden indicators. Team Today means the person's declared plan. A handover clears the previous owner's planned date. The detail view shows each task once and preserves its Planned today marker in In progress. Private work does not affect Team rows, counts or order. | Active |
+
 ## Open questions (current defaults in brackets)
 
 | ID | Question | Owner | Default until answered |

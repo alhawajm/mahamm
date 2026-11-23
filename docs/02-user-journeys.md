@@ -114,7 +114,7 @@ Method used: journeys are mapped per persona and per goal, step by step, with th
 | 2 | Opens My Day: a card says **"Plan your day"** | My Day | Card only appears if today isn't planned yet. |
 | 3 | Step 1 · **Overdue first**. Check the original deadline, then choose *Today* or an available option from the More menu. | Plan sheet | Today keeps the existing deadline and includes the task in the draft. |
 | 4 | Step 2 · **Pick today's tasks**: suggested list (due today, due soon, in progress); tick to plan | Plan sheet | Shows a calm counter: "5 tasks planned · You usually finish 4". Warning only, never blocking. |
-| 5 | Taps **Start my day** | My Day | Saves all overdue decisions and selected tasks together. Planned tasks display in My Day. Overdue work with an unchanged deadline shows Planned today in Overdue. Team view follows in P1-08. |
+| 5 | Taps **Start my day** | My Day | Saves all overdue decisions and selected tasks together. Planned tasks display in My Day. Overdue work with an unchanged deadline shows Planned today in Overdue. Shared planned tasks appear on the person's Team page. |
 
 **Failure handling:** skipped planning → My Day still works; the card stays until noon, then hides quietly. No guilt messages.
 

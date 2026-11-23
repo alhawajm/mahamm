@@ -31,6 +31,7 @@ import {
 import type { ActionProblem } from "../my-day/task-dialogs";
 import { removeCaptureTaskCache } from "../capture/cache";
 import { lockProjectCache, projectCacheKey } from "../projects/cache";
+import { evictTeamTask, teamKey } from "../team/cache";
 
 type DetailCommand =
   | { kind: "PATCH"; patch: TaskUpdateInput }
@@ -256,6 +257,7 @@ function refreshRelated(
   client: ReturnType<typeof useQueryClient>,
   actorId: string,
   removedId?: string,
+  removedTeamTask?: Pick<TaskDto, "id" | "ownerId">,
 ) {
   if (removedId) {
     client.setQueryData<MyDay | null>(
@@ -270,6 +272,15 @@ function refreshRelated(
   void client.invalidateQueries({ queryKey: myDayKey(actorId) });
   void client.invalidateQueries({ queryKey: inboxKey(actorId) });
   void client.invalidateQueries({ queryKey: ["capture-context", actorId] });
+  const team = { queryKey: teamKey(actorId) };
+  if (removedTeamTask) {
+    void client.cancelQueries(team).then(() => {
+      evictTeamTask(client, actorId, removedTeamTask);
+      return client.invalidateQueries(team);
+    });
+  } else {
+    void client.invalidateQueries(team);
+  }
   void lockProjectCache(client).then(async (release) => {
     try {
       if (removedId) removeCaptureTaskCache(client, actorId, removedId);
@@ -295,7 +306,7 @@ export function useTaskDetailWrite(actorId: string, id: string) {
     onError: (error, _command, context) => {
       if (error instanceof MyDayApiError && [401, 404].includes(error.status)) {
         client.setQueryData(key, null);
-        refreshRelated(client, actorId, id);
+        refreshRelated(client, actorId, id, context?.previous?.task);
       } else if (context?.previous) {
         client.setQueryData<TaskDetailDto | null>(
           key,
@@ -303,7 +314,7 @@ export function useTaskDetailWrite(actorId: string, id: string) {
         );
       }
     },
-    onSuccess: (reply, { pendingId }) => {
+    onSuccess: (reply, { pendingId }, context) => {
       client.setQueryData<TaskDetailDto | null>(key, (detail) => {
         if (reply.kind === "DELETED") return null;
         if (!detail) return detail;
@@ -328,12 +339,22 @@ export function useTaskDetailWrite(actorId: string, id: string) {
         );
         return { ...detail, task, timeline };
       });
-      if (reply.kind !== "COMMENT")
+      if (reply.kind !== "COMMENT") {
+        const previous = context?.previous?.task;
+        const removedFromTeam =
+          previous &&
+          !previous.isPrivate &&
+          (reply.kind === "DELETED" ||
+            (reply.kind === "TASK" &&
+              (reply.task.isPrivate ||
+                reply.task.ownerId !== previous.ownerId)));
         refreshRelated(
           client,
           actorId,
           reply.kind === "DELETED" ? id : undefined,
+          removedFromTeam ? previous : undefined,
         );
+      }
     },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: key });
@@ -373,8 +394,10 @@ export function useDuplicateTask(actorId: string, sourceId: string) {
     },
     onError: (error) => {
       if (error instanceof MyDayApiError && [401, 404].includes(error.status)) {
-        client.setQueryData(detailKey(actorId, sourceId), null);
-        refreshRelated(client, actorId, sourceId);
+        const sourceKey = detailKey(actorId, sourceId);
+        const source = client.getQueryData<TaskDetailDto | null>(sourceKey);
+        client.setQueryData(sourceKey, null);
+        refreshRelated(client, actorId, sourceId, source?.task);
       }
     },
     onSuccess: () => refreshRelated(client, actorId),
