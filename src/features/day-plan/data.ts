@@ -12,6 +12,7 @@ import type { MyDay } from "../../lib/my-day";
 import { myDayKey } from "../../lib/my-day-key";
 import { inboxKey } from "../../lib/inbox-key";
 import { MyDayApiError, taskApiError } from "../my-day/data";
+import { projectBoardKey } from "../project-board/cache";
 import { lockProjectCache, projectCacheKey } from "../projects/cache";
 import { teamKey } from "../team/cache";
 
@@ -125,6 +126,7 @@ export function useDayPlanWrite(actorId: string) {
       void client.invalidateQueries({ queryKey: teamKey(actorId) });
       void lockProjectCache(client).then(async (release) => {
         try {
+          void client.invalidateQueries({ queryKey: projectBoardKey(actorId) });
           await client.invalidateQueries({
             queryKey: projectCacheKey(actorId),
           });

@@ -11,6 +11,7 @@ import {
 import { inboxKey } from "../../lib/inbox-key";
 import { myDayKey } from "../../lib/my-day-key";
 import { taskDtoSchema, type TaskDto } from "../../lib/tasks";
+import { projectBoardKey } from "../project-board/cache";
 import { lockProjectCache, projectCacheKey } from "../projects/cache";
 import { teamKey } from "../team/cache";
 
@@ -153,6 +154,7 @@ export function useInboxAction(actorId: string) {
       // A capture or project edit may still roll back its earlier snapshot.
       void lockProjectCache(client).then(async (release) => {
         try {
+          void client.invalidateQueries({ queryKey: projectBoardKey(actorId) });
           await client.invalidateQueries({
             queryKey: projectCacheKey(actorId),
           });

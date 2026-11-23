@@ -30,6 +30,7 @@ import {
 } from "../my-day/data";
 import type { ActionProblem } from "../my-day/task-dialogs";
 import { removeCaptureTaskCache } from "../capture/cache";
+import { evictBoardTask, projectBoardKey } from "../project-board/cache";
 import { lockProjectCache, projectCacheKey } from "../projects/cache";
 import { evictTeamTask, teamKey } from "../team/cache";
 
@@ -83,13 +84,21 @@ export function useTaskDetail(
   initialData: TaskDetailDto | undefined,
   enabled: boolean,
 ) {
+  const client = useQueryClient();
   return useQuery({
     queryKey: detailKey(actorId, id),
     initialData,
     enabled,
     refetchOnMount: "always",
     refetchInterval: 60_000,
-    queryFn: ({ signal }) => readDetail(actorId, id, signal),
+    queryFn: async ({ signal }) => {
+      const detail = await readDetail(actorId, id, signal);
+      if (!detail) {
+        await evictBoardTask(client, actorId, id);
+        void client.invalidateQueries({ queryKey: projectBoardKey(actorId) });
+      }
+      return detail;
+    },
   });
 }
 
@@ -258,6 +267,7 @@ function refreshRelated(
   actorId: string,
   removedId?: string,
   removedTeamTask?: Pick<TaskDto, "id" | "ownerId">,
+  movedBoardTask?: { id: string; projectId?: string },
 ) {
   if (removedId) {
     client.setQueryData<MyDay | null>(
@@ -281,9 +291,20 @@ function refreshRelated(
   } else {
     void client.invalidateQueries(team);
   }
+  const removeFromBoard = removedId ?? movedBoardTask?.id;
+  const boardEviction = removeFromBoard
+    ? evictBoardTask(
+        client,
+        actorId,
+        removeFromBoard,
+        removedId ? undefined : movedBoardTask?.projectId,
+      )
+    : undefined;
   void lockProjectCache(client).then(async (release) => {
     try {
       if (removedId) removeCaptureTaskCache(client, actorId, removedId);
+      await boardEviction;
+      void client.invalidateQueries({ queryKey: projectBoardKey(actorId) });
       await client.invalidateQueries({ queryKey: projectCacheKey(actorId) });
     } finally {
       release();
@@ -314,7 +335,8 @@ export function useTaskDetailWrite(actorId: string, id: string) {
         );
       }
     },
-    onSuccess: (reply, { pendingId }, context) => {
+    onSuccess: (reply, command, context) => {
+      const { pendingId } = command;
       client.setQueryData<TaskDetailDto | null>(key, (detail) => {
         if (reply.kind === "DELETED") return null;
         if (!detail) return detail;
@@ -348,11 +370,24 @@ export function useTaskDetailWrite(actorId: string, id: string) {
             (reply.kind === "TASK" &&
               (reply.task.isPrivate ||
                 reply.task.ownerId !== previous.ownerId)));
+        const lostBoardVisibility =
+          reply.kind === "TASK" &&
+          reply.task.isPrivate &&
+          reply.task.ownerId !== actorId;
+        const movedBoardTask =
+          reply.kind === "TASK" &&
+          (previous
+            ? previous.projectId !== null &&
+              previous.projectId !== reply.task.projectId
+            : command.kind === "PATCH" && command.patch.projectId !== undefined)
+            ? { id, projectId: previous?.projectId ?? undefined }
+            : undefined;
         refreshRelated(
           client,
           actorId,
-          reply.kind === "DELETED" ? id : undefined,
+          reply.kind === "DELETED" || lostBoardVisibility ? id : undefined,
           removedFromTeam ? previous : undefined,
+          movedBoardTask,
         );
       }
     },
