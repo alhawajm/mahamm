@@ -17,6 +17,7 @@ import {
   requireProjectOrigin,
   type ProjectRouteContext,
 } from "../../../../server/http/project-route";
+import { requestClock } from "../../../../server/request-clock";
 import {
   deleteProject,
   getProject,
@@ -35,7 +36,7 @@ export async function GET(request: Request, context: ProjectRouteContext) {
     const { db } = await import("../../../../server/db");
     return projectJson(
       projectDetailDtoSchema.parse(
-        await getProject(db, actor, id, input, systemClock),
+        await getProject(db, actor, id, input, requestClock(request.headers)),
       ),
     );
   });

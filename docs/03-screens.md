@@ -127,6 +127,10 @@ Shortcuts never fire while typing in a field. Shortcut letters are the same in A
 - **Event projects:** countdown banner ("Gala · 15 Dec · in 48 days"), a horizontal timeline strip of weeks-before-event with task dots.
 - **Filters:** owner, due (overdue / this week / later), blocked only.
 
+**P1-09 Board.** The work section has a List / Board switch. The account remembers this choice across projects and devices, with List as the first-use default. Status lanes run from the start side. Four lanes fit wide desktop. On narrower screens, scroll the board or choose a status. A task title opens Task Detail. Its move handle supports drag, keyboard, and a tap menu for the allowed destinations. Review and work-in-progress confirmation use the existing Task Detail forms. Done shows the current Bahrain date and the six previous calendar dates. List keeps closed history.
+
+[Desktop Board handoff](https://www.figma.com/design/OgDLLHBcSXIKa8SjV7NhuP?node-id=15-2378) · [Arabic phone Board handoff](https://www.figma.com/design/OgDLLHBcSXIKa8SjV7NhuP?node-id=15-2650)
+
 **P1-02b implementation boundary (automated QA complete):** the real project header and accepted-only, status-grouped task list are implemented with progressive owner/due/blocked filters. Task statuses are static display here; closed list history remains available without the board's seven-day cutoff. People is the privacy-filtered derived group from D-62, not membership settings. Working capture is P1-03, task detail/lifecycle interactions remain their named UI milestones (detail P1-06), Board is P1-09 and advanced event countdown/timeline/templates are P3-05. Do not expose unfinished Add task, task-detail or status-cycle controls. D-53's plain capture availability stays in place until capture works.
 
 ## S11 · Weekly Review (Sunday)

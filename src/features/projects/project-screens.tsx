@@ -15,6 +15,7 @@ import {
 } from "../../components/ui/content";
 import { Button, Chip } from "../../components/ui/controls";
 import { Sheet } from "../../components/ui/overlays";
+import type { ProjectView } from "../../lib/project-view";
 import type {
   ProjectCreateInput,
   ProjectDetailDto,
@@ -25,6 +26,8 @@ import type {
 } from "../../lib/projects";
 import { calendarDateToStorage } from "../../lib/time";
 import { useCapture } from "../capture/provider";
+import { useProjectBoard, useProjectView } from "../project-board/data";
+import { ProjectBoard } from "../project-board/project-board";
 import {
   ProjectApiError,
   useProject,
@@ -593,13 +596,16 @@ export function ProjectsScreen({
 export function ProjectScreen({
   actorId,
   initialData,
+  initialView,
   options,
 }: {
   actorId: string;
   initialData: ProjectDetailDto;
+  initialView: ProjectView;
   options: ProjectListDto;
 }) {
   const t = useTranslations("Projects");
+  const boardText = useTranslations("ProjectBoard");
   const captureText = useTranslations("Capture");
   const capture = useCapture();
   const statusText = useTranslations("Ui.status");
@@ -615,8 +621,18 @@ export function ProjectScreen({
     due:
       due === "OVERDUE" || due === "WEEK" || due === "LATER" ? due : undefined,
   };
-  const query = useProject(actorId, initialData, filters);
-  const data = query.data;
+  const preference = useProjectView(actorId, initialView);
+  const boardVisible = preference.view === "BOARD";
+  const list = useProject(actorId, initialData, filters, !boardVisible);
+  const board = useProjectBoard(
+    actorId,
+    initialData.id,
+    filters,
+    undefined,
+    boardVisible,
+  );
+  const query = boardVisible ? board : list;
+  const data = boardVisible ? board.data?.project : list.data;
   const interaction = useProjectInteraction(actorId, options);
   const loading = useDelayedLoading(query.isPending || query.isFetching);
   const [collapsed, setCollapsed] = useState<string[]>(["DONE", "DROPPED"]);
@@ -632,13 +648,17 @@ export function ProjectScreen({
     setProjectScope(isArchived ? null : project.id);
     return () => setProjectScope(null);
   }, [project.id, isArchived, setProjectScope]);
-  if (hidesCachedContent(query.error))
+  const boardRevoked = boardVisible && board.data === null;
+  if (boardRevoked || hidesCachedContent(query.error))
     return (
       <section className={styles.screen} aria-labelledby="projects-heading">
         <h1 id="projects-heading" tabIndex={-1}>
           {t("title")}
         </h1>
-        <ReadProblem error={query.error} retry={() => void query.refetch()} />
+        <ReadProblem
+          error={boardRevoked ? new ProjectApiError("NOT_FOUND") : query.error}
+          retry={() => void query.refetch()}
+        />
         <Link className={styles.backLink} href="/projects">
           {t("backToProjects")}
         </Link>
@@ -750,6 +770,30 @@ export function ProjectScreen({
       )}
       <div className={styles.toolbar}>
         <h2 className={styles.workTitle}>{t("work")}</h2>
+        <div
+          className={styles.viewSwitch}
+          role="group"
+          aria-label={boardText("view")}
+        >
+          <Button
+            variant="ghost"
+            aria-pressed={!boardVisible}
+            disabled={preference.pending || !interaction.online}
+            data-project-view="LIST"
+            onClick={() => preference.setView("LIST")}
+          >
+            {boardText("list")}
+          </Button>
+          <Button
+            variant="ghost"
+            aria-pressed={boardVisible}
+            disabled={preference.pending || !interaction.online}
+            data-project-view="BOARD"
+            onClick={() => preference.setView("BOARD")}
+          >
+            {boardText("board")}
+          </Button>
+        </div>
         <ProjectWorkFilters
           filters={filters}
           project={initialData}
@@ -766,6 +810,14 @@ export function ProjectScreen({
           </span>
         )}
       </div>
+      {Boolean(preference.error) && (
+        <div className={styles.errorBox} role="alert">
+          <p>{boardText("viewFailed")}</p>
+          <Button onClick={preference.retry} disabled={!interaction.online}>
+            {t("retry")}
+          </Button>
+        </div>
+      )}
       {filtered && (
         <div className={styles.filterChips}>
           {filters.ownerId && (
@@ -809,7 +861,15 @@ export function ProjectScreen({
           <Skeleton kind="row" label={t("loading")} />
         </div>
       )}
-      {data && (
+      {boardVisible && board.data && (
+        <ProjectBoard
+          key={project.id}
+          data={board.data}
+          roster={options.owners}
+          online={interaction.online}
+        />
+      )}
+      {!boardVisible && data && (
         <div id="project-tasks" className={styles.taskSections}>
           {project.tasks.length === 0 && (
             <EmptyState

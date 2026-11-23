@@ -90,6 +90,8 @@ Every product or technical decision that shapes the build. When something change
 
 | D-75 | 2026-11-22 | **Team shows accepted shared work and limits personal counts to self and management.** | Applies privacy principle D-09 to the directory. Management sees shared blockers first. Members see an alphabetical directory so card position does not disclose hidden indicators. Team Today means the person's declared plan. A handover clears the previous owner's planned date. The detail view shows each task once and preserves its Planned today marker in In progress. Private work does not affect Team rows, counts or order. | Active |
 
+| D-76 | 2026-11-23 | **Remember the Project view per account. Use seven Bahrain calendar dates in the Board’s Done column.** | List is the account default and keeps closed history. Pointer drag, keyboard drag, and a tap menu send the same project-bound lifecycle command. The four status columns run from the reading start side. Existing review permissions and work-in-progress confirmation govern allowed moves. | Active |
+
 ## Open questions (current defaults in brackets)
 
 | ID | Question | Owner | Default until answered |
