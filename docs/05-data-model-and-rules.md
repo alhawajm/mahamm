@@ -472,6 +472,8 @@ Rules:
 Subject: "Your day · 2 overdue · 3 due today" / «يومك · متأخرتان · 3 مستحقة اليوم»
 Sections (only non-empty): New requests (n) · Waiting for your review · Overdue · Due today · Rolled over this week (Sundays only) · "Plan your day" button. Max 10 tasks listed; "and 4 more" link. Plain, mobile-friendly HTML, in the user's language and direction.
 
+Use the recipient's current Inbox and task permissions for shared work. Private work stays inside Mahamm. List a task once, in the first applicable section. The Sunday rollover count includes currently open work that rolled over since Friday, even when its title already appears earlier. One daily claim covers a recipient's Bahrain date, including an empty digest. Retry definite pre-send failures and provider throttles after the applicable delay. A send with an unknown acceptance outcome keeps the claim and does not send again automatically.
+
 ### 7.2 Weekly summary email (template-generated, no AI)
 Subject: "Week of 25 Oct · 31 done · 4 late · 1 blocked"
 1. Four numbers: done, on-time rate, late now, blocked now (with ▲/▼ vs previous week, in words).

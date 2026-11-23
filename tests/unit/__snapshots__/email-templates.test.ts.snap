@@ -1,0 +1,225 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`daily digest email > renders the full ar digest in HTML and text > ar HTML 1`] = `
+"<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>يومك</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .email-frame { background-color:#0F0F0F !important; color:#F6F5F8 !important; }
+      .email-link, .email-brand { color:#F6F5F8 !important; }
+    }
+  </style>
+</head>
+<body class="email-frame" style="margin:0;background-color:#F6F5F8;color:#0F0F0F;font-family:Tajawal, Tahoma, Arial, sans-serif;font-size:15px;line-height:1.7;">
+<table class="email-frame" role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#F6F5F8" style="width:100%;table-layout:fixed;background-color:#F6F5F8;color:#0F0F0F;">
+  <tr><td align="center" style="padding:28px 16px;">
+    <!--[if mso]><table role="presentation" width="560" border="0" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
+    <table role="presentation" dir="rtl" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;table-layout:fixed;font-family:Tajawal, Tahoma, Arial, sans-serif;font-size:15px;line-height:1.7;">
+      <tr><td align="right" style="padding:4px 8px 16px;">
+        <p class="email-brand" style="margin:0 0 12px;color:#5818D3;font-size:15px;">مهام</p>
+        <h1 style="margin:0;font-size:24px;line-height:1.7;">يومك</h1>
+      </td></tr>
+      <tr><td align="right" style="padding:8px 8px 12px;"><p style="margin:0;">الأحد، 22 نوفمبر</p></td></tr>
+      <tr><td align="right" style="padding:8px 8px 12px;"><h2 style="margin:0;font-size:17px;">طلبات جديدة (2)</h2>
+          <ul role="list" style="list-style:none;margin:0;padding:0;">
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Finbox%3Ftab%3Dreceived%26task%3Drequest-lists" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">Confirm the guest list</bdi></a></li>
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Finbox%3Ftab%3Dreceived%26task%3Drequest-room" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">تأكيد حجز القاعة</bdi></a></li>
+          </ul></td></tr>
+      <tr><td align="right" style="padding:8px 8px 12px;"><h2 style="margin:0;font-size:17px;">بانتظار مراجعتك (1)</h2>
+          <ul role="list" style="list-style:none;margin:0;padding:0;">
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fspeaker-review" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">Review the speaker brief</bdi></a></li>
+          </ul></td></tr>
+      <tr><td align="right" style="padding:8px 8px 12px;"><h2 style="margin:0;font-size:17px;">متأخرة (2)</h2>
+          <ul role="list" style="list-style:none;margin:0;padding:0;">
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fprice-check" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">راجِع سعر القاعة B</bdi></a></li>
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Ffollow-up" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">Send the sponsor follow-up</bdi></a></li>
+          </ul></td></tr>
+      <tr><td align="right" style="padding:8px 8px 12px;"><h2 style="margin:0;font-size:17px;">مستحقة اليوم (3)</h2>
+          <ul role="list" style="list-style:none;margin:0;padding:0;">
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fvenue" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">Approve the venue map</bdi></a></li>
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fcheckin" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">مراجعة خطة التسجيل</bdi></a></li>
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fslides" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">Share the opening slides</bdi></a></li>
+          </ul></td></tr>
+      <tr><td align="right" style="padding:8px 8px 12px;"><h2 style="margin:0;font-size:17px;">مهام مرحّلة هذا الأسبوع (6)</h2>
+          <ul role="list" style="list-style:none;margin:0;padding:0;">
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Finventory" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">Update the event inventory</bdi></a></li>
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Freminder-draft" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">مسوّدة رسالة التذكير</bdi></a></li>
+          </ul></td></tr>
+      <tr><td align="right" style="padding:8px 8px 12px;"><a class="email-link" href="https://mahamm.example.test/" style="display:block;padding:11px 0;color:#5818D3;">و4 مهام أخرى</a></td></tr>
+      <tr><td align="right" style="padding:16px 8px 8px;">
+        <table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr>
+          <td align="center" valign="middle" bgcolor="#5818D3" style="background-color:#5818D3;border-radius:8px;mso-padding-alt:10px 18px;">
+            <a href="https://mahamm.example.test/" style="display:inline-block;padding:10px 18px;color:#F6F5F8;line-height:24px;text-decoration:none;mso-padding-alt:0;">خطّط ليومك</a>
+          </td>
+        </tr></table>
+      </td></tr>
+    </table>
+    <!--[if mso]></td></tr></table><![endif]-->
+  </td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`daily digest email > renders the full ar digest in HTML and text > ar subject and plain text 1`] = `
+{
+  "subject": "يومك · مهمتان متأخرتان · 3 مهام مستحقة اليوم",
+  "text": "مهام
+
+يومك
+الأحد، 22 نوفمبر
+
+طلبات جديدة (2)
+⁨Confirm the guest list⁩
+https://mahamm.example.test/sign-in?returnTo=%2Finbox%3Ftab%3Dreceived%26task%3Drequest-lists
+⁨تأكيد حجز القاعة⁩
+https://mahamm.example.test/sign-in?returnTo=%2Finbox%3Ftab%3Dreceived%26task%3Drequest-room
+
+بانتظار مراجعتك (1)
+⁨Review the speaker brief⁩
+https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fspeaker-review
+
+متأخرة (2)
+⁨راجِع سعر القاعة B⁩
+https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fprice-check
+⁨Send the sponsor follow-up⁩
+https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Ffollow-up
+
+مستحقة اليوم (3)
+⁨Approve the venue map⁩
+https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fvenue
+⁨مراجعة خطة التسجيل⁩
+https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fcheckin
+⁨Share the opening slides⁩
+https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fslides
+
+مهام مرحّلة هذا الأسبوع (6)
+⁨Update the event inventory⁩
+https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Finventory
+⁨مسوّدة رسالة التذكير⁩
+https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Freminder-draft
+
+و4 مهام أخرى
+https://mahamm.example.test/
+
+خطّط ليومك
+https://mahamm.example.test/",
+}
+`;
+
+exports[`daily digest email > renders the full en digest in HTML and text > en HTML 1`] = `
+"<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Your day</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .email-frame { background-color:#0F0F0F !important; color:#F6F5F8 !important; }
+      .email-link, .email-brand { color:#F6F5F8 !important; }
+    }
+  </style>
+</head>
+<body class="email-frame" style="margin:0;background-color:#F6F5F8;color:#0F0F0F;font-family:Montserrat, Arial, sans-serif;font-size:15px;line-height:1.55;">
+<table class="email-frame" role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#F6F5F8" style="width:100%;table-layout:fixed;background-color:#F6F5F8;color:#0F0F0F;">
+  <tr><td align="center" style="padding:28px 16px;">
+    <!--[if mso]><table role="presentation" width="560" border="0" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
+    <table role="presentation" dir="ltr" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;table-layout:fixed;font-family:Montserrat, Arial, sans-serif;font-size:15px;line-height:1.55;">
+      <tr><td align="left" style="padding:4px 8px 16px;">
+        <p class="email-brand" style="margin:0 0 12px;color:#5818D3;font-size:15px;">Mahamm</p>
+        <h1 style="margin:0;font-size:24px;line-height:1.3;">Your day</h1>
+      </td></tr>
+      <tr><td align="left" style="padding:8px 8px 12px;"><p style="margin:0;">Sunday 22 November</p></td></tr>
+      <tr><td align="left" style="padding:8px 8px 12px;"><h2 style="margin:0;font-size:17px;">New requests (2)</h2>
+          <ul role="list" style="list-style:none;margin:0;padding:0;">
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Finbox%3Ftab%3Dreceived%26task%3Drequest-lists" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">Confirm the guest list</bdi></a></li>
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Finbox%3Ftab%3Dreceived%26task%3Drequest-room" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">تأكيد حجز القاعة</bdi></a></li>
+          </ul></td></tr>
+      <tr><td align="left" style="padding:8px 8px 12px;"><h2 style="margin:0;font-size:17px;">Waiting for your review (1)</h2>
+          <ul role="list" style="list-style:none;margin:0;padding:0;">
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fspeaker-review" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">Review the speaker brief</bdi></a></li>
+          </ul></td></tr>
+      <tr><td align="left" style="padding:8px 8px 12px;"><h2 style="margin:0;font-size:17px;">Overdue (2)</h2>
+          <ul role="list" style="list-style:none;margin:0;padding:0;">
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fprice-check" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">راجِع سعر القاعة B</bdi></a></li>
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Ffollow-up" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">Send the sponsor follow-up</bdi></a></li>
+          </ul></td></tr>
+      <tr><td align="left" style="padding:8px 8px 12px;"><h2 style="margin:0;font-size:17px;">Due today (3)</h2>
+          <ul role="list" style="list-style:none;margin:0;padding:0;">
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fvenue" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">Approve the venue map</bdi></a></li>
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fcheckin" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">مراجعة خطة التسجيل</bdi></a></li>
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fslides" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">Share the opening slides</bdi></a></li>
+          </ul></td></tr>
+      <tr><td align="left" style="padding:8px 8px 12px;"><h2 style="margin:0;font-size:17px;">Rolled over this week (6)</h2>
+          <ul role="list" style="list-style:none;margin:0;padding:0;">
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Finventory" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">Update the event inventory</bdi></a></li>
+            <li style="margin:0;padding:0;"><a class="email-link" href="https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Freminder-draft" style="display:block;padding:11px 0;color:#5818D3;word-wrap:break-word;overflow-wrap:anywhere;"><bdi dir="auto">مسوّدة رسالة التذكير</bdi></a></li>
+          </ul></td></tr>
+      <tr><td align="left" style="padding:8px 8px 12px;"><a class="email-link" href="https://mahamm.example.test/" style="display:block;padding:11px 0;color:#5818D3;">And 4 more tasks</a></td></tr>
+      <tr><td align="left" style="padding:16px 8px 8px;">
+        <table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr>
+          <td align="center" valign="middle" bgcolor="#5818D3" style="background-color:#5818D3;border-radius:8px;mso-padding-alt:10px 18px;">
+            <a href="https://mahamm.example.test/" style="display:inline-block;padding:10px 18px;color:#F6F5F8;line-height:24px;text-decoration:none;mso-padding-alt:0;">Plan your day</a>
+          </td>
+        </tr></table>
+      </td></tr>
+    </table>
+    <!--[if mso]></td></tr></table><![endif]-->
+  </td></tr>
+</table>
+</body>
+</html>"
+`;
+
+exports[`daily digest email > renders the full en digest in HTML and text > en subject and plain text 1`] = `
+{
+  "subject": "Your day · 2 overdue · 3 due today",
+  "text": "Mahamm
+
+Your day
+Sunday 22 November
+
+New requests (2)
+⁨Confirm the guest list⁩
+https://mahamm.example.test/sign-in?returnTo=%2Finbox%3Ftab%3Dreceived%26task%3Drequest-lists
+⁨تأكيد حجز القاعة⁩
+https://mahamm.example.test/sign-in?returnTo=%2Finbox%3Ftab%3Dreceived%26task%3Drequest-room
+
+Waiting for your review (1)
+⁨Review the speaker brief⁩
+https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fspeaker-review
+
+Overdue (2)
+⁨راجِع سعر القاعة B⁩
+https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fprice-check
+⁨Send the sponsor follow-up⁩
+https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Ffollow-up
+
+Due today (3)
+⁨Approve the venue map⁩
+https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fvenue
+⁨مراجعة خطة التسجيل⁩
+https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fcheckin
+⁨Share the opening slides⁩
+https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Fslides
+
+Rolled over this week (6)
+⁨Update the event inventory⁩
+https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Finventory
+⁨مسوّدة رسالة التذكير⁩
+https://mahamm.example.test/sign-in?returnTo=%2Ftasks%2Freminder-draft
+
+And 4 more tasks
+https://mahamm.example.test/
+
+Plan your day
+https://mahamm.example.test/",
+}
+`;

@@ -1,0 +1,39 @@
+.action {
+  display: grid;
+  justify-items: start;
+}
+.action button[aria-disabled="true"] {
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  border-color: var(--color-border);
+  cursor: default;
+}
+.feedback {
+  color: var(--color-text-muted);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.feedback:not(:empty) {
+  margin-block-start: var(--space-3);
+}
+.card {
+  display: grid;
+  gap: var(--space-4);
+  max-inline-size: 36rem;
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.card h2,
+.card p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.card h2 {
+  font-size: var(--text-md);
+}
+.card > p {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}

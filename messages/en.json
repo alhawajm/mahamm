@@ -189,6 +189,19 @@
     "searchDescription": "Search will bring your tasks, projects and people together here.",
     "offline": "You’re offline. Reconnect to save changes."
   },
+  "AdminMail": {
+    "system": "System",
+    "description": "Send a test message to your work inbox.",
+    "back": "Back to Settings",
+    "send": "Send test email",
+    "unavailable": "Outlook sending is still being set up.",
+    "offline": "Reconnect to send the test email.",
+    "sending": "Sending the test email…",
+    "accepted": "Test email queued. Check your work inbox.",
+    "retryable": "Outlook is temporarily unavailable. Try again in a moment.",
+    "rejected": "Couldn’t send the test email.",
+    "unknown": "Check your work inbox before sending another test email."
+  },
   "Notifications": {
     "title": "Notifications",
     "description": "Task requests and updates",
@@ -336,6 +349,21 @@
     "name": "Mahamm",
     "description": "Your team’s work, clear and on time.",
     "brand": "Mahamm"
+  },
+  "NotificationEmail": {
+    "dailyTitle": "Your day",
+    "subjectOverdue": "{number} overdue",
+    "subjectToday": "{number} due today",
+    "requests": "New requests ({number})",
+    "review": "Waiting for your review ({number})",
+    "overdue": "Overdue ({number})",
+    "today": "Due today ({number})",
+    "rollovers": "Rolled over this week ({number})",
+    "more": "{count, plural, one {And {number} more task} other {And {number} more tasks}}",
+    "testSubject": "Mahamm test email",
+    "testTitle": "Email is working",
+    "testBody": "Mahamm can send updates to this Outlook mailbox.",
+    "openApp": "Open Mahamm"
   },
   "Projects": {
     "title": "Projects",
