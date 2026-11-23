@@ -103,6 +103,7 @@ export const SEED_USERS = personas.map(
     locale,
     avatarUrl: null,
     theme: "SYSTEM" as const,
+    projectView: "LIST" as const,
     notificationPrefs: {},
     digestEnabled: true,
     digestTime: "07:30",

@@ -1,0 +1,7 @@
+BEGIN;
+
+CREATE TYPE "ProjectView" AS ENUM ('LIST', 'BOARD');
+
+ALTER TABLE "User" ADD COLUMN "projectView" "ProjectView" NOT NULL DEFAULT 'LIST';
+
+COMMIT;

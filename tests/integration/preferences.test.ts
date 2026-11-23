@@ -7,6 +7,10 @@ import {
 } from "../../src/generated/prisma/client";
 import { fixedClock } from "../../src/lib/clock";
 import { updateOwnPreferences } from "../../src/server/services/preferences";
+import {
+  getOwnProjectView,
+  updateOwnProjectView,
+} from "../../src/server/services/project-view";
 
 function requireTestDatabaseUrl(): string {
   const value = process.env.TEST_DATABASE_URL;
@@ -155,6 +159,78 @@ describe("preferences on rollback-only PostgreSQL fixtures", () => {
           where: { id: "absent-preference-fixture" },
         }),
       ).toBeNull();
+    });
+  });
+});
+
+describe("account-wide Project view on rollback-only PostgreSQL fixtures", () => {
+  test.each(["MEMBER", "MANAGER", "EXECUTIVE", "ADMIN"] as const)(
+    "defaults to List and only persists an active %s account's choice",
+    async (role) => {
+      await isolated(async (transaction) => {
+        const self = await createUser(transaction, role);
+        const other = await transaction.user.create({
+          data: {
+            microsoftOid: "96739f13-66ee-4191-942b-f54fbf13ab52",
+            email: "preferences-other@example.invalid",
+            nameEn: "Other fixture",
+            createdAt: before,
+            updatedAt: before,
+          },
+        });
+
+        await expect(getOwnProjectView(transaction, self)).resolves.toEqual({
+          projectView: "LIST",
+        });
+        await expect(
+          updateOwnProjectView(
+            transaction,
+            self,
+            { projectView: "BOARD" },
+            clock,
+          ),
+        ).resolves.toEqual({ projectView: "BOARD" });
+        expect(
+          await transaction.user.findUniqueOrThrow({ where: { id: self.id } }),
+        ).toEqual({ ...self, projectView: "BOARD", updatedAt: clock.now() });
+        expect(
+          await transaction.user.findUniqueOrThrow({ where: { id: other.id } }),
+        ).toEqual(other);
+        await expect(getOwnProjectView(transaction, other)).resolves.toEqual({
+          projectView: "LIST",
+        });
+
+        await expect(
+          updateOwnPreferences(transaction, self, { locale: "ar" }, clock),
+        ).resolves.toEqual({ locale: "ar", theme: "SYSTEM" });
+        await expect(getOwnProjectView(transaction, self)).resolves.toEqual({
+          projectView: "BOARD",
+        });
+      });
+    },
+  );
+
+  test("rejects stale sessions after deactivation on both reads and writes", async () => {
+    await isolated(async (transaction) => {
+      const self = await createUser(transaction);
+      const deactivated = await transaction.user.update({
+        where: { id: self.id },
+        data: { active: false, updatedAt: before },
+      });
+      await expect(getOwnProjectView(transaction, self)).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+      await expect(
+        updateOwnProjectView(
+          transaction,
+          self,
+          { projectView: "BOARD" },
+          clock,
+        ),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      expect(
+        await transaction.user.findUniqueOrThrow({ where: { id: self.id } }),
+      ).toEqual(deactivated);
     });
   });
 });
