@@ -89,7 +89,7 @@ export class LifecycleError extends Error {
   }
 }
 
-const transitions = {
+export const taskStatusTransitions = {
   START: { from: ["TODO"], to: "IN_PROGRESS" },
   PAUSE: { from: ["IN_PROGRESS"], to: "TODO" },
   COMPLETE: { from: ["TODO", "IN_PROGRESS"], to: "DONE" },
@@ -100,6 +100,16 @@ const transitions = {
   REOPEN: { from: ["DONE", "DROPPED"], to: "TODO" },
 } as const;
 const open: readonly Task["status"][] = ["TODO", "IN_PROGRESS", "IN_REVIEW"];
+
+export function taskStatusPermission(
+  action: TaskStatusInput["action"],
+  acceptance: Task["acceptance"],
+) {
+  if (action === "APPROVE" || action === "RETURN") return "task.review";
+  return action === "DROP" && acceptance !== "ACCEPTED"
+    ? "task.cancel"
+    : "task.transition";
+}
 
 function today(now: Date): string {
   try {
@@ -156,7 +166,7 @@ export function planStatusChange(
     throw new LifecycleError("CONFLICT");
   const completion =
     task.acceptance === "ACCEPTED" ? acceptedDeadline(task) : null;
-  const transition = transitions[command.action];
+  const transition = taskStatusTransitions[command.action];
   if (!(transition.from as readonly Task["status"][]).includes(task.status))
     throw new LifecycleError("CONFLICT");
   const data: LifecyclePlan["data"] = { status: transition.to };

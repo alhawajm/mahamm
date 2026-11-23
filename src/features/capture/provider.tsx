@@ -37,6 +37,7 @@ import {
   type TaskDto,
 } from "../../lib/tasks";
 import { todayInBusinessTz } from "../../lib/time";
+import { evictBoardTask, projectBoardKey } from "../project-board/cache";
 import { teamKey } from "../team/cache";
 import {
   lockProjectCache,
@@ -262,6 +263,7 @@ export function CaptureProvider({
     void client.invalidateQueries({ queryKey: myDayKey(actorId) });
     void client.invalidateQueries({ queryKey: dayPlanKey(actorId) });
     void client.invalidateQueries({ queryKey: teamKey(actorId) });
+    void client.invalidateQueries({ queryKey: projectBoardKey(actorId) });
     await Promise.allSettled([
       client.invalidateQueries({ queryKey: projectCacheKey(actorId) }),
       client.invalidateQueries({ queryKey: captureKey(actorId) }),
@@ -309,10 +311,12 @@ export function CaptureProvider({
       const removed = await undoMutation.mutateAsync(attempt.task.id);
       if (removed.id !== attempt.task.id)
         throw new CaptureApiError("UNAVAILABLE");
+      await evictBoardTask(client, actorId, removed.id);
       attempt.toast?.update({ message: t("removed") });
       await refresh();
     } catch (error) {
       if (error instanceof CaptureApiError && error.code === "NOT_FOUND") {
+        await evictBoardTask(client, actorId, attempt.task.id);
         attempt.toast?.update({ message: t("noLongerAvailable") });
         await refresh();
         return;

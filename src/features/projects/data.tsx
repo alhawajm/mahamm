@@ -18,6 +18,7 @@ import {
   type ProjectTaskFilters,
   type ProjectUpdateInput,
 } from "../../lib/projects";
+import { projectBoardKey } from "../project-board/cache";
 import {
   lockProjectCache,
   projectCacheKey,
@@ -120,9 +121,11 @@ export function useProject(
   actorId: string,
   initialData: ProjectDetailDto,
   filters: ProjectTaskFilters,
+  enabled = true,
 ) {
   return useQuery({
     queryKey: [...projectCacheKey(actorId), "detail", initialData.id, filters],
+    enabled,
     queryFn: ({ signal }) =>
       request(
         `/api/projects/${encodeURIComponent(initialData.id)}${search(filters)}`,
@@ -227,11 +230,20 @@ function useProjectCommand<Variables extends { retry?: () => void }, Result>(
     },
     onSettled: async (_result, error, _variables, context) => {
       try {
-        const refreshed = client.invalidateQueries({
-          queryKey: options.remove
-            ? [...projectCacheKey(actorId), "list"]
-            : projectCacheKey(actorId),
-        });
+        const refreshed = Promise.all([
+          client.invalidateQueries({
+            queryKey: options.remove
+              ? [...projectCacheKey(actorId), "list"]
+              : projectCacheKey(actorId),
+          }),
+          ...(options.remove
+            ? []
+            : [
+                client.invalidateQueries({
+                  queryKey: projectBoardKey(actorId),
+                }),
+              ]),
+        ]);
         // Failures must reach the form immediately; a background reread can recover.
         if (error) void refreshed.catch(() => undefined);
         else await refreshed;

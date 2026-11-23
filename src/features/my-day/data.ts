@@ -6,6 +6,7 @@ import { myDayDtoSchema, type MyDay, type MyDayTask } from "../../lib/my-day";
 import { myDayKey } from "../../lib/my-day-key";
 import type { TaskBlockInput, TaskStatusInput } from "../../lib/task-lifecycle";
 import { taskDtoSchema, type TaskDto } from "../../lib/tasks";
+import { projectBoardKey } from "../project-board/cache";
 import { lockProjectCache, projectCacheKey } from "../projects/cache";
 import { teamKey } from "../team/cache";
 
@@ -250,6 +251,7 @@ export function useMyDayAction(actorId: string) {
       });
       void lockProjectCache(client).then(async (release) => {
         try {
+          void client.invalidateQueries({ queryKey: projectBoardKey(actorId) });
           await client.invalidateQueries({
             queryKey: projectCacheKey(actorId),
           });

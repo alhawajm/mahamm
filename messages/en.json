@@ -565,6 +565,24 @@
     "retry": "Retry",
     "offline": "Reconnect to respond to requests."
   },
+  "ProjectBoard": {
+    "view": "Project view",
+    "list": "List",
+    "board": "Board",
+    "viewFailed": "Couldn’t remember this view.",
+    "jump": "Go to status",
+    "recentDone": "Last 7 days",
+    "emptyLane": "No tasks",
+    "moveTask": "Move {task}",
+    "task": "Task",
+    "dragInstructions": "Press Space or Enter to pick up a task. Use the arrow keys to choose a column, then press Space or Enter to drop. Press Escape to cancel.",
+    "picked": "Picked up {task}.",
+    "over": "Over {status}.",
+    "noTarget": "Choose an available column.",
+    "dragFinished": "Finished dragging.",
+    "cancelled": "Move cancelled.",
+    "moved": "Moved to {status}."
+  },
   "Team": {
     "title": "Team",
     "person": "Team member",
