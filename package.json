@@ -34,6 +34,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1166.0",
+    "@azure/msal-node": "7.2.3",
     "@date-fns/tz": "1.5.0",
     "@daypicker/react": "10.0.2",
     "@dnd-kit/core": "6.3.1",

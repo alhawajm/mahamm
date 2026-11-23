@@ -4,10 +4,13 @@ import { loadEnvFile } from "node:process";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client.ts";
 import { tickClock } from "../src/server/jobs/arguments.ts";
+import { runDailyDigest } from "../src/server/jobs/daily-digest.ts";
 import { tick } from "../src/server/jobs/tick.ts";
+import { getMailRuntime } from "../src/server/notify/mail-runtime.ts";
 
 async function main() {
-  const clock = tickClock(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  const clock = tickClock(args);
   const localEnv = resolve(process.cwd(), ".env");
   if (existsSync(localEnv)) loadEnvFile(localEnv);
   const connectionString = process.env.DATABASE_URL;
@@ -21,7 +24,13 @@ async function main() {
     errorFormat: "minimal",
   });
   try {
-    console.log(JSON.stringify(await tick(database, clock)));
+    const heartbeat = await tick(database, clock);
+    // An historical clock probe records the heartbeat without dispatching real mail.
+    const delivery = args.length ? null : getMailRuntime();
+    const digest = delivery
+      ? await runDailyDigest(database, clock, delivery)
+      : null;
+    console.log(JSON.stringify(digest ? { ...heartbeat, digest } : heartbeat));
   } finally {
     await database.$disconnect();
   }

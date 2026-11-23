@@ -70,6 +70,10 @@ export default defineRailway(() => {
       AUTH_MICROSOFT_ENTRA_ID_ISSUER: preserve(),
       ADMIN_EMAILS: preserve(),
       ADMIN_MICROSOFT_OIDS: preserve(),
+      GRAPH_TENANT_ID: preserve(),
+      GRAPH_CLIENT_ID: preserve(),
+      GRAPH_CLIENT_SECRET: preserve(),
+      MAIL_SENDER: preserve(),
       AUTH_TEST_MODE: "0",
       AI_PROVIDER: "none",
     },
@@ -85,7 +89,15 @@ export default defineRailway(() => {
       restartPolicyType: "NEVER",
       limitOverride: limit(512),
     },
-    env: { NODE_ENV: "production", DATABASE_URL: database.env.DATABASE_URL },
+    env: {
+      NODE_ENV: "production",
+      DATABASE_URL: database.env.DATABASE_URL,
+      AUTH_URL: origin,
+      GRAPH_TENANT_ID: preserve(),
+      GRAPH_CLIENT_ID: preserve(),
+      GRAPH_CLIENT_SECRET: preserve(),
+      MAIL_SENDER: preserve(),
+    },
   });
   const backups = service("backups", {
     source: github(repo, { branch: "main", checkSuites: true }),
