@@ -634,6 +634,10 @@ export function ProjectScreen({
   const query = boardVisible ? board : list;
   const data = boardVisible ? board.data?.project : list.data;
   const interaction = useProjectInteraction(actorId, options);
+  const viewUnavailable = preference.pending || !interaction.online;
+  const changeView = (value: ProjectView) => {
+    if (!viewUnavailable) preference.setView(value);
+  };
   const loading = useDelayedLoading(query.isPending || query.isFetching);
   const [collapsed, setCollapsed] = useState<string[]>(["DONE", "DROPPED"]);
   const filtered = Boolean(filters.ownerId || filters.due || filters.blocked);
@@ -665,7 +669,11 @@ export function ProjectScreen({
       </section>
     );
   return (
-    <section className={styles.screen} aria-labelledby="projects-heading">
+    <section
+      className={styles.screen}
+      aria-labelledby="projects-heading"
+      data-board-view={boardVisible || undefined}
+    >
       <Link className={styles.backLink} href="/projects">
         <DirectionalIcon name="arrow-left" size={18} />
         {t("backToProjects")}
@@ -774,22 +782,23 @@ export function ProjectScreen({
           className={styles.viewSwitch}
           role="group"
           aria-label={boardText("view")}
+          aria-busy={preference.pending || undefined}
         >
           <Button
             variant="ghost"
             aria-pressed={!boardVisible}
-            disabled={preference.pending || !interaction.online}
+            aria-disabled={viewUnavailable || undefined}
             data-project-view="LIST"
-            onClick={() => preference.setView("LIST")}
+            onClick={() => changeView("LIST")}
           >
             {boardText("list")}
           </Button>
           <Button
             variant="ghost"
             aria-pressed={boardVisible}
-            disabled={preference.pending || !interaction.online}
+            aria-disabled={viewUnavailable || undefined}
             data-project-view="BOARD"
-            onClick={() => preference.setView("BOARD")}
+            onClick={() => changeView("BOARD")}
           >
             {boardText("board")}
           </Button>

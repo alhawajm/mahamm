@@ -511,3 +511,37 @@
   background: var(--color-primary-soft);
   color: var(--color-primary);
 }
+
+@media (max-width: 39.999rem) {
+  .screen[data-board-view] {
+    gap: var(--space-3);
+  }
+
+  .screen[data-board-view] .projectSummary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-3);
+    padding-block: var(--space-3);
+  }
+
+  .screen[data-board-view] .projectSummary > div:first-child {
+    min-inline-size: 0;
+  }
+
+  .screen[data-board-view] .people {
+    gap: var(--space-2);
+  }
+
+  .screen[data-board-view] .toolbar {
+    justify-content: space-between;
+  }
+
+  .screen[data-board-view] .workTitle {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
