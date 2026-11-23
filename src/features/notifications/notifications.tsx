@@ -2,6 +2,7 @@
 
 import { Bell, BellOff } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import * as Tooltip from "radix-ui/tooltip";
 import { useEffect, useRef, useState } from "react";
@@ -47,7 +48,10 @@ function NotificationItem({
         id={`notification-${item.id}`}
         href={item.href}
         prefetch={false}
-        onNavigate={() => onOpen(item)}
+        onNavigate={(event) => {
+          event.preventDefault();
+          onOpen(item);
+        }}
         className={styles.item}
         data-unread={!item.readAt}
       >
@@ -248,8 +252,9 @@ export function Notifications({ actorId }: { actorId: string }) {
   const t = useTranslations("Notifications");
   const format = useFormatter();
   const { online } = useCapture();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
-  const navigating = useRef(false);
+  const destination = useRef<string | null>(null);
   const unread = useUnreadNotifications(actorId, online);
   const read = useMarkNotificationsRead(actorId);
   const count = online && !unread.isError ? (unread.data?.unreadCount ?? 0) : 0;
@@ -264,11 +269,20 @@ export function Notifications({ actorId }: { actorId: string }) {
         closeLabel={t("close")}
         open={open}
         onOpenChange={(next) => {
-          if (next) navigating.current = false;
+          if (next) destination.current = null;
           setOpen(next);
         }}
         onCloseAutoFocus={(event) => {
-          if (navigating.current) event.preventDefault();
+          const href = destination.current;
+          destination.current = null;
+          if (
+            !href ||
+            href === window.location.pathname + window.location.search
+          )
+            return;
+          // Let Inbox or Task Detail focus its destination after the dialog releases focus.
+          event.preventDefault();
+          queueMicrotask(() => router.push(href, { scroll: false }));
         }}
         trigger={
           <Tooltip.Trigger asChild>
@@ -297,8 +311,7 @@ export function Notifications({ actorId }: { actorId: string }) {
             actorId={actorId}
             read={read}
             onNavigate={(href) => {
-              navigating.current =
-                href !== window.location.pathname + window.location.search;
+              destination.current = href;
               setOpen(false);
             }}
           />

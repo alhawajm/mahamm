@@ -344,13 +344,11 @@ test.describe("P1-10 in-app notifications", () => {
         unreadLabel(locale, baseline + 2),
       );
       await expect(badge(page)).toBeVisible();
-      await page.route(
-        (url) => url.pathname === feedPath,
-        (route) => route.fulfill({ status: 503 }),
-        { times: 1 },
-      );
+      const isFeed = (url: URL) => url.pathname === feedPath;
+      await page.route(isFeed, (route) => route.fulfill({ status: 503 }));
       const panel = await openNotifications(page, locale, true);
       await expect(panel.getByRole("alert")).toHaveText(copy.unavailable);
+      await page.unroute(isFeed);
       await panel
         .getByRole("button", { name: copy.retry, exact: true })
         .press("Enter");
@@ -409,17 +407,14 @@ test.describe("P1-10 in-app notifications", () => {
       });
       await expectTouchTarget(markAll);
       let rejectNextWrite = true;
-      await page.route(
-        (url) => url.pathname === feedPath,
-        async (route) => {
-          if (route.request().method() !== "PATCH" || !rejectNextWrite) {
-            await route.fallback();
-            return;
-          }
-          rejectNextWrite = false;
-          await route.fulfill({ status: 503 });
-        },
-      );
+      await page.route(isFeed, async (route) => {
+        if (route.request().method() !== "PATCH" || !rejectNextWrite) {
+          await route.fallback();
+          return;
+        }
+        rejectNextWrite = false;
+        await route.fulfill({ status: 503 });
+      });
       await markAll.focus();
       const [failed] = await Promise.all([
         readWrite(page),
