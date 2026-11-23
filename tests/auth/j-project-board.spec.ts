@@ -137,7 +137,12 @@ async function openProject(
   );
 }
 
-async function switchView(page: Page, mode: View) {
+async function switchView(
+  page: Page,
+  mode: View,
+  activate?: (toggle: Locator) => Promise<void>,
+) {
+  const toggle = view(page, mode);
   const [saved] = await Promise.all([
     page.waitForResponse(
       (response) =>
@@ -145,11 +150,11 @@ async function switchView(page: Page, mode: View) {
         response.request().method() === "PATCH",
       { timeout: 10_000 },
     ),
-    view(page, mode).click(),
+    activate ? activate(toggle) : toggle.click(),
   ]);
   expect(saved.status()).toBe(200);
   expect(await saved.json()).toEqual({ projectView: mode });
-  await expect(view(page, mode)).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
   if (mode === "BOARD") await expect(lane(page, "TODO")).toBeVisible();
   else await expect(page.locator("#project-tasks")).toBeVisible();
 }
@@ -370,7 +375,35 @@ test.describe("P1-09 Project Board", () => {
     await expect(list).toBeVisible();
     await expect(view(page, "LIST")).toHaveAttribute("aria-pressed", "true");
     await expect(lane(page, "TODO")).toHaveCount(0);
-    await switchView(page, "BOARD");
+    const preferenceRoute = `**${viewApi}`;
+    let requestStarted = () => {};
+    let releaseSave = () => {};
+    const savingPreference = new Promise<void>((resolve) => {
+      requestStarted = resolve;
+    });
+    const allowSave = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    await page.route(preferenceRoute, async (route) => {
+      if (route.request().method() === "PATCH") {
+        requestStarted();
+        await allowSave;
+      }
+      return route.continue();
+    });
+    try {
+      await switchView(page, "BOARD", async (toggle) => {
+        await toggle.press("Enter");
+        await savingPreference;
+        await expect(toggle).toHaveAttribute("aria-disabled", "true");
+        await expect(toggle).toBeFocused();
+        releaseSave();
+      });
+      await expect(view(page, "BOARD")).toBeFocused();
+    } finally {
+      releaseSave();
+      await page.unroute(preferenceRoute);
+    }
     await verifyLaneOrder(page, "en");
     await verifyAccessible(page, "en", "LIGHT");
     await expect(card(lane(page, "DONE"), recent.id)).toBeVisible();
