@@ -8,6 +8,7 @@ import type {
   DigestItem,
   DigestSection,
 } from "../../lib/digest";
+import { mailSignInPath } from "../../lib/mail-links";
 import type { Locale } from "../../lib/preferences";
 import { calendarDateToStorage } from "../../lib/time";
 
@@ -61,16 +62,11 @@ function applicationOrigin(value: string): URL {
 }
 
 function itemLink(origin: URL, kind: DigestSection["kind"], item: DigestItem) {
-  if (kind === "requests") {
-    const url = new URL("/inbox", origin);
-    url.searchParams.set("tab", "received");
-    url.searchParams.set("task", item.id);
-    return url.href;
-  }
-  const id = encodeURIComponent(item.id);
-  return id && id !== "." && id !== ".."
-    ? new URL(`/tasks/${id}`, origin).href
-    : origin.href;
+  const target =
+    kind === "requests"
+      ? `/inbox?${new URLSearchParams({ tab: "received", task: item.id })}`
+      : `/tasks/${encodeURIComponent(item.id)}`;
+  return new URL(mailSignInPath(target), origin).href;
 }
 
 function copyFor(locale: Locale) {

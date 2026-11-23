@@ -94,7 +94,7 @@ Every product or technical decision that shapes the build. When something change
 
 | D-77 | 2026-11-23 | **Notify the new owner on direct assignment and on each Inbox reassignment. Send a receipt for a verbal request logged as self-owned work.** | The owner approved all three. In-app notices follow current task visibility. A person mentioned in a comment gets the mention in place of the general comment notice. Users can read an update by opening it or clear the unread badge with Mark all read. | Active |
 
-| D-78 | 2026-11-23 | **Use Exchange Online Application RBAC to grant the dedicated Mahamm Mailer access to one shared mailbox.** | Microsoft's current model replaces legacy Application Access Policies. The admin test sends to the signed-in admin's work address. A digest claims its recipient and Bahrain date before contacting Outlook. Definite pre-send failures can retry, and uncertain acceptance does not cause another copy. | Active |
+| D-78 | 2026-11-23 | **Use Exchange Online Application RBAC to grant the dedicated Mahamm Mailer access to one shared mailbox.** | Microsoft's current model replaces legacy Application Access Policies. The admin test sends to the signed-in admin's work address. Outlook digests use shared work. A digest claims its recipient and Bahrain date before contacting Outlook. Definite pre-send failures can retry, and uncertain acceptance does not cause another copy. | Active |
 
 ## Open questions (current defaults in brackets)
 

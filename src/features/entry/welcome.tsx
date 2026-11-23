@@ -16,7 +16,7 @@ const serverReady = () => false;
 type Failure =
   "invalidInput" | "unauthenticated" | "forbidden" | "conflict" | "unavailable";
 
-export function Welcome() {
+export function Welcome({ destination }: { destination: string }) {
   const t = useTranslations("Onboarding");
   const statuses = useTranslations("Ui.status");
   const ready = useSyncExternalStore(subscribe, clientReady, serverReady);
@@ -62,12 +62,14 @@ export function Welcome() {
         new Date(payload.onboardedAt).toISOString() !== payload.onboardedAt
       )
         throw new Error("Invalid onboarding response.");
-      try {
-        sessionStorage.setItem("mahamm:entry-focus", "1");
-      } catch {
-        /* Focus intent is optional when storage is unavailable. */
+      if (destination === "/") {
+        try {
+          sessionStorage.setItem("mahamm:entry-focus", "1");
+        } catch {
+          /* Focus intent is optional when storage is unavailable. */
+        }
       }
-      router.replace("/");
+      router.replace(destination);
       router.refresh();
     } catch {
       setError("unavailable");

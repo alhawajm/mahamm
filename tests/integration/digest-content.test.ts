@@ -73,10 +73,13 @@ test("matches Inbox and personal My Day sections with current recipient authoriz
   ]);
   const privateOwner = await getDigestContent(database, actors.outsider, clock);
   expect(
+    privateOwner.sections.find(({ kind }) => kind === "today")?.count,
+  ).toBe(1);
+  expect(
     privateOwner.sections
       .find(({ kind }) => kind === "today")
       ?.items.map(({ id }) => id),
-  ).toContain(privateReview.id);
+  ).not.toContain(privateReview.id);
   expect(
     (await getDigestContent(database, actors.admin, clock)).sections,
   ).toEqual([]);

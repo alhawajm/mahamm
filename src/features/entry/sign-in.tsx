@@ -14,10 +14,12 @@ export function SignIn({
   microsoftAvailable,
   fixtureAvailable,
   initialError,
+  redirectTo,
 }: {
   microsoftAvailable: boolean;
   fixtureAvailable: boolean;
   initialError: "denied" | "error" | null;
+  redirectTo: string;
 }) {
   const t = useTranslations("SignIn");
   const ready = useSyncExternalStore(subscribe, clientReady, serverReady);
@@ -30,9 +32,9 @@ export function SignIn({
     setError(null);
     try {
       if (fixture && fixtureAvailable)
-        await signIn("test-persona", { persona, redirectTo: "/" });
+        await signIn("test-persona", { persona, redirectTo });
       else if (microsoftAvailable)
-        await signIn("microsoft-entra-id", { redirectTo: "/" });
+        await signIn("microsoft-entra-id", { redirectTo });
     } catch {
       setError("error");
       setLoading(false);

@@ -105,6 +105,12 @@ describe("daily digest scheduling", () => {
   test("overlapping and repeated ticks dispatch a claimed digest just once", async () => {
     await configure(actors.owner);
     const privateTitle = "Synthetic private digest item";
+    const sharedTitle = "Synthetic shared digest item";
+    await fixtureTask({
+      title: sharedTitle,
+      ownerId: actors.owner.id,
+      dueDate: calendarDateToStorage(date),
+    });
     await fixtureTask({
       isPrivate: true,
       title: privateTitle,
@@ -157,10 +163,12 @@ describe("daily digest scheduling", () => {
     expect(send).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         to: actors.owner.email,
-        text: expect.stringContaining(privateTitle),
-        html: expect.stringContaining(privateTitle),
+        text: expect.stringContaining(sharedTitle),
+        html: expect.stringContaining(sharedTitle),
       }),
     );
+    expect(send.mock.calls[0][0].text).not.toContain(privateTitle);
+    expect(send.mock.calls[0][0].html).not.toContain(privateTitle);
     expect(await readRun()).toMatchObject({
       ok: true,
       finishedAt: instant,

@@ -61,6 +61,7 @@ export async function getDigestContent(
 
     const candidates = await transaction.task.findMany({
       where: {
+        isPrivate: false,
         OR: [
           receivingRequestsWhere(current),
           {

@@ -64,13 +64,13 @@ describe("daily digest email", () => {
       expect(html).toMatchSnapshot(`${locale} HTML`);
       expect(plaintext).toMatchSnapshot(`${locale} subject and plain text`);
       expect(html.match(/<bdi dir="auto">/g)).toHaveLength(10);
-      expect(html).toContain(
-        'href="https://mahamm.example.test/inbox?tab=received&amp;task=request-lists"',
-      );
-      expect(html).toContain(
-        'href="https://mahamm.example.test/tasks/speaker-review"',
-      );
-      expect(html).toContain('href="https://mahamm.example.test/"');
+      const requestLink = `${appOrigin}/sign-in?returnTo=%2Finbox%3Ftab%3Dreceived%26task%3Drequest-lists`;
+      const reviewLink = `${appOrigin}/sign-in?returnTo=%2Ftasks%2Fspeaker-review`;
+      expect(html).toContain(`href="${requestLink}"`);
+      expect(html).toContain(`href="${reviewLink}"`);
+      expect(html).toContain(`href="${appOrigin}/"`);
+      expect(plaintext.text).toContain(requestLink);
+      expect(plaintext.text).toContain(reviewLink);
       expect(plaintext.text).not.toMatch(/[\u0660-\u0669]/u);
       expect(plaintext.subject).toBe(
         locale === "en"
@@ -80,7 +80,7 @@ describe("daily digest email", () => {
     },
   );
 
-  it("escapes title markup, isolates direction and encodes opaque IDs on first-party links", () => {
+  it("escapes title markup and keeps malformed IDs on the sign-in page", () => {
     const unsafeTitle = `R&D <img src=x onerror="x">\nArabic \u202Ein English \u2069اسم'`;
     const id = 'pending/a?x=1&y="two"#';
     const { html, text } = renderDailyDigest({
@@ -96,11 +96,10 @@ describe("daily digest email", () => {
     expect(html).toContain(
       "R&amp;D &lt;img src=x onerror=&quot;x&quot;&gt; Arabic in English اسم&#39;",
     );
-    expect(html).toContain(
-      'href="https://mahamm.example.test/inbox?tab=received&amp;task=pending%2Fa%3Fx%3D1%26y%3D%22two%22%23"',
-    );
+    expect(html).toContain(`href="${appOrigin}/sign-in"`);
+    expect(html).not.toContain("returnTo=");
     expect(text).toContain(
-      `\u2068R&D <img src=x onerror="x"> Arabic in English اسم'\u2069\n${appOrigin}/inbox?tab=received&task=pending%2Fa%3Fx%3D1%26y%3D%22two%22%23`,
+      `\u2068R&D <img src=x onerror="x"> Arabic in English اسم'\u2069\n${appOrigin}/sign-in`,
     );
     expect(text).not.toContain("\u202E");
     expect(text.match(/\u2069/gu)).toHaveLength(1);
