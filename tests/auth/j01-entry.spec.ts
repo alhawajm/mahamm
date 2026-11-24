@@ -232,15 +232,25 @@ async function verifyShellControls(
   await search.focus();
   await page.keyboard.press("Enter");
   const searchDialog = page.getByRole("dialog", {
-    name: messages.Shell.searchTitle,
+    name: messages.Search.title,
     exact: true,
   });
   await expect(searchDialog).toBeVisible();
   await expect(searchDialog).toHaveAccessibleDescription(
-    messages.Shell.searchDescription,
+    messages.Search.description,
   );
-  await expect(searchDialog.locator("input, textarea, select")).toHaveCount(0);
-  await expect(searchDialog.getByRole("button")).toHaveCount(1);
+  const input = searchDialog.getByRole("combobox", {
+    name: messages.Search.input,
+    exact: true,
+  });
+  await expect(input).toBeEditable();
+  await expect(input).toBeFocused();
+  await expect(
+    searchDialog.getByRole("button", {
+      name: messages.Search.shortcuts,
+      exact: true,
+    }),
+  ).toBeVisible();
   await expectAccessible(page, locale);
   await page.keyboard.press("Escape");
   await expect(searchDialog).toBeHidden();

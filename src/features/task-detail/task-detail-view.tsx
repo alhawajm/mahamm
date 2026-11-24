@@ -15,6 +15,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { StatusPill } from "../../components/ui/content";
 import { Button } from "../../components/ui/controls";
 import { useToast } from "../../components/ui/overlays";
+import { ignoreShortcut, taskShortcut } from "../../lib/keyboard-shortcuts";
 import type {
   TaskChecklistAction,
   TaskCommentInput,
@@ -36,6 +37,7 @@ import {
   taskCommands,
   type TaskCommand,
 } from "../my-day/task-row";
+import { useShortcutPreference } from "../search/keyboard-preference";
 import { DetailActivity } from "./detail-activity";
 import { DetailChecklist } from "./detail-checklist";
 import {
@@ -283,6 +285,7 @@ export function TaskDetailView({
   const common = useTranslations("MyDay");
   const ui = useTranslations("Ui");
   const toast = useToast();
+  const { enabled: shortcutsEnabled } = useShortcutPreference();
   const { task, owner, permissions, closedBy } = detail;
   const [editing, setEditing] = useState<"title" | "description" | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -397,30 +400,14 @@ export function TaskDetailView({
     if (
       disabled ||
       dialog ||
+      !shortcutsEnabled ||
       event.defaultPrevented ||
-      event.repeat ||
-      event.nativeEvent.isComposing ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey ||
-      event.shiftKey ||
+      ignoreShortcut(event.nativeEvent) ||
       !(event.target instanceof Element) ||
-      !event.currentTarget.contains(event.target) ||
-      event.target.closest(
-        'input, textarea, select, [contenteditable], [role="combobox"], [role="menu"]',
-      )
+      !event.currentTarget.contains(event.target)
     )
       return;
-    const command =
-      event.code === "KeyS"
-        ? "START"
-        : event.code === "KeyD"
-          ? "COMPLETE"
-          : event.code === "KeyB"
-            ? task.isBlocked
-              ? "UNBLOCK"
-              : "BLOCK"
-            : undefined;
+    const command = taskShortcut(event, task.isBlocked);
     if (command && actions.includes(command)) {
       event.preventDefault();
       perform(command);

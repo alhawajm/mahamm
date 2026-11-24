@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Search, X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import * as Direction from "radix-ui/direction";
@@ -8,15 +8,15 @@ import * as Popover from "radix-ui/popover";
 import * as Tooltip from "radix-ui/tooltip";
 import { useEffect, useState, type ReactNode } from "react";
 import { DesktopCapture } from "../../features/capture/composer";
-import { useCapture } from "../../features/capture/provider";
 import { Notifications } from "../../features/notifications/notifications";
+import { ShortcutPreferenceProvider } from "../../features/search/keyboard-preference";
+import { WorkspaceSearch } from "../../features/search/workspace-search";
 import { BrandWordmark } from "../brand-wordmark";
 import { PreferencesControls } from "../preferences-controls";
 import { usePreferences } from "../preferences-provider";
 import { Avatar } from "../ui/content";
 import { Button } from "../ui/controls";
 import {
-  FeaturePlaceholder,
   ShellHint,
   ShellNavigation,
   type PinnedProject,
@@ -150,79 +150,44 @@ export function AppShell({
       document.getElementById(target)?.focus({ preventScroll: true });
     }
   }, []);
-  const { open: openCapture } = useCapture();
-  useEffect(() => {
-    function focusCapture(event: KeyboardEvent) {
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.repeat ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey ||
-        !window.matchMedia("(min-width: 640px)").matches
-      )
-        return;
-      const target = event.target instanceof Element ? event.target : null;
-      if (
-        target?.closest(
-          "input, textarea, select, [contenteditable], [role=combobox]",
-        ) ||
-        document.querySelector('[role="dialog"]')
-      )
-        return;
-      if (event.code === "KeyN" || event.code === "Slash") {
-        event.preventDefault();
-        openCapture();
-      }
-    }
-    window.addEventListener("keydown", focusCapture);
-    return () => window.removeEventListener("keydown", focusCapture);
-  }, [openCapture]);
-
   return (
     <Direction.Provider dir={preferences.locale === "ar" ? "rtl" : "ltr"}>
-      <Tooltip.Provider delayDuration={300}>
-        <div className={styles.shell}>
-          <a href="#main-content" className={styles.skipLink}>
-            {t("skipToContent")}
-          </a>
-          <ShellNavigation
-            user={user}
-            inboxCount={inboxCount}
-            pinnedProjects={pinnedProjects}
-            accountMenu={<AccountMenu user={user} />}
-          />
-          <div className={styles.workspace}>
-            <ConnectivityNotice />
-            <header className={styles.topbar}>
-              <div className={styles.phoneBrand}>
-                <BrandWordmark alt={app("brand")} />
-              </div>
-              <div className={styles.captureArea}>
-                <DesktopCapture />
-              </div>
-              <div className={styles.topbarActions}>
-                <FeaturePlaceholder
-                  kind="search"
-                  trigger={
-                    <Button variant="ghost" aria-label={t("search")}>
-                      <Search size={20} strokeWidth={1.75} aria-hidden="true" />
-                    </Button>
-                  }
-                />
-                <Notifications actorId={actorId} />
-                <div className={styles.phoneAccount}>
-                  <AccountMenu user={user} phone />
+      <ShortcutPreferenceProvider key={actorId} actorId={actorId}>
+        <Tooltip.Provider delayDuration={300}>
+          <div className={styles.shell}>
+            <a href="#main-content" className={styles.skipLink}>
+              {t("skipToContent")}
+            </a>
+            <ShellNavigation
+              user={user}
+              inboxCount={inboxCount}
+              pinnedProjects={pinnedProjects}
+              accountMenu={<AccountMenu user={user} />}
+            />
+            <div className={styles.workspace}>
+              <ConnectivityNotice />
+              <header className={styles.topbar}>
+                <div className={styles.phoneBrand}>
+                  <BrandWordmark alt={app("brand")} />
                 </div>
-              </div>
-            </header>
-            <main id="main-content" tabIndex={-1} className={styles.main}>
-              {children}
-            </main>
+                <div className={styles.captureArea}>
+                  <DesktopCapture />
+                </div>
+                <div className={styles.topbarActions}>
+                  <WorkspaceSearch actorId={actorId} />
+                  <Notifications actorId={actorId} />
+                  <div className={styles.phoneAccount}>
+                    <AccountMenu user={user} phone />
+                  </div>
+                </div>
+              </header>
+              <main id="main-content" tabIndex={-1} className={styles.main}>
+                {children}
+              </main>
+            </div>
           </div>
-        </div>
-      </Tooltip.Provider>
+        </Tooltip.Provider>
+      </ShortcutPreferenceProvider>
     </Direction.Provider>
   );
 }

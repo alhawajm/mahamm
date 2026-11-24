@@ -97,6 +97,7 @@ Every product or technical decision that shapes the build. When something change
 | D-78 | 2026-11-23 | **Use Exchange Online Application RBAC to grant the dedicated Mahamm Mailer access to one shared mailbox.** | The scoped sender approach applies if email is configured independently. D-79 supersedes Outlook delivery for the daily digest. | Optional |
 | D-79 | 2026-11-23 | **Deliver the daily digest in Mahamm from My Day and its scheduled notification.** | The product owner chose an in-app digest so Raedat can use it without Exchange setup. The digest shows authorized shared work. A working-day check adds at most one recipient-only tray reminder, with no task details stored on the notification. | Active |
 | D-80 | 2026-11-24 | **Keep direct sign-in for verified Raedat work accounts and let those employees share one-time personal-account invitations.** | The product owner approved issuing links from any verified Raedat work account. Invitees join as Members and enroll a passkey for return visits. Staff share the link with the intended recipient. Existing Microsoft OIDs remain authoritative for work accounts. | Active |
+| D-81 | 2026-11-24 | **Search opens visible accepted tasks and offers recent items from the current tab.** | Recent identifiers are scoped to the signed-in person and checked against current access before display. Normalize Arabic display names for owner matches. A device-local switch in keyboard help turns off letter and punctuation shortcuts under WCAG 2.1.4. | Active |
 
 ## Open questions (current defaults in brackets)
 

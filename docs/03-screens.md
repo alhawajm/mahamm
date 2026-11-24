@@ -24,7 +24,7 @@ Rule for every screen: **one thing leads.** If you can't say in one sentence wha
 - Sheets slide up from the bottom for capture, plan, decline reasons, date pickers.
 - Minimum touch target 44 × 44 px.
 
-Capture availability (P1-03b): the desktop/tablet bar and phone center plus open working capture. `N` or `/` focuses the bar outside editable fields or dialogs. Welcome focuses the desktop input, or the phone's working plus trigger. Search and other later milestones retain their honest availability states.
+Capture availability (P1-03b): the desktop/tablet bar and phone center plus open working capture. `N` or `/` focuses the bar outside editable fields or dialogs. Welcome focuses the desktop input, or the phone's working plus trigger.
 
 ### Keyboard shortcuts (desktop)
 | Key | Action |
@@ -42,7 +42,7 @@ Capture availability (P1-03b): the desktop/tablet bar and phone center plus open
 | `Esc` | Close panel / sheet |
 | `?` | Show shortcuts |
 
-Shortcuts never fire while typing in a field. Shortcut letters are the same in Arabic mode (physical keys).
+Shortcuts never fire while typing in a field. Shortcut letters use physical keys in both languages. The keyboard help in Search has an on-device switch for letter and punctuation shortcuts. The Search button, `Ctrl/⌘ K`, and ordinary Enter and Escape behavior stay available. [WCAG character key shortcuts](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html)
 
 ---
 
@@ -170,7 +170,9 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
 - **Admin only:** Users & roles (change role, sign-in access, or department), Departments (add and rename), Public holidays, Rule thresholds, Templates, and System. The last active administrator must retain active administrator access.
 
 ## S16 · Search (`Ctrl/⌘ K`)
-- Fuzzy search across tasks, projects, people; recent items when empty; actions too ("New project", "Go to Review"). Results show status icon and project. Arabic and English matched (normalize alef/yaa/taa marbuta variants).
+- The magnifying glass opens a focused search dialog with arrow-key results and Escape to close. Search finds tasks by text or owner, projects by text, and people by either display name. Arabic spelling variants are normalized. Task results include status and project when present.
+- An empty query shows recently opened items from this tab and quick actions for New Project and Review. The server checks the current account’s access before showing any recent item. The palette searches accepted tasks the viewer can open.
+- Loading, disconnected, no results, and retry states leave the input available. [WAI editable combobox](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-autocomplete-list/) · [WAI modal dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
 
 ---
 
