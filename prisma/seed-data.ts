@@ -1,4 +1,5 @@
 import type { Prisma } from "../src/generated/prisma/client.ts";
+import { normalizeForMatch } from "../src/lib/capture/normalize.ts";
 
 // Development fixtures are anchored to Wednesday 28 October, 10:00 in Bahrain.
 export const SEED_REFERENCE_ISO = "2026-10-28T07:00:00.000Z";
@@ -278,10 +279,9 @@ function task(input: TaskInput): SeedTask {
     createdAt: currentCreated,
     updatedAt: reference,
     ...input,
-    // Fixture-only lowercasing; the app's Arabic search normalization is a later task.
-    searchText: (input.title + " " + (input.description ?? ""))
-      .trim()
-      .toLowerCase(),
+    searchText: normalizeForMatch(
+      `${input.title} ${input.description ?? ""}`.trim(),
+    ),
   };
 }
 

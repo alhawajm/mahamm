@@ -8,6 +8,7 @@ import { DirectionalIcon } from "../../components/directional-icon";
 import { EmptyState } from "../../components/ui/content";
 import { Button } from "../../components/ui/controls";
 import { useToast } from "../../components/ui/overlays";
+import { ignoreShortcut, taskShortcut } from "../../lib/keyboard-shortcuts";
 import {
   groupMyDay,
   myDaySections,
@@ -18,6 +19,7 @@ import {
 import { addCalendarDays, startOfWorkWeek } from "../../lib/time";
 import { useCapture } from "../capture/provider";
 import { DayPlanEntry } from "../day-plan/day-plan-entry";
+import { useShortcutPreference } from "../search/keyboard-preference";
 import { DailyDigest } from "./daily-digest";
 import {
   MyDayApiError,
@@ -132,6 +134,7 @@ export function MyDayScreen({
   const pages = useTranslations("Pages");
   const locale = useLocale();
   const toast = useToast();
+  const { enabled: shortcutsEnabled } = useShortcutPreference();
   const { online, open: openCapture } = useCapture();
   const query = useMyDay(actorId, initialData);
   const mutation = useMyDayAction(actorId);
@@ -251,23 +254,19 @@ export function MyDayScreen({
 
   function listShortcut(event: KeyboardEvent<HTMLDivElement>) {
     if (
+      !shortcutsEnabled ||
       event.defaultPrevented ||
-      event.nativeEvent.isComposing ||
-      event.repeat ||
+      ignoreShortcut(event.nativeEvent) ||
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
-      event.shiftKey ||
       !(event.target instanceof HTMLElement) ||
       !list.current?.contains(event.target) ||
-      event.target.closest(
-        'input, textarea, select, [contenteditable], [role="combobox"]',
-      ) ||
       document.querySelector('[role="dialog"], [role="menu"]')
     )
       return;
     const row = event.target.closest<HTMLElement>("[data-task-id]");
-    if (event.code === "KeyJ" || event.code === "KeyK") {
+    if (!event.shiftKey && (event.code === "KeyJ" || event.code === "KeyK")) {
       const steps = Array.from(
         list.current.querySelectorAll<HTMLAnchorElement>("[data-task-open]"),
       );
@@ -284,9 +283,9 @@ export function MyDayScreen({
       return;
     }
     const task = day?.tasks.find(({ id }) => id === row?.dataset.taskId);
-    if (task && (event.code === "KeyS" || event.code === "KeyD")) {
-      const action = event.code === "KeyS" ? "START" : "COMPLETE";
-      if (!taskCommands(task).includes(action)) return;
+    if (!task) return;
+    const action = taskShortcut(event, task.isBlocked);
+    if (action && taskCommands(task).includes(action)) {
       event.preventDefault();
       handleAction(task, action);
     }

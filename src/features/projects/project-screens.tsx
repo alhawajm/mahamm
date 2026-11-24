@@ -191,12 +191,15 @@ function useProjectInteraction(actorId: string, options: ProjectListDto) {
     requestAnimationFrame(focus);
     void request.catch(setFailure).finally(() => requestAnimationFrame(focus));
   }
-  async function save(input: ProjectCreateInput) {
+  async function save(input: ProjectCreateInput, replaceOnCreate = false) {
     const existing = editor?.project;
     const saved = await actions.save.mutateAsync({ id: existing?.id, input });
     setEditor(null);
-    if (!existing) router.push(`/projects/${saved.id}`);
-    else
+    if (!existing) {
+      const path = `/projects/${saved.id}`;
+      if (replaceOnCreate) router.replace(path);
+      else router.push(path);
+    } else
       requestAnimationFrame(() =>
         (
           document.getElementById(`project-more-${existing.id}`) ??
@@ -226,16 +229,20 @@ function ProjectDialogs({
   actorId,
   options,
   detail = false,
+  dismissSearchCreate,
 }: {
   interaction: Interaction;
   actorId: string;
   options: ProjectListDto;
   detail?: boolean;
+  dismissSearchCreate?(): void;
 }) {
   const t = useTranslations("Projects");
   const errors = useTranslations("ProjectErrors");
-  const { editor, deleting, actions, online } = interaction;
+  const { deleting, actions, online } = interaction;
+  const editor = interaction.editor ?? (dismissSearchCreate ? {} : null);
   const cancel = useRef<HTMLButtonElement>(null);
+  const restoreCreateFocus = useRef(false);
   const canArchiveDeleting =
     deleting?.permissions.archive && deleting.status === "ACTIVE";
   async function remove() {
@@ -260,8 +267,29 @@ function ProjectDialogs({
           project={editor.project}
           actorId={actorId}
           options={options}
-          onClose={() => interaction.setEditor(null)}
-          onSave={interaction.save}
+          onClose={() => {
+            interaction.setEditor(null);
+            if (dismissSearchCreate) {
+              restoreCreateFocus.current = true;
+              dismissSearchCreate();
+            }
+          }}
+          onCloseAutoFocus={(event) => {
+            if (!restoreCreateFocus.current) return;
+            restoreCreateFocus.current = false;
+            const create = document.getElementById("project-new");
+            const target =
+              create && !create.matches(":disabled")
+                ? create
+                : document.getElementById("projects-heading");
+            if (target) {
+              event.preventDefault();
+              target.focus({ preventScroll: true });
+            }
+          }}
+          onSave={(input) =>
+            interaction.save(input, Boolean(dismissSearchCreate))
+          }
           pending={actions.save.isPending}
           offline={!online}
         />
@@ -365,6 +393,7 @@ export function ProjectsScreen({
   const hidden = hidesCachedContent(query.error);
   const data = hidden ? undefined : query.data;
   const interaction = useProjectInteraction(actorId, initialData);
+  const createFromSearch = search.get("new") === "1";
   const loading = useDelayedLoading(query.isPending || query.isFetching);
   const [archivedOpen, setArchivedOpen] = useState(false);
   const filtered = Boolean(
@@ -587,6 +616,18 @@ export function ProjectsScreen({
           interaction={interaction}
           actorId={actorId}
           options={initialData}
+          dismissSearchCreate={
+            createFromSearch
+              ? () => {
+                  const next = new URLSearchParams(search.toString());
+                  next.delete("new");
+                  interaction.router.replace(
+                    `/projects${next.size ? `?${next}` : ""}`,
+                    { scroll: false },
+                  );
+                }
+              : undefined
+          }
         />
       )}
     </section>

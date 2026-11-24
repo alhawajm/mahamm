@@ -68,35 +68,6 @@ export function ShellHint({
   );
 }
 
-/** Honest shell affordance only: no fields, fake results or data mutations. */
-export function FeaturePlaceholder({
-  kind,
-  trigger,
-}: {
-  kind: "search";
-  trigger: ReactNode;
-}) {
-  const t = useTranslations("Shell");
-  const label = t(kind);
-  return (
-    <Tooltip.Root>
-      <Sheet
-        trigger={<Tooltip.Trigger asChild>{trigger}</Tooltip.Trigger>}
-        title={t(`${kind}Title`)}
-        description={t(`${kind}Description`)}
-        closeLabel={t("close")}
-      >
-        {null}
-      </Sheet>
-      <Tooltip.Portal>
-        <Tooltip.Content className={styles.tooltip} side="top" sideOffset={8}>
-          {label}
-        </Tooltip.Content>
-      </Tooltip.Portal>
-    </Tooltip.Root>
-  );
-}
-
 function selected(pathname: string, href: string) {
   return pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 }

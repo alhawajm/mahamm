@@ -144,7 +144,7 @@ P0-02 uses Prisma **7.10.1**, its matching `@prisma/adapter-pg` and generated `p
 - Tailwind logical classes only; `tools/check-rtl-classes.mjs` fails CI on `ml-`, `mr-`, `pl-`, `pr-`, `left-`, `right-`, `text-left`, `text-right`, `rounded-l*`, `rounded-r*`, `border-l*`, `border-r*`, `float-left/right`, `space-x-reverse`, `flex-row-reverse`.
 - Directional icons use the `DirectionalIcon` wrapper (adds `rtl:-scale-x-100`).
 - Email templates exist in both languages with correct `dir`.
-- Search normalizes Arabic (alef variants, yaa, taa marbuta, tatweel, diacritics) on both the stored `searchText` column and the query; Postgres `pg_trgm` index on `searchText`.
+- Search normalizes Arabic (alef variants, yaa, taa marbuta, tatweel, diacritics) on both stored `searchText` and the query. PostgreSQL `pg_trgm` indexes support text matching, and current active display names also match task owners. The no-store search endpoint binds the request to the signed-in actor and checks the visibility of accepted tasks and recent items (D-81).
 
 ---
 

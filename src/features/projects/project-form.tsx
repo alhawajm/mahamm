@@ -26,6 +26,7 @@ export function ProjectForm({
   actorId,
   options,
   onClose,
+  onCloseAutoFocus,
   onSave,
   pending,
   offline,
@@ -34,6 +35,7 @@ export function ProjectForm({
   actorId: string;
   options: ProjectListDto;
   onClose: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
   onSave: (input: ProjectCreateInput) => Promise<void>;
   pending: boolean;
   offline: boolean;
@@ -101,6 +103,7 @@ export function ProjectForm({
       onOpenChange={(open) => {
         if (!open && !pending) onClose();
       }}
+      onCloseAutoFocus={onCloseAutoFocus}
       trigger={<span hidden />}
       title={t(project ? "editTitle" : "createTitle")}
       description={t(project ? "editDescription" : "createDescription")}

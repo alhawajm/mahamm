@@ -110,6 +110,21 @@ export function StatusPill({
   );
 }
 
+export function StatusGlyph({
+  status,
+  label,
+}: {
+  status: Status;
+  label: string;
+}) {
+  const Icon = statusIcons[status];
+  return (
+    <span role="img" aria-label={label} className={statusClasses[status]}>
+      <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+    </span>
+  );
+}
+
 export interface StatusButtonProps {
   status: Status;
   labels: StatusLabels;
