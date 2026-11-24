@@ -23,6 +23,11 @@ export interface UserTarget {
   readonly userId: string;
 }
 
+interface WorkAccount {
+  readonly id: string;
+  readonly microsoftOid: string | null;
+}
+
 export type Action =
   | "task.read"
   | "task.comment"
@@ -49,9 +54,10 @@ export type Action =
   | "review.decide"
   | "template.edit"
   | "preferences.update"
+  | "invitation.issue"
   | "admin.manage";
 
-type Resource = TaskResource | ProjectResource | UserTarget;
+type Resource = TaskResource | ProjectResource | UserTarget | WorkAccount;
 type MaybeActor = Actor | null | undefined;
 
 const roles: ReadonlySet<Role> = new Set([
@@ -220,6 +226,14 @@ export function can(
       return actor.role === "MANAGER" || actor.role === "ADMIN";
     case "preferences.update":
       return userTarget(resource) && resource.userId === actor.id;
+    case "invitation.issue":
+      return (
+        !!resource &&
+        typeof resource === "object" &&
+        "microsoftOid" in resource &&
+        resource.id === actor.id &&
+        identifier(resource.microsoftOid)
+      );
     case "admin.manage":
       return actor.role === "ADMIN";
     default:

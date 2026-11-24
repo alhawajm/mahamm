@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { Prisma } from "../../generated/prisma/client";
 import type { Clock } from "../../lib/clock";
+import { isRaedatWorkEmail } from "../../lib/personal-invitations";
 import type { Preferences } from "../../lib/preferences";
 
 const guidSchema = z
@@ -83,9 +84,12 @@ export async function resolveMicrosoftIdentity(
   // Sign-in never overwrites local roles, profile preferences or deactivation.
   if (existing) return existing.active ? existing : null;
 
+  const contact = normalizedEmail(profile.data.email);
+  const username = normalizedEmail(profile.data.preferred_username);
   const email =
-    normalizedEmail(profile.data.email) ??
-    normalizedEmail(profile.data.preferred_username);
+    [contact, username].find((value) => value && isRaedatWorkEmail(value)) ??
+    contact ??
+    username;
   if (!email) return null;
   const name =
     typeof profile.data.name === "string" ? profile.data.name.trim() : "";

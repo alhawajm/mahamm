@@ -127,6 +127,8 @@ P0-02 uses Prisma **7.10.1**, its matching `@prisma/adapter-pg` and generated `p
 5. Sessions: database or JWT, Codex's choice, but session must carry `userId`, `role`, `locale`, `theme`; role changes take effect on next request (re-read role server-side for permission checks, never trust the token alone).
 6. **Test mode:** a credentials provider exists only when `AUTH_TEST_MODE=1` **and** `NODE_ENV !== "production"`. A unit test asserts it is absent in production config.
 7. Avatars: initials in Phase 1; Microsoft profile photos remain Phase 3 per D-17. Override Auth.js's default provider photo fetch so sign-in makes no Graph photo request.
+8. **Personal invitations (D-80):** an active, verified work account issues a seven-day one-time link from Settings. The browser keeps the token in the invite fragment until it submits a same-origin form. Mahamm stores the token hash. A successful WebAuthn registration atomically consumes the invite and creates a Member identity with a distinct passkey. Existing work and personal accounts keep their own identity bindings.
+9. **Personal sign-in:** SimpleWebAuthn generates and verifies the browser ceremony against the configured origin and RP ID with user verification required. Signed, short-lived HttpOnly challenge cookies tie proofs to the browser. PostgreSQL prevents challenge reuse and stores authenticators' public keys and counters. Auth.js Credentials issues the existing JWT session after a verified assertion and reloads DB access on the next request. [SimpleWebAuthn server](https://simplewebauthn.dev/docs/packages/server)
 
 ---
 

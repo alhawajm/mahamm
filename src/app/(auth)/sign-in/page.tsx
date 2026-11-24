@@ -33,9 +33,11 @@ export default async function SignInPage({
     <EntrySurface languageControl>
       <SignIn
         microsoftAvailable={environment.microsoft !== undefined}
+        personalAvailable={environment.personal !== undefined}
         fixtureAvailable={environment.testMode}
         initialError={error}
         redirectTo={returnTo ? mailSignInPath(returnTo) : "/"}
+        personalDestination={returnTo ?? "/"}
       />
     </EntrySurface>
   );

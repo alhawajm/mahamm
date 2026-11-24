@@ -5,6 +5,11 @@ peerDependencyRules:
     "eslint-plugin-react@7.37.5>eslint": "^10.14.0"
     "eslint-plugin-import@2.32.0>eslint": "^10.14.0"
     "eslint-plugin-jsx-a11y@6.10.2>eslint": "^10.14.0"
+    # Mahamm verifies passkeys directly and uses Auth.js Credentials for sessions.
+    "next-auth@5.0.0-beta.32>@simplewebauthn/browser": "14.0.0"
+    "next-auth@5.0.0-beta.32>@simplewebauthn/server": "14.1.0"
+    "@auth/core@0.41.3>@simplewebauthn/browser": "14.0.0"
+    "@auth/core@0.41.3>@simplewebauthn/server": "14.1.0"
 
 # Prisma's version-pinned CLI/engine installation is required for generation.
 onlyBuiltDependencies:

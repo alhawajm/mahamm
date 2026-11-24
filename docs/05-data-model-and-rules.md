@@ -53,8 +53,9 @@ The P0-03 helper API takes validated calendar strings (`YYYY-MM-DD`, years 0001�
 | Personal stats of others | ❌ | ✅ | ✅ | ✅ |
 | Make decisions in Weekly Review on others' tasks | ❌ | ✅ | ✅ | ✅ |
 | Edit templates | ❌ | ✅ | ❌ | ✅ |
-| Change language/theme preferences | own only | own only | own only | own only |
-| Users, roles, holidays, thresholds, system | ❌ | ❌ | ❌ | ✅ |
+| Change personal preferences | own only | own only | own only | own only |
+| Issue and cancel personal invitations | verified work account | verified work account | verified work account | verified work account |
+| Users, roles, departments, holidays, thresholds, system | ❌ | ❌ | ❌ | ✅ |
 
 - Mohamed: `admin` (admin includes all manager capabilities).
 - Chairman: `executive`. Heads of BD and Marketing: `manager`. Everyone else: `member`.
@@ -63,7 +64,9 @@ The P0-03 helper API takes validated calendar strings (`YYYY-MM-DD`, years 0001�
 - D-55: private tasks are **personal/self-owned**. Creating a private task for another owner or reassigning it while private is not allowed. Assignment must never trigger automatic public conversion; any later sharing needs an explicit privacy decision. Owner-only visibility remains unchanged.
 - D-58: making an existing public task private requires the actor to be **both its creator and its current owner**. Ownership or management rights alone do not permit hiding assigned work. An owner may explicitly make an existing private task public; assignment never performs that conversion automatically.
 - D-54: lifecycle authority is separate from generic edit rights. The owner, requester, creator and management may perform ordinary state changes on accepted, visible tasks; only the assigned reviewer may approve or return a review. Management does not substitute for that reviewer automatically. The creator or requester may cancel a PENDING/DECLINED request through Drop with a reason.
-- Preference updates derive their target from the current active actor; the API accepts only locale/theme, never a user ID or role. The update also requires the stored user to remain active.
+- Preference updates derive their target from the current active actor. The presentation API accepts locale and theme. The settings API accepts the digest toggle and schedule and the two quiet-hour times. Profile identity and access remain server-controlled.
+- D-80 personal invitations are single-use, expire after seven days, and can be canceled by their issuer. Redemption requires that the issuer is still an active verified Raedat employee. The passkey is bound to a new Member. Existing account addresses and Raedat work domains are reserved. The email records the intended recipient. Possession of the link grants enrollment, so staff share links directly with that person.
+- Admin user writes preserve the account identity and history. A serializable transaction protects the last active administrator. Department names can change while their existing user and project references retain the same tag IDs.
 
 ---
 

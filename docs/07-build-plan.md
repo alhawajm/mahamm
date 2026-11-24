@@ -152,8 +152,8 @@ The [foundation review pack](phase-0-review.md) provides one simple preview, eig
 - **Done when:** digest content matches `05` §7.1 in both languages, links open the right requests and tasks, private work is absent from the digest, and repeated or concurrent ticks create one reminder per qualifying person per day. Verify the flow on the deployed app and scheduler.
 
 **P1-12 · Settings**
-- S15 profile, language, theme, notification prefs, quiet hours, digest time; admin: users & roles, departments.
-- **Done when:** changes take effect immediately; non-admins can't reach admin routes (403 page, not crash).
+- S15 profile, language, theme, digest reminder preferences, quiet hours, and personal invitation links (D-80). Admins manage existing users, roles, and departments.
+- **Done when:** presentation changes apply immediately, saved reminder settings reach the scheduler, non-admins receive a clear 403 on admin routes, and a verified work-account holder can share a single-use invite that lets a new Member enroll and return with a passkey.
 
 **P1-13 · Search & shortcuts**
 - S16 command palette with Arabic normalization; shortcut map and `?` overlay.

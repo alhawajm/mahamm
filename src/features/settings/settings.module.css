@@ -1,0 +1,233 @@
+.screen {
+  display: grid;
+  gap: var(--space-5);
+  inline-size: 100%;
+  max-inline-size: 44rem;
+  min-inline-size: 0;
+  margin-inline: auto;
+}
+
+.screen h1,
+.card h2,
+.card p,
+.offline {
+  margin: 0;
+}
+
+.screen h1 {
+  font-size: var(--text-lg);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.card h2 {
+  font-size: var(--text-md);
+}
+
+.card :global(.preferences-controls) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  row-gap: var(--space-2);
+  max-inline-size: none;
+  margin-block-start: 0;
+}
+
+.card :global(.preference-feedback) {
+  min-block-size: 0;
+}
+
+.profile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.profile > span {
+  flex: none;
+}
+
+.profileName {
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+.hint,
+.offline,
+.error {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.hint,
+.offline {
+  color: var(--color-text-muted);
+}
+
+.error {
+  color: var(--color-danger);
+}
+
+.notifications {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.fields,
+.quietHours {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fields {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.fields > div {
+  inline-size: min(100%, 13rem);
+}
+
+.quietHours legend {
+  padding: 0;
+  font-size: var(--text-base);
+}
+
+.timeFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--space-3);
+  inline-size: min(100%, 27rem);
+  margin-block-start: var(--space-3);
+}
+
+.timeFields input {
+  min-inline-size: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--touch-min);
+}
+
+.adminLink {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--touch-min);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.adminLink:hover {
+  background: var(--color-surface-2);
+}
+
+.adminLink:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.adminLink svg {
+  color: var(--color-text-muted);
+}
+
+.adminLinks,
+.managementHeader {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.managementHeader {
+  justify-items: start;
+}
+
+.managementHeader > a {
+  margin-inline-start: calc(-1 * var(--space-4));
+}
+
+.memberCard {
+  padding: 0;
+}
+
+.members {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.members li + li {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.member {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--touch-min);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  text-align: start;
+  cursor: pointer;
+}
+
+.member:hover {
+  background: var(--color-surface-2);
+}
+
+.member:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.identity,
+.access {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.access {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  text-align: end;
+}
+
+.access small {
+  color: var(--color-warning);
+  font-size: inherit;
+}
+
+@media (min-width: 40rem) {
+  .screen h1 {
+    font-size: var(--text-xl);
+  }
+
+  .card {
+    padding: var(--space-5);
+  }
+
+  .adminLinks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .member {
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+  }
+}

@@ -8,6 +8,7 @@ import type {
 import type { JWT } from "next-auth/jwt";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { personalPasskeyProviderId } from "../../src/lib/personal-passkeys";
 import {
   createAuthConfig,
   TEST_PROVIDER_ID,
@@ -115,6 +116,147 @@ function existingSession(): Session {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe("opt-in personal passkey provider", () => {
+  const origin = "https://mahamm.example.invalid";
+  const environment = readAuthEnvironment({
+    ...microsoftEnvironment,
+    NODE_ENV: "production",
+    AUTH_TEST_MODE: "1",
+    AUTH_PERSONAL_INVITES: "1",
+    AUTH_URL: origin,
+  });
+  const account = {
+    provider: personalPasskeyProviderId,
+    providerAccountId: identity.id,
+    type: "credentials",
+  } as const satisfies Account;
+
+  test("keeps Entra and adds only the explicitly enabled passkey provider in production", () => {
+    const deps = { ...dependencies(), resolvePersonalPasskey: vi.fn() };
+    const config = createAuthConfig(environment, deps);
+    expect(
+      config.providers.map(
+        (item) => (typeof item === "function" ? item() : item).id,
+      ),
+    ).toEqual(["microsoft-entra-id", personalPasskeyProviderId]);
+    expect(provider(config, "microsoft-entra-id")).toMatchObject({
+      type: "oidc",
+      issuer: microsoftEnvironment.AUTH_MICROSOFT_ENTRA_ID_ISSUER,
+    });
+    expect(() =>
+      provider(
+        createAuthConfig(environment, dependencies()),
+        personalPasskeyProviderId,
+      ),
+    ).toThrow();
+    const disabled = createAuthConfig(
+      readAuthEnvironment(microsoftEnvironment),
+      deps,
+    );
+    expect(() => provider(disabled, personalPasskeyProviderId)).toThrow();
+    expect(deps.resolvePersonalPasskey).not.toHaveBeenCalled();
+  });
+
+  test("enforces exact same-origin policy and binds only the verified active app identity", async () => {
+    const resolvePersonalPasskey = vi
+      .fn<NonNullable<AuthDependencies["resolvePersonalPasskey"]>>()
+      .mockResolvedValue(identity);
+    const config = createAuthConfig(environment, {
+      ...dependencies(),
+      resolvePersonalPasskey,
+    });
+    const passkey = provider(config, personalPasskeyProviderId);
+    if (passkey.type !== "credentials")
+      throw new Error("Missing passkey credentials provider.");
+    const makeRequest = (headers: Record<string, string>) =>
+      new Request(`${origin}/api/auth/callback/${personalPasskeyProviderId}`, {
+        method: "POST",
+        headers,
+      });
+    const fields = {
+      proof: "verified-only",
+      id: "forged-app-identity",
+      role: "ADMIN",
+    };
+    const rejectedHeaders: Record<string, string>[] = [
+      {},
+      { Origin: "https://other.example.invalid" },
+      { Origin: `${origin}:8443` },
+      { Origin: origin, "Sec-Fetch-Site": "cross-site" },
+    ];
+    for (const headers of rejectedHeaders) {
+      await expect(
+        passkey.authorize(fields, makeRequest(headers)),
+      ).resolves.toBeNull();
+    }
+    expect(resolvePersonalPasskey).not.toHaveBeenCalled();
+
+    const request = makeRequest({
+      Origin: origin,
+      "Sec-Fetch-Site": "same-origin",
+    });
+    await expect(passkey.authorize(fields, request)).resolves.toEqual({
+      id: identity.id,
+      mahammId: identity.id,
+      name: identity.nameEn,
+      email: identity.email,
+      image: null,
+    });
+    expect(resolvePersonalPasskey).toHaveBeenCalledExactlyOnceWith(
+      fields.proof,
+      request,
+    );
+    resolvePersonalPasskey.mockResolvedValueOnce({
+      ...identity,
+      active: false,
+    });
+    await expect(passkey.authorize(fields, request)).resolves.toBeNull();
+  });
+
+  test("refreshes personal JWT identity and rejects disabled, inactive or mismatched sessions", async () => {
+    const deps = { ...dependencies(), resolvePersonalPasskey: vi.fn() };
+    const config = createAuthConfig(environment, deps);
+    await expect(
+      config.callbacks!.signIn!({
+        account,
+        user: { id: "forged-app-identity" },
+      }),
+    ).resolves.toBe(false);
+    await expect(
+      config.callbacks!.signIn!({ account, user: { mahammId: identity.id } }),
+    ).resolves.toBe(true);
+    await expect(
+      jwt(config, { account, user: { id: "forged-app-identity" } }),
+    ).resolves.toBeNull();
+    const token = await jwt(config, {
+      account,
+      user: { id: "provider-id", mahammId: identity.id },
+    });
+    expect(token).toMatchObject({
+      sub: identity.id,
+      mahammProvider: personalPasskeyProviderId,
+      mahammTenant: "personal",
+      mahammIdentity: identity,
+    });
+    deps.getActiveIdentity.mockClear();
+    await expect(
+      jwt(config, { token: { ...token, mahammTenant: tenantId } }),
+    ).resolves.toBeNull();
+    const disabled = createAuthConfig(
+      readAuthEnvironment(microsoftEnvironment),
+      deps,
+    );
+    await expect(jwt(disabled, { token: { ...token } })).resolves.toBeNull();
+    expect(deps.getActiveIdentity).not.toHaveBeenCalled();
+    deps.getActiveIdentity.mockResolvedValueOnce({
+      ...identity,
+      active: false,
+    });
+    await expect(jwt(config, { token: { ...token } })).resolves.toBeNull();
+    expect(deps.getActiveIdentity).toHaveBeenCalledExactlyOnceWith(identity.id);
+  });
 });
 
 describe("authentication provider configuration", () => {

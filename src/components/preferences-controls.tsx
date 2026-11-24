@@ -16,13 +16,19 @@ const serverReady = () => false;
 
 export function PreferencesControls({
   fields = ["locale", "theme"],
+  idPrefix = "preference",
+  disabled = false,
 }: {
   fields?: readonly ("locale" | "theme")[];
+  idPrefix?: string;
+  disabled?: boolean;
 }) {
   const t = useTranslations("Preferences");
   const { preferences, saving, saved, error, update, retry } = usePreferences();
   const hydrated = useSyncExternalStore(subscribe, clientReady, serverReady);
-  const busy = !hydrated || saving;
+  const busy = disabled || !hydrated || saving;
+  const languageId = `${idPrefix}-language`;
+  const themeId = `${idPrefix}-theme`;
   const lastControl = useRef<HTMLSelectElement | null>(null);
   useEffect(() => {
     if (
@@ -47,10 +53,10 @@ export function PreferencesControls({
       aria-busy={busy}
     >
       {fields.includes("locale") && (
-        <label className="preference-field" htmlFor="preference-language">
+        <label className="preference-field" htmlFor={languageId}>
           <span>{t("language")}</span>
           <select
-            id="preference-language"
+            id={languageId}
             value={preferences.locale}
             disabled={busy}
             onChange={(event) =>
@@ -69,10 +75,10 @@ export function PreferencesControls({
         </label>
       )}
       {fields.includes("theme") && (
-        <label className="preference-field" htmlFor="preference-theme">
+        <label className="preference-field" htmlFor={themeId}>
           <span>{t("appearance")}</span>
           <select
-            id="preference-theme"
+            id={themeId}
             value={preferences.theme}
             disabled={busy}
             onChange={(event) =>

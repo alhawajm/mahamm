@@ -70,43 +70,80 @@ enum Priority {
 }
 
 model User {
-  id                 String             @id @default(cuid())
-  microsoftOid       String             @unique
-  email              String             @unique
-  nameEn             String
-  nameAr             String?
-  avatarUrl          String?
-  role               Role               @default(MEMBER)
-  departmentId       String?
-  locale             Locale             @default(en)
-  theme              ThemePref          @default(SYSTEM)
-  projectView        ProjectView        @default(LIST)
-  notificationPrefs  Json               @default("{}")
-  digestEnabled      Boolean            @default(true)
-  digestTime         String             @default("07:30")
-  quietStart         String             @default("19:00")
-  quietEnd           String             @default("07:00")
-  active             Boolean            @default(true)
-  onboardedAt        DateTime?          @db.Timestamptz(3)
-  createdAt          DateTime           @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime           @updatedAt @db.Timestamptz(3)
-  department         Department?        @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  ownedProjects      Project[]          @relation("ProjectOwner")
-  ownedTasks         Task[]             @relation("TaskOwner")
-  createdTasks       Task[]             @relation("TaskCreator")
-  requestedTasks     Task[]             @relation("TaskRequester")
-  reviewTasks        Task[]             @relation("TaskReviewer")
-  projectPins        ProjectPin[]
-  taskHelpers        TaskHelper[]
-  comments           Comment[]
-  dayPlans           DayPlan[]
-  notifications      Notification[]     @relation("NotificationRecipient")
-  actedNotifications Notification[]     @relation("NotificationActor")
-  pushSubscriptions  PushSubscription[]
-  templates          Template[]
-  weeklyReviews      WeeklyReview[]
-  attachments        Attachment[]
-  recurrences        Recurrence[]
+  id                          String               @id @default(cuid())
+  microsoftOid                String?              @unique
+  email                       String               @unique
+  nameEn                      String
+  nameAr                      String?
+  avatarUrl                   String?
+  role                        Role                 @default(MEMBER)
+  departmentId                String?
+  locale                      Locale               @default(en)
+  theme                       ThemePref            @default(SYSTEM)
+  projectView                 ProjectView          @default(LIST)
+  notificationPrefs           Json                 @default("{}")
+  digestEnabled               Boolean              @default(true)
+  digestTime                  String               @default("07:30")
+  quietStart                  String               @default("19:00")
+  quietEnd                    String               @default("07:00")
+  active                      Boolean              @default(true)
+  onboardedAt                 DateTime?            @db.Timestamptz(3)
+  createdAt                   DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt                   DateTime             @updatedAt @db.Timestamptz(3)
+  department                  Department?          @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  ownedProjects               Project[]            @relation("ProjectOwner")
+  ownedTasks                  Task[]               @relation("TaskOwner")
+  createdTasks                Task[]               @relation("TaskCreator")
+  requestedTasks              Task[]               @relation("TaskRequester")
+  reviewTasks                 Task[]               @relation("TaskReviewer")
+  projectPins                 ProjectPin[]
+  taskHelpers                 TaskHelper[]
+  comments                    Comment[]
+  dayPlans                    DayPlan[]
+  notifications               Notification[]       @relation("NotificationRecipient")
+  actedNotifications          Notification[]       @relation("NotificationActor")
+  pushSubscriptions           PushSubscription[]
+  templates                   Template[]
+  weeklyReviews               WeeklyReview[]
+  attachments                 Attachment[]
+  recurrences                 Recurrence[]
+  personalInvitationsIssued   PersonalInvitation[] @relation("PersonalInvitationIssuer")
+  personalInvitationsRedeemed PersonalInvitation[] @relation("PersonalInvitationRedeemer")
+  personalPasskey             PersonalPasskey?
+}
+
+model PersonalInvitation {
+  id           String    @id @default(cuid())
+  tokenHash    String    @unique
+  email        String
+  issuedById   String
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt    DateTime  @db.Timestamptz(3)
+  revokedAt    DateTime? @db.Timestamptz(3)
+  redeemedAt   DateTime? @db.Timestamptz(3)
+  redeemedById String?
+  issuedBy     User      @relation("PersonalInvitationIssuer", fields: [issuedById], references: [id], onDelete: Restrict)
+  redeemedBy   User?     @relation("PersonalInvitationRedeemer", fields: [redeemedById], references: [id], onDelete: Restrict)
+
+  @@index([issuedById, createdAt])
+}
+
+model PersonalPasskey {
+  id         String   @id
+  userId     String   @unique
+  userHandle String   @unique
+  publicKey  Bytes
+  counter    BigInt
+  transports String[]
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model PersonalSignInUse {
+  id        String   @id
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
 }
 
 model Department {
