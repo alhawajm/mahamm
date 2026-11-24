@@ -8,6 +8,8 @@ import {
 } from "vitest";
 import type { Prisma } from "../../src/generated/prisma/client";
 import {
+  dailyDigestNotificationHref,
+  dailyDigestNotificationKeyPrefix,
   notificationCursorSchema,
   notificationFeedSchema,
 } from "../../src/lib/notifications";
@@ -36,7 +38,7 @@ afterEach(fixtures.cleanup);
 afterAll(fixtures.dispose);
 
 function notice(
-  taskId: string,
+  taskId: string | null,
   options: Partial<Prisma.NotificationUncheckedCreateInput> = {},
 ) {
   const key = `${prefix}-notice-${String(sequence++).padStart(3, "0")}`;
@@ -53,6 +55,84 @@ function notice(
     },
   });
 }
+
+test("shows only the recipient's in-app digests and supports individual and bulk read", async () => {
+  const digest = (
+    key: string,
+    options: Partial<Prisma.NotificationUncheckedCreateInput> = {},
+  ) =>
+    notice(null, {
+      actorId: null,
+      type: "DAILY_DIGEST",
+      dedupeKey: `${dailyDigestNotificationKeyPrefix}${prefix}:${key}`,
+      ...options,
+    });
+  const earlierAt = new Date("2026-10-27T20:59:59.999Z");
+  const [today, earlier, foreign, legacy, emailed, withPayload] =
+    await Promise.all([
+      digest("today"),
+      digest("earlier", { createdAt: earlierAt }),
+      digest("foreign", { userId: actors.outsider.id }),
+      digest("legacy", { dedupeKey: `digest:${prefix}:legacy` }),
+      digest("emailed", { emailedAt: instant }),
+      digest("payload", { data: { title: "Private fixture" } }),
+    ]);
+  const [associatedTask, associatedActor] = await Promise.all([
+    digest("task", { taskId: (await fixtureTask({ isPrivate: true })).id }),
+    digest("actor", { actorId: actors.owner.id }),
+  ]);
+
+  const feed = notificationFeedSchema.parse(
+    await getNotifications(database, actors.requester, clock),
+  );
+  const details = {
+    kind: "dailyDigest",
+    href: dailyDigestNotificationHref,
+    readAt: null,
+  };
+  expect(feed).toEqual({
+    groups: {
+      today: [{ ...details, id: today.id, createdAt: instant.toISOString() }],
+      earlier: [
+        { ...details, id: earlier.id, createdAt: earlierAt.toISOString() },
+      ],
+    },
+    unreadCount: 2,
+    nextCursor: null,
+  });
+  await expect(
+    getUnreadNotifications(database, actors.requester),
+  ).resolves.toEqual({ unreadCount: 2 });
+  await expect(
+    markNotificationsRead(database, actors.outsider, { id: today.id }, clock),
+  ).resolves.toEqual({ unreadCount: 1 });
+  await expect(
+    markNotificationsRead(database, actors.admin, { id: today.id }, clock),
+  ).resolves.toEqual({ unreadCount: 0 });
+  await expect(
+    markNotificationsRead(database, actors.requester, { id: today.id }, clock),
+  ).resolves.toEqual({ unreadCount: 1 });
+  await expect(
+    markNotificationsRead(database, actors.requester, { all: true }, clock),
+  ).resolves.toEqual({ unreadCount: 0 });
+  expect(
+    await database.notification.count({
+      where: {
+        id: {
+          in: [
+            foreign.id,
+            legacy.id,
+            emailed.id,
+            withPayload.id,
+            associatedTask.id,
+            associatedActor.id,
+          ],
+        },
+        readAt: null,
+      },
+    }),
+  ).toBe(6);
+});
 
 test("feed and badge share current private-task, deleted-task and recipient scope", async () => {
   const shared = await fixtureTask({

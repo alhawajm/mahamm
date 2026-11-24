@@ -110,7 +110,7 @@ Method used: journeys are mapped per persona and per goal, step by step, with th
 
 | # | Step | Screen | Notes |
 |---|---|---|---|
-| 1 | 07:30 email/push: "Good morning. 2 overdue, 3 due today, 1 new request." | Email / Push | One digest per day, never more (see notification rules). |
+| 1 | Opens **Daily digest** from My Day or from the workday reminder in the notification tray | My Day / Notifications | New requests, reviews, overdue and due-today work in one place. One reminder per working day, at 07:30 by default, when there's something to review. |
 | 2 | Opens My Day: a card says **"Plan your day"** | My Day | Card only appears if today isn't planned yet. |
 | 3 | Step 1 · **Overdue first**. Check the original deadline, then choose *Today* or an available option from the More menu. | Plan sheet | Today keeps the existing deadline and includes the task in the draft. |
 | 4 | Step 2 · **Pick today's tasks**: suggested list (due today, due soon, in progress); tick to plan | Plan sheet | Shows a calm counter: "5 tasks planned · You usually finish 4". Warning only, never blocking. |

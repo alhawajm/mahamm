@@ -16,7 +16,7 @@ Every product or technical decision that shapes the build. When something change
 | D-08 | 2026-10-28 | **No paid AI in v1.** "Smart" features are deterministic rules; an AI slot (`src/ai`) is reserved, off by default. | No budget for tokens yet; rules are accurate and free. | Active |
 | D-09 | 2026-10-28 | **Visibility, not surveillance.** Everyone sees non-private tasks and who's working on what. Personal numbers: self + managers/executive/admin. Private tasks visible only to their owner. No time tracking, no activity monitoring, no leaderboards. | Trust in a small team; avoids gaming numbers. | Active |
 | D-10 | 2026-10-28 | **Mutations via REST route handlers + TanStack Query**, not Server Actions. | Clear optimistic-update and rollback pattern; easy to test; consistent for Codex. | Active |
-| D-11 | 2026-10-28 | **Notification channels at launch: in-app, Outlook email (Graph), web push.** WhatsApp only in Phase 4 via the official Business Platform. | Team lives in Outlook and is mostly in the office; WhatsApp needs verification and has per-message cost; unofficial tools risk bans. | Active |
+| D-11 | 2026-10-28 | **Notification channels at launch: in-app, Outlook email (Graph), web push.** WhatsApp only in Phase 4 via the official Business Platform. | D-79 moves the daily digest into Mahamm. WhatsApp still requires official Business Platform setup. | Amended by D-79 |
 | D-12 | 2026-10-28 | **Work week Sunday–Thursday, business time zone Asia/Bahrain.** Holidays maintained by admin. | Local working calendar. | Active |
 | D-13 | 2026-10-28 | **Weekly rollover increments a counter; it does not silently move dates.** Decisions happen in My Day and the Sunday review. | Forces explicit decisions; makes slipping visible. | Active |
 | D-14 | 2026-10-28 | **Typeface: IBM Plex Sans Arabic** (Arabic + Latin in one family). | Harmonious mixed-script text; free; excellent UI legibility. | Superseded by D-20 |
@@ -94,7 +94,8 @@ Every product or technical decision that shapes the build. When something change
 
 | D-77 | 2026-11-23 | **Notify the new owner on direct assignment and on each Inbox reassignment. Send a receipt for a verbal request logged as self-owned work.** | The owner approved all three. In-app notices follow current task visibility. A person mentioned in a comment gets the mention in place of the general comment notice. Users can read an update by opening it or clear the unread badge with Mark all read. | Active |
 
-| D-78 | 2026-11-23 | **Use Exchange Online Application RBAC to grant the dedicated Mahamm Mailer access to one shared mailbox.** | Microsoft's current model replaces legacy Application Access Policies. The admin test sends to the signed-in admin's work address. Outlook digests use shared work. A digest claims its recipient and Bahrain date before contacting Outlook. Definite pre-send failures can retry, and uncertain acceptance does not cause another copy. | Active |
+| D-78 | 2026-11-23 | **Use Exchange Online Application RBAC to grant the dedicated Mahamm Mailer access to one shared mailbox.** | The scoped sender approach applies if email is configured independently. D-79 supersedes Outlook delivery for the daily digest. | Optional |
+| D-79 | 2026-11-23 | **Deliver the daily digest in Mahamm from My Day and its scheduled notification.** | The product owner chose an in-app digest so Raedat can use it without Exchange setup. The digest shows authorized shared work. A working-day check adds at most one recipient-only tray reminder, with no task details stored on the notification. | Active |
 
 ## Open questions (current defaults in brackets)
 
@@ -102,7 +103,7 @@ Every product or technical decision that shapes the build. When something change
 |---|---|---|---|
 | Q-01 | ~~Final product name?~~ Resolved by D-22 on 2026-11-09 (see Q-11). | Mohamed | Original default: "Mahamm" (مهام); confirmed as Mahamm · مهام. |
 | Q-02 | ~~Brand colors/logo?~~ Answered: Raedat brand guide applied (D-19 to D-21). | – | – |
-| Q-03 | Shared mailbox for app emails? | Mohamed / IT | Create `tasks@raedat.bh` |
+| Q-03 | Shared mailbox for optional app emails? | Mohamed / IT | Deferred under D-79. Proposed sender is `tasks@raedat.bh`. |
 | Q-04 | Official public holidays for 2026–2027? | Admin | Admin enters them before Phase 2 |
 | Q-05 | Arabic display names for each team member? | Each person | Ask at onboarding (Settings › Profile) |
 | Q-06 | Custom domain? | Mohamed | Suggest `tasks.raedat.bh`; Railway subdomain until set up |

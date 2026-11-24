@@ -6,7 +6,6 @@ import { PrismaClient } from "../src/generated/prisma/client.ts";
 import { tickClock } from "../src/server/jobs/arguments.ts";
 import { runDailyDigest } from "../src/server/jobs/daily-digest.ts";
 import { tick } from "../src/server/jobs/tick.ts";
-import { getMailRuntime } from "../src/server/notify/mail-runtime.ts";
 
 async function main() {
   const args = process.argv.slice(2);
@@ -25,11 +24,8 @@ async function main() {
   });
   try {
     const heartbeat = await tick(database, clock);
-    // An historical clock probe records the heartbeat without dispatching real mail.
-    const delivery = args.length ? null : getMailRuntime();
-    const digest = delivery
-      ? await runDailyDigest(database, clock, delivery)
-      : null;
+    // Historical clock probes record only a heartbeat.
+    const digest = args.length ? null : await runDailyDigest(database, clock);
     console.log(JSON.stringify(digest ? { ...heartbeat, digest } : heartbeat));
   } finally {
     await database.$disconnect();

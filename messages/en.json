@@ -204,7 +204,7 @@
   },
   "Notifications": {
     "title": "Notifications",
-    "description": "Task requests and updates",
+    "description": "Task requests, updates and daily digests",
     "close": "Close",
     "bellWithUnread": "Notifications, {count} unread",
     "maxCount": "99+",
@@ -225,6 +225,7 @@
     "retry": "Retry",
     "due": "Due {date}",
     "teamMember": "A teammate",
+    "dailyDigestReady": "Your daily digest is ready.",
     "activity": {
       "requestReceived": "<person></person> sent you a request for <task></task>.",
       "requestReassigned": "<person></person> reassigned <task></task> to you.",
@@ -671,6 +672,22 @@
     "loadError": "Couldn’t load the team’s work.",
     "emptyTeam": "No team members to show.",
     "emptyWork": "No shared tasks to show."
+  },
+  "DailyDigest": {
+    "title": "Daily digest",
+    "loading": "Loading your digest",
+    "empty": "No new requests, reviews, or shared deadlines to show.",
+    "offline": "Connect to the internet to see your digest.",
+    "unavailable": "Your digest couldn’t load.",
+    "retry": "Try again",
+    "more": "{count, plural, one {{number} more task} other {{number} more tasks}}",
+    "sections": {
+      "requests": "New requests",
+      "review": "Waiting for your review",
+      "overdue": "Overdue",
+      "today": "Due today",
+      "rollovers": "Rolled over this week"
+    }
   },
   "MyDay": {
     "greeting": "Hello, <name></name>",

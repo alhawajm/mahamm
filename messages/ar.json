@@ -204,7 +204,7 @@
   },
   "Notifications": {
     "title": "الإشعارات",
-    "description": "طلبات المهام وتحديثاتها",
+    "description": "طلبات المهام وتحديثاتها والملخّصات اليومية",
     "close": "إغلاق",
     "bellWithUnread": "الإشعارات، {count} غير مقروءة",
     "maxCount": "99+",
@@ -225,6 +225,7 @@
     "retry": "إعادة المحاولة",
     "due": "التسليم {date}",
     "teamMember": "أحد الزملاء",
+    "dailyDigestReady": "ملخّصك اليومي جاهز.",
     "activity": {
       "requestReceived": "طلب جديد من <person></person> بشأن <task></task>.",
       "requestReassigned": "أعاد <person></person> إسناد طلب <task></task> إليك.",
@@ -671,6 +672,22 @@
     "loadError": "تعذّر تحميل عمل الفريق.",
     "emptyTeam": "لا يوجد أعضاء لعرضهم.",
     "emptyWork": "لا توجد مهام مشتركة لعرضها."
+  },
+  "DailyDigest": {
+    "title": "ملخص اليوم",
+    "loading": "جارٍ تحميل ملخص اليوم",
+    "empty": "لا توجد طلبات جديدة أو مراجعات أو مهام مشتركة لعرضها.",
+    "offline": "اتصل بالإنترنت لعرض ملخص اليوم.",
+    "unavailable": "تعذّر تحميل ملخص اليوم.",
+    "retry": "حاول مرة أخرى",
+    "more": "{count, plural, one {ومهمة أخرى} two {ومهمتان أخريان} few {و{number} مهام أخرى} other {و{number} مهمة أخرى}}",
+    "sections": {
+      "requests": "طلبات جديدة",
+      "review": "بانتظار مراجعتك",
+      "overdue": "متأخرة",
+      "today": "مستحقة اليوم",
+      "rollovers": "مهام مرحّلة هذا الأسبوع"
+    }
   },
   "MyDay": {
     "greeting": "مرحبًا، <name></name>",

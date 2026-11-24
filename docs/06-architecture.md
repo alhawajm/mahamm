@@ -26,7 +26,7 @@ Chosen for: a ten-person team, near-zero budget, a team building with Codex, Ara
 | Ordering | **fractional-indexing** | Stable manual sort without renumbering |
 | Markdown | **react-markdown** + **rehype-sanitize** | Task descriptions/comments (markdown textarea, rendered safely) |
 | Push | **web-push** (VAPID) + handwritten service worker | Free phone/desktop notifications, no third-party service |
-| Email | **Microsoft Graph** `sendMail` via **@azure/msal-node** (client credentials) | Sends from your Outlook domain at no extra cost |
+| Optional email sender | **Microsoft Graph** `sendMail` via **@azure/msal-node** (client credentials) | Retained for an independently configured sender |
 | Offline capture queue | **idb-keyval** | Tiny IndexedDB wrapper for queued captures |
 | Logging | **pino** | Structured logs readable in Railway |
 | Unit/integration tests | **Vitest** + Testing Library | Fast |
@@ -148,11 +148,10 @@ P0-02 uses Prisma **7.10.1**, its matching `@prisma/adapter-pg` and generated `p
 
 ## 6. Notifications delivery
 
-- `notify(event)` in `src/server/notify` decides recipients and channels per `05-data-model-and-rules.md` §7, writes `Notification` rows (dedupe key), and delivers in-app immediately. Push and email are sent by the same call when allowed now, or left for the `deliverHeldPush` / `digest` jobs when in quiet hours.
+- `notify(event)` in `src/server/notify` decides recipients and channels per `05-data-model-and-rules.md` §7 and writes deduplicated in-app `Notification` rows. The `digest` job writes a recipient-only reminder that opens the authenticated daily digest on My Day. Push delivery follows its own quiet-hours rules.
 - **Push:** VAPID keys in env (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT=mailto:it@company`). Subscriptions stored per device. 404/410 responses delete the subscription. On iPhone, web push works only once the app is **added to the Home Screen** (iOS 16.4+); onboarding explains this. Permission is requested only after a user tap.
 - **Push actions** (stale nudge "Still on it / Blocked / Done"): the action posts to `/api/push/action` with a signed, single-use, 24-hour token; no session needed; logged as the user.
-- **Email (D-78):** the separate single-tenant Entra registration "Mahamm Mailer" receives Exchange Online's scoped `Application Mail.Send` role for one shared mailbox. An unscoped Entra `Mail.Send` grant would add tenant-wide access. Runtime variables are `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET`, and `MAIL_SENDER`. The emails link to the configured `AUTH_URL` and use responsive table-based HTML plus a plain-text alternative in both languages. [Exchange application RBAC](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac)
-- Admin › System has "Send test email" and "Send test push".
+- **Optional email (D-78, D-79):** an independently configured sender would use Exchange Online's scoped `Application Mail.Send` role for one shared mailbox. An unscoped Entra `Mail.Send` grant would add tenant-wide access. The admin send test accepts work-address delivery when the web service is configured. The live digest and its reminders run entirely in Mahamm. [Exchange application RBAC](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac)
 
 ---
 

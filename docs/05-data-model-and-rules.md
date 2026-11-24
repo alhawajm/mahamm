@@ -433,7 +433,7 @@ Reference: today = **Wednesday 28 Oct 2026**, users include Sara (nameAr سار�
 
 ## 7. Notifications
 
-Channels: **in-app** (always), **push** (installed web app / browser; respects quiet hours), **email** (Outlook via Microsoft Graph). Users can switch push/email per type in Settings; in-app can't be turned off.
+Channels: **in-app** for task notifications and the daily digest, **push** for the installed web app or browser (respects quiet hours). Digest reminder preferences control whether and when a daily tray entry appears. My Day always offers the digest on demand.
 
 | Type | Trigger | Recipient | Default channels | Batching / dedupe key |
 |---|---|---|---|---|
@@ -443,7 +443,7 @@ Channels: **in-app** (always), **push** (installed web app / browser; respects q
 | `VERBAL_REQUEST_RECEIPT` | A person captures accepted work for themselves on behalf of someone else | requester | in-app, push | once per task and requester |
 | `REQUEST_WAITING` | PENDING ≥ `inbox.remindReceiverAfterWD` | owner | in digest | daily |
 | `REQUEST_NO_RESPONSE` | PENDING ≥ `inbox.notifyRequesterAfterWD` | requester | in-app, push | once per task |
-| `DAILY_DIGEST` | `digest.time` on working days, only if something to say | each user | email (+ push summary) | `digest:{userId}:{date}` |
+| `DAILY_DIGEST` | recipient's `digestTime` on working days, only when there is something to show | each eligible user | in-app | `digest:in-app:{userId}:{date}` |
 | `DUE_SOON` | 1 h before `dueTime` | owner | push | once |
 | `OVERDUE_REQUESTER` | Overdue ≥ `overdue.notifyRequesterAfterWD`, requester ≠ owner | requester | in-app, push | once per task per due date |
 | `ESCALATED` | Overdue ≥ `overdue.escalateAfterWD` | managers, executive, admin | in-app only (+ weekly summary) | once per task per due date |
@@ -461,18 +461,20 @@ Channels: **in-app** (always), **push** (installed web app / browser; respects q
 
 Rules:
 - **Never notify the actor about their own action.**
-- **Quiet hours, weekends and holidays:** push is held and delivered at `quiet.end` on the next working day, merged into the digest if the digest hasn't gone yet. Email digests only on working days.
+- **Quiet hours, weekends and holidays:** push is held and delivered at `quiet.end` on the next working day. The digest reminder appears only on Bahrain working days.
 - **One digest a day, max.** If a user would get more than 5 pushes in an hour, extra pushes collapse into one "You have 6 updates" push.
 - **Dedupe** via `Notification.dedupeKey` (unique). Jobs can retry safely.
 - **In-app history (D-77).** Task actions persist their notices in the same transaction as the change. An explicit mention takes the place of the general comment notice for that person. Unblock notices use the recipients recorded for the corresponding block and check current access again. Notice metadata carries event identifiers, dates and outcomes. Titles come from the currently visible task, and comments and reasons are read at their source.
 - The feed, unread badge and read actions all apply current task visibility and recipient scope. Deleted tasks and tasks that have become private to another person leave the feed and count. Staff open pending requests in Inbox, answers in their sent requests or Task Detail, and other updates in Task Detail.
 - Push payload never contains private task details on the lock screen if the task is private ("You have an update on a private task").
 
-### 7.1 Daily digest content (email + push summary)
-Subject: "Your day · 2 overdue · 3 due today" / «يومك · متأخرتان · 3 مستحقة اليوم»
-Sections (only non-empty): New requests (n) · Waiting for your review · Overdue · Due today · Rolled over this week (Sundays only) · "Plan your day" button. Max 10 tasks listed; "and 4 more" link. Plain, mobile-friendly HTML, in the user's language and direction.
+### 7.1 Daily digest in Mahamm
 
-Use the recipient's current Inbox and task permissions for shared work. Private work stays inside Mahamm. List a task once, in the first applicable section. The Sunday rollover count includes currently open work that rolled over since Friday, even when its title already appears earlier. One daily claim covers a recipient's Bahrain date, including an empty digest. Retry definite pre-send failures and provider throttles after the applicable delay. A send with an unknown acceptance outcome keeps the claim and does not send again automatically.
+My Day shows a live digest in the user's language and direction. It includes nonempty sections for New requests, Waiting for your review, Overdue, Due today, and Rolled over this week on Sundays. Show up to ten distinct task links and a count of any additional tasks. Request links open the relevant Inbox entry. Accepted task links open Task Detail.
+
+Use the current recipient's Inbox and task permissions. Digest counts and items cover shared work only. A person sees their own private tasks in the usual My Day sections. List a task once in the first applicable digest section. Sunday's rollover count includes currently open work that rolled over since Friday, even when its title already appears earlier.
+
+At the configured time on a Bahrain working day, the scheduler checks once per eligible recipient and date. An empty digest creates no notification. The check and its generic recipient-only notification commit together. The notification stores no task details and opens a fresh digest on My Day. A failed check can retry. The live digest can show new work at any time, even with reminders turned off.
 
 ### 7.2 Weekly summary email (template-generated, no AI)
 Subject: "Week of 25 Oct · 31 done · 4 late · 1 blocked"
@@ -491,7 +493,7 @@ One entry point: `pnpm jobs:tick` (Railway cron `*/5 * * * *`). Each job checks 
 
 | Job | When (business time) | runKey | Does |
 |---|---|---|---|
-| `digest` | each tick; per user when local time ≥ their `digestTime` on a working day | `digest:{userId}:{date}` | Builds and sends digest (skip if empty) |
+| `digest` | each tick; per enabled user when local time ≥ their `digestTime` on a working day | `digest:in-app:{userId}:{date}` | Adds one in-app reminder if the live digest is nonempty |
 | `deliverHeldPush` | each tick after `quiet.end` on working days | per notification | Sends held pushes |
 | `overdue` | 07:00 working days | `overdue:{date}` | Requester notifications, escalations |
 | `stale` | 07:00 working days | `stale:{date}` | Stale nudges |

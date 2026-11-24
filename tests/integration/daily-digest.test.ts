@@ -26,11 +26,10 @@ const { database, fixtureTask, prefix } = fixtures;
 const date = "2026-10-28";
 const appOrigin = "https://mahamm.example.invalid";
 const fixtureUsers = { id: { startsWith: prefix } };
-const runFilter = { runKey: { startsWith: `digest:${prefix}` } };
+const runFilter = { runKey: { startsWith: `digest:in-app:${prefix}` } };
 let actors: TaskActors;
 
-// Keep the real row selection and transactions while excluding unrelated test
-// accounts that share the isolated PostgreSQL database.
+// Use the actual scheduler queries and transactions within the fixture users.
 function scopeRecipients(afterSelection?: () => Promise<unknown>) {
   return new Proxy(database.user, {
     get(target, property, receiver) {
@@ -51,7 +50,6 @@ function scopeRecipients(afterSelection?: () => Promise<unknown>) {
 const schedulerDatabase = {
   ...fixtures.wrappedTransactions((transaction) => transaction),
   holiday: database.holiday,
-  jobRun: database.jobRun,
   user: scopeRecipients(),
 };
 
@@ -63,11 +61,17 @@ function mailer() {
 }
 
 function runKey(person = actors.owner, day = date) {
-  return `digest:${person.id}:${day}`;
+  return `digest:in-app:${person.id}:${day}`;
 }
 
 function readRun(key = runKey()) {
   return database.jobRun.findUnique({ where: { runKey: key } });
+}
+
+function notices() {
+  return database.notification.findMany({
+    where: { userId: fixtureUsers.id, type: "DAILY_DIGEST" },
+  });
 }
 
 function configure(
@@ -96,102 +100,86 @@ beforeEach(async () => {
   });
 });
 afterEach(async () => {
-  await database.jobRun.deleteMany({ where: runFilter });
+  await database.jobRun.deleteMany({
+    where: {
+      OR: [runFilter, { runKey: { startsWith: `digest:${prefix}` } }],
+    },
+  });
   await fixtures.cleanup();
 });
 afterAll(fixtures.dispose);
 
 describe("daily digest scheduling", () => {
-  test("overlapping and repeated ticks dispatch a claimed digest just once", async () => {
+  test("overlapping and repeated ticks post one generic notice without contacting a mail provider", async () => {
     await configure(actors.owner);
-    const privateTitle = "Synthetic private digest item";
-    const sharedTitle = "Synthetic shared digest item";
-    await fixtureTask({
-      title: sharedTitle,
-      ownerId: actors.owner.id,
-      dueDate: calendarDateToStorage(date),
-    });
+    await dueTask();
     await fixtureTask({
       isPrivate: true,
-      title: privateTitle,
+      title: "Synthetic private digest item",
       ownerId: actors.owner.id,
       creatorId: actors.owner.id,
       requesterId: actors.owner.id,
       dueDate: calendarDateToStorage(date),
     });
-    const { send, runtime } = mailer();
-    const dispatch = Promise.withResolvers<void>();
-    const response =
-      Promise.withResolvers<Awaited<ReturnType<Mailer["send"]>>>();
-    send.mockImplementation(async () => {
-      dispatch.resolve();
-      return response.promise;
-    });
 
-    const first = runDailyDigest(schedulerDatabase, clock, runtime);
+    const selected = Promise.withResolvers<void>();
+    let arrivals = 0;
+    const user = scopeRecipients(async () => {
+      if (++arrivals === 2) selected.resolve();
+      await selected.promise;
+    });
+    const overlapping = { ...schedulerDatabase, user };
+    const network = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("Unexpected network call"));
     try {
-      await Promise.race([
-        dispatch.promise,
-        first.then(() => {
-          throw new Error("The first tick completed before claiming delivery.");
-        }),
+      const results = await Promise.all([
+        runDailyDigest(overlapping, clock),
+        runDailyDigest(overlapping, clock),
       ]);
-      expect(await readRun()).toMatchObject({
-        job: "digest",
-        startedAt: instant,
-        finishedAt: null,
-        ok: null,
-        details: { state: "claimed" },
+      expect(results.map(({ notified }) => notified).sort()).toEqual([0, 1]);
+      expect(results.every(({ failed }) => failed === 0)).toBe(true);
+      await expect(runDailyDigest(schedulerDatabase, clock)).resolves.toEqual({
+        date,
+        workingDay: true,
+        notified: 0,
+        empty: 0,
+        failed: 0,
       });
-      await expect(
-        runDailyDigest(schedulerDatabase, clock, runtime),
-      ).resolves.toMatchObject({ workingDay: true, accepted: 0 });
-      expect(send).toHaveBeenCalledTimes(1);
-      expect(
-        await database.notification.findUnique({
-          where: { dedupeKey: runKey() },
-        }),
-      ).toBeNull();
+      expect(network).not.toHaveBeenCalled();
     } finally {
-      response.resolve({ status: "accepted" });
-      await first;
+      network.mockRestore();
     }
-    await expect(first).resolves.toMatchObject({ date, accepted: 1 });
-    await expect(
-      runDailyDigest(schedulerDatabase, clock, runtime),
-    ).resolves.toMatchObject({ accepted: 0 });
-    expect(send).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        to: actors.owner.email,
-        text: expect.stringContaining(sharedTitle),
-        html: expect.stringContaining(sharedTitle),
-      }),
-    );
-    expect(send.mock.calls[0][0].text).not.toContain(privateTitle);
-    expect(send.mock.calls[0][0].html).not.toContain(privateTitle);
+
+    expect(await database.jobRun.count({ where: runFilter })).toBe(1);
     expect(await readRun()).toMatchObject({
-      ok: true,
+      job: "digest",
+      startedAt: instant,
       finishedAt: instant,
-      details: { state: "accepted" },
+      ok: true,
+      details: { state: "notified" },
     });
-    expect(
-      await database.notification.findUnique({
-        where: { dedupeKey: runKey() },
-      }),
-    ).toMatchObject({
-      type: "DAILY_DIGEST",
-      userId: actors.owner.id,
-      taskId: null,
-      projectId: null,
-      actorId: null,
-      emailedAt: instant,
-      data: {},
-    });
+    expect(await notices()).toEqual([
+      {
+        id: expect.any(String),
+        type: "DAILY_DIGEST",
+        dedupeKey: runKey(),
+        userId: actors.owner.id,
+        taskId: null,
+        projectId: null,
+        actorId: null,
+        emailedAt: null,
+        pushedAt: null,
+        readAt: null,
+        data: {},
+        createdAt: instant,
+      },
+    ]);
   });
 
-  test("uses each active recipient's Bahrain time, digest preference, and locale", async () => {
+  test("uses each active recipient's Bahrain time and digest preference", async () => {
     await Promise.all([
-      configure(actors.owner, { locale: "ar" }),
+      configure(actors.owner),
       configure(actors.creator, { digestEnabled: false }),
       configure(actors.requester, { active: false }),
       configure(actors.reviewer, { digestTime: "10:01" }),
@@ -206,27 +194,28 @@ describe("daily digest scheduling", () => {
         actors.manager,
       ].map((person) => dueTask(person)),
     );
-    const { send, runtime } = mailer();
     const before = fixedClock(new Date(instant.getTime() - 1));
     await expect(
-      runDailyDigest(schedulerDatabase, before, runtime),
-    ).resolves.toMatchObject({ accepted: 0 });
+      runDailyDigest(schedulerDatabase, before),
+    ).resolves.toMatchObject({ notified: 0, empty: 0, failed: 0 });
     expect(await database.jobRun.count({ where: runFilter })).toBe(0);
 
-    await expect(
-      runDailyDigest(schedulerDatabase, clock, runtime),
-    ).resolves.toMatchObject({ date, workingDay: true, accepted: 1 });
-    expect(send).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        to: actors.owner.email,
-        html: expect.stringContaining('<html lang="ar" dir="rtl">'),
-      }),
-    );
+    await expect(runDailyDigest(schedulerDatabase, clock)).resolves.toEqual({
+      date,
+      workingDay: true,
+      notified: 1,
+      empty: 0,
+      failed: 0,
+    });
+    expect((await notices()).map(({ userId }) => userId)).toEqual([
+      actors.owner.id,
+    ]);
     expect(await database.jobRun.count({ where: runFilter })).toBe(1);
   });
 
   test.each([
     { condition: "turns off the digest", change: { digestEnabled: false } },
+    { condition: "is deactivated", change: { active: false } },
     { condition: "postpones the digest", change: { digestTime: "10:01" } },
     {
       condition: "has an invalid stored schedule",
@@ -237,43 +226,85 @@ describe("daily digest scheduling", () => {
     async ({ change }) => {
       await configure(actors.owner);
       await dueTask();
-      const { send, runtime } = mailer();
       const user = scopeRecipients(() => configure(actors.owner, change));
       await expect(
-        runDailyDigest({ ...schedulerDatabase, user }, clock, runtime),
-      ).resolves.toMatchObject({ accepted: 0 });
-      expect(send).not.toHaveBeenCalled();
+        runDailyDigest({ ...schedulerDatabase, user }, clock),
+      ).resolves.toMatchObject({
+        notified: 0,
+        empty: 0,
+        failed: 0,
+      });
       expect(await readRun()).toBeNull();
+      expect(await notices()).toEqual([]);
     },
   );
 
-  test("records an empty digest without sending and checks again on the next business date", async () => {
-    await configure(actors.owner);
-    const { send, runtime } = mailer();
+  test("checks current visibility and request assignment after selecting recipients", async () => {
+    await Promise.all([configure(actors.owner), configure(actors.reviewer)]);
+    const [noticeable, transferred] = await Promise.all([
+      fixtureTask({
+        ownerId: actors.owner.id,
+        requesterId: actors.owner.id,
+        creatorId: actors.owner.id,
+        dueDate: calendarDateToStorage(date),
+      }),
+      fixtureTask({ acceptance: "PENDING", dueDate: null }),
+    ]);
+    const user = scopeRecipients(() =>
+      Promise.all([
+        database.task.update({
+          where: { id: noticeable.id },
+          data: { isPrivate: true },
+        }),
+        database.task.update({
+          where: { id: transferred.id },
+          data: { ownerId: actors.reviewer.id },
+        }),
+      ]),
+    );
     await expect(
-      runDailyDigest(schedulerDatabase, clock, runtime),
-    ).resolves.toMatchObject({ empty: 1, accepted: 0 });
+      runDailyDigest({ ...schedulerDatabase, user }, clock),
+    ).resolves.toMatchObject({ notified: 1, empty: 1, failed: 0 });
+    expect((await notices()).map(({ userId }) => userId)).toEqual([
+      actors.reviewer.id,
+    ]);
+    expect(await readRun()).toMatchObject({
+      ok: true,
+      details: { state: "empty" },
+    });
+  });
+
+  test("checkpoints a private-only day without a notice and checks again the next working day", async () => {
+    await configure(actors.owner);
+    await fixtureTask({
+      isPrivate: true,
+      ownerId: actors.owner.id,
+      creatorId: actors.owner.id,
+      requesterId: actors.owner.id,
+      dueDate: calendarDateToStorage(date),
+    });
+
+    await expect(
+      runDailyDigest(schedulerDatabase, clock),
+    ).resolves.toMatchObject({ empty: 1, notified: 0, failed: 0 });
     expect(await readRun()).toMatchObject({
       ok: true,
       details: { state: "empty" },
     });
     await dueTask();
     await expect(
-      runDailyDigest(schedulerDatabase, clock, runtime),
-    ).resolves.toMatchObject({ empty: 0, accepted: 0 });
-    expect(send).not.toHaveBeenCalled();
-    expect(
-      await database.notification.count({
-        where: { userId: actors.owner.id },
-      }),
-    ).toBe(0);
+      runDailyDigest(schedulerDatabase, clock),
+    ).resolves.toMatchObject({ empty: 0, notified: 0, failed: 0 });
+    expect(await notices()).toEqual([]);
 
     const nextDate = "2026-10-29";
     const next = fixedClock(deadlineInstant(nextDate, "10:00"));
     await expect(
-      runDailyDigest(schedulerDatabase, next, runtime),
-    ).resolves.toMatchObject({ date: nextDate, accepted: 1 });
-    expect(send).toHaveBeenCalledTimes(1);
+      runDailyDigest(schedulerDatabase, next),
+    ).resolves.toMatchObject({ date: nextDate, notified: 1, failed: 0 });
+    expect((await notices()).map(({ dedupeKey }) => dedupeKey)).toEqual([
+      runKey(actors.owner, nextDate),
+    ]);
     expect(await readRun(runKey(actors.owner, nextDate))).toMatchObject({
       ok: true,
     });
@@ -288,7 +319,6 @@ describe("daily digest scheduling", () => {
     };
     await configure(actors.owner);
     await dueTask();
-    const { send, runtime } = mailer();
     const inserted = await database.holiday.createMany({
       data: [holiday],
       skipDuplicates: true,
@@ -296,189 +326,147 @@ describe("daily digest scheduling", () => {
     try {
       for (const excluded of [holidayDate, "2026-10-30", "2026-10-31"]) {
         const at = fixedClock(deadlineInstant(excluded, "10:00"));
-        await expect(
-          runDailyDigest(schedulerDatabase, at, runtime),
-        ).resolves.toMatchObject({
+        await expect(runDailyDigest(schedulerDatabase, at)).resolves.toEqual({
           date: excluded,
           workingDay: false,
-          accepted: 0,
+          notified: 0,
+          empty: 0,
+          failed: 0,
         });
       }
-      expect(send).not.toHaveBeenCalled();
       expect(await database.jobRun.count({ where: runFilter })).toBe(0);
+      expect(await notices()).toEqual([]);
     } finally {
       if (inserted.count) await database.holiday.deleteMany({ where: holiday });
     }
   });
 
+  test("respects a holiday added after the recipients were selected", async () => {
+    const holiday = {
+      date: calendarDateToStorage(date),
+      nameEn: `${prefix} added holiday`,
+      nameAr: `${prefix} added holiday`,
+    };
+    await configure(actors.owner);
+    await dueTask();
+    const user = scopeRecipients(() =>
+      database.holiday.create({ data: holiday }),
+    );
+    try {
+      await expect(
+        runDailyDigest({ ...schedulerDatabase, user }, clock),
+      ).resolves.toEqual({
+        date,
+        workingDay: true,
+        notified: 0,
+        empty: 0,
+        failed: 0,
+      });
+      expect(await readRun()).toBeNull();
+      expect(await notices()).toEqual([]);
+    } finally {
+      await database.holiday.deleteMany({ where: holiday });
+    }
+  });
+
   test.each([
-    { code: "TOKEN_UNAVAILABLE", delay: undefined, retryMinutes: 5 },
-    { code: "THROTTLED", delay: 12 * 60_000, retryMinutes: 12 },
+    { delegate: "task", operation: "findMany" },
+    { delegate: "notification", operation: "createMany" },
   ] as const)(
-    "retries $code after the applicable waiting period",
-    async ({ code, delay, retryMinutes }) => {
+    "retries after a failed $delegate $operation without leaving an incomplete claim",
+    async ({ delegate, operation }) => {
       await configure(actors.owner);
       await dueTask();
-      const { send, runtime } = mailer();
-      send.mockResolvedValueOnce({
-        status: "retryable",
-        code,
-        ...(delay === undefined ? {} : { retryAfterMs: delay }),
-      });
-      const retryAt = new Date(instant.getTime() + retryMinutes * 60_000);
+      const fault = fixtures.wrappedTransactions(
+        (transaction) =>
+          new Proxy(transaction, {
+            get(target, property, receiver) {
+              if (property !== delegate)
+                return Reflect.get(target, property, receiver);
+              return new Proxy(target[delegate], {
+                get(model, field, modelReceiver) {
+                  if (field !== operation)
+                    return Reflect.get(model, field, modelReceiver);
+                  return () => {
+                    throw new Error("Synthetic digest failure.");
+                  };
+                },
+              });
+            },
+          }),
+      );
       await expect(
-        runDailyDigest(schedulerDatabase, clock, runtime),
-      ).resolves.toMatchObject({ retryable: 1, accepted: 0 });
-      expect(await readRun()).toMatchObject({
-        ok: false,
-        details: { state: "retryable", code, retryAt: retryAt.toISOString() },
-      });
-      expect(
-        await database.notification.count({
-          where: { userId: actors.owner.id },
-        }),
-      ).toBe(0);
-
-      const tooSoon = fixedClock(new Date(retryAt.getTime() - 1));
-      await expect(
-        runDailyDigest(schedulerDatabase, tooSoon, runtime),
-      ).resolves.toMatchObject({ retryable: 0, accepted: 0 });
-      expect(send).toHaveBeenCalledTimes(1);
+        runDailyDigest({ ...schedulerDatabase, ...fault }, clock),
+      ).resolves.toMatchObject({ notified: 0, failed: 1 });
+      expect(await readRun()).toBeNull();
+      expect(await notices()).toEqual([]);
 
       await expect(
-        runDailyDigest(schedulerDatabase, fixedClock(retryAt), runtime),
-      ).resolves.toMatchObject({ accepted: 1 });
-      expect(send).toHaveBeenCalledTimes(2);
-      expect(await database.jobRun.count({ where: runFilter })).toBe(1);
-      expect(
-        await database.notification.count({
-          where: { userId: actors.owner.id, type: "DAILY_DIGEST" },
-        }),
-      ).toBe(1);
+        runDailyDigest(schedulerDatabase, clock),
+      ).resolves.toMatchObject({ notified: 1, failed: 0 });
+      expect(await readRun()).toMatchObject({ ok: true, finishedAt: instant });
+      expect((await notices()).map(({ dedupeKey }) => dedupeKey)).toEqual([
+        runKey(),
+      ]);
     },
   );
 
-  test("starts Retry-After at the provider's response time", async () => {
+  test("keeps legacy email records separate from in-app delivery", async () => {
     await configure(actors.owner);
     await dueTask();
-    const { send, runtime } = mailer();
-    const retryAfterMs = 10 * 60_000;
-    const responseTime = new Date(instant.getTime() + 15_000);
-    let simulatedNow = instant;
-    const progressingClock = { now: () => simulatedNow };
-    send.mockImplementationOnce(async () => {
-      simulatedNow = responseTime;
-      return { status: "retryable", code: "THROTTLED", retryAfterMs };
-    });
-    await expect(
-      runDailyDigest(schedulerDatabase, progressingClock, runtime),
-    ).resolves.toMatchObject({ retryable: 1, accepted: 0 });
-    const retryAt = new Date(responseTime.getTime() + retryAfterMs);
-    expect(await readRun()).toMatchObject({
-      startedAt: instant,
-      finishedAt: responseTime,
-      details: { state: "retryable", retryAt: retryAt.toISOString() },
-    });
-
-    simulatedNow = new Date(instant.getTime() + retryAfterMs);
-    await expect(
-      runDailyDigest(schedulerDatabase, progressingClock, runtime),
-    ).resolves.toMatchObject({ accepted: 0 });
-    expect(send).toHaveBeenCalledTimes(1);
-    simulatedNow = retryAt;
-    await expect(
-      runDailyDigest(schedulerDatabase, progressingClock, runtime),
-    ).resolves.toMatchObject({ accepted: 1 });
-    expect(send).toHaveBeenCalledTimes(2);
-  });
-
-  test("retries a content read that fails before the mailer is called", async () => {
-    await configure(actors.owner);
-    await dueTask();
-    const failingContent = fixtures.wrappedTransactions(
-      (transaction) =>
-        new Proxy(transaction, {
-          get(target, property, receiver) {
-            if (property === "task") {
-              return new Proxy(target.task, {
-                get(task, field, taskReceiver) {
-                  if (field === "findMany") {
-                    return () => {
-                      throw new Error("Synthetic task read failure.");
-                    };
-                  }
-                  return Reflect.get(task, field, taskReceiver);
-                },
-              });
-            }
-            return Reflect.get(target, property, receiver);
-          },
-        }),
-    );
-    const { send, runtime } = mailer();
-    await expect(
-      runDailyDigest(
-        { ...schedulerDatabase, ...failingContent },
-        clock,
-        runtime,
-      ),
-    ).resolves.toMatchObject({ retryable: 1, accepted: 0 });
-    expect(send).not.toHaveBeenCalled();
-    expect(await readRun()).toMatchObject({
-      ok: false,
-      details: {
-        state: "retryable",
-        code: "CONTENT_UNAVAILABLE",
-        retryAt: new Date(instant.getTime() + 5 * 60_000).toISOString(),
+    const legacyKey = `digest:${actors.owner.id}:${date}`;
+    await database.jobRun.create({
+      data: {
+        job: "digest",
+        runKey: legacyKey,
+        startedAt: instant,
+        finishedAt: instant,
+        ok: true,
       },
     });
+    await database.notification.create({
+      data: {
+        type: "DAILY_DIGEST",
+        dedupeKey: legacyKey,
+        userId: actors.owner.id,
+        createdAt: instant,
+        emailedAt: instant,
+      },
+    });
+    await expect(
+      runDailyDigest(schedulerDatabase, clock),
+    ).resolves.toMatchObject({ notified: 1, failed: 0 });
+    expect(await notices()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ dedupeKey: legacyKey, emailedAt: instant }),
+        expect.objectContaining({ dedupeKey: runKey(), emailedAt: null }),
+      ]),
+    );
+    expect(await readRun()).toMatchObject({ ok: true });
   });
 
-  test.each([
-    { status: "unknown", code: "ACCEPTANCE_UNKNOWN" },
-    { status: "rejected", code: "PROVIDER_REJECTED" },
-  ] as const)("records $status without an automatic resend", async (result) => {
-    const { status, code } = result;
+  test("keeps an existing in-app notice when restoring a missing job record", async () => {
     await configure(actors.owner);
     await dueTask();
-    const { send, runtime } = mailer();
-    send.mockResolvedValueOnce(result);
-    await expect(
-      runDailyDigest(schedulerDatabase, clock, runtime),
-    ).resolves.toMatchObject({ [status]: 1, accepted: 0 });
-    await expect(
-      runDailyDigest(
-        schedulerDatabase,
-        fixedClock(new Date(instant.getTime() + 30 * 60_000)),
-        runtime,
-      ),
-    ).resolves.toMatchObject({ [status]: 0, accepted: 0 });
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(await readRun()).toMatchObject({
-      ok: false,
-      details: { state: status, code },
+    await database.notification.create({
+      data: {
+        type: "DAILY_DIGEST",
+        dedupeKey: runKey(),
+        userId: actors.owner.id,
+        createdAt: instant,
+        readAt: instant,
+      },
     });
-    expect(
-      await database.notification.count({
-        where: { userId: actors.owner.id },
-      }),
-    ).toBe(0);
-  });
-
-  test("does not resend after the transport throws", async () => {
-    await configure(actors.owner);
-    await dueTask();
-    const { send, runtime } = mailer();
-    send.mockRejectedValueOnce(new Error("Synthetic connection interruption."));
     await expect(
-      runDailyDigest(schedulerDatabase, clock, runtime),
-    ).resolves.toMatchObject({ unknown: 1, accepted: 0 });
-    await runDailyDigest(schedulerDatabase, clock, runtime);
-    expect(send).toHaveBeenCalledTimes(1);
+      runDailyDigest(schedulerDatabase, clock),
+    ).resolves.toMatchObject({ notified: 0, failed: 0 });
     expect(await readRun()).toMatchObject({
-      ok: false,
-      details: { state: "unknown", code: "ACCEPTANCE_UNKNOWN" },
+      ok: true,
+      details: { state: "notified" },
     });
+    expect(await notices()).toEqual([
+      expect.objectContaining({ dedupeKey: runKey(), readAt: instant }),
+    ]);
   });
 });
 

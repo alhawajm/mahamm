@@ -17,7 +17,7 @@ import {
   notificationUnreadSchema,
   type MarkNotificationsRead,
   type NotificationFeed,
-  type TaskNotification,
+  type NotificationFeedItem,
 } from "../../lib/notifications";
 
 const feedKey = (actorId: string) =>
@@ -125,7 +125,7 @@ export function useMarkNotificationsRead(actorId: string) {
                   ) ?? false,
                 ),
             );
-      const mark = (item: TaskNotification) =>
+      const mark = (item: NotificationFeedItem) =>
         !item.readAt && ("all" in input || item.id === input.id)
           ? { ...item, readAt }
           : item;

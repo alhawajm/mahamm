@@ -1,0 +1,108 @@
+.digest {
+  margin-block: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  scroll-margin-block-start: var(--space-4);
+}
+
+.digest h2,
+.content p {
+  margin: 0;
+}
+
+.toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--touch-min);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-lg);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.toggle:focus-visible,
+.group a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.toggle:hover,
+.group a:hover {
+  background: var(--color-surface-2);
+}
+
+.toggle svg {
+  color: var(--color-text-muted);
+}
+
+.toggle[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.content {
+  border-block-start: 1px solid var(--color-border);
+  padding: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3) var(--space-5);
+}
+
+.group {
+  min-inline-size: 0;
+}
+
+.group h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.group h3 span:last-child {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group a {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--touch-min);
+  padding-block: var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--color-primary);
+  overflow-wrap: anywhere;
+}
+
+.content .more {
+  margin-block-start: var(--space-3);
+}
+
+.problem {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
