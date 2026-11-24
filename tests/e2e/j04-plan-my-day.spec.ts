@@ -331,9 +331,13 @@ test.describe("J4 plan the day", () => {
         .getByRole("textbox", { name: t.dropReason })
         .fill(reason);
       await button(overdueRow(overdue, drop.id), t.apply).click();
+      await expect(
+        button(overdueRow(overdue, drop.id), t.change),
+      ).toBeFocused();
 
       expect(await taskState(stagedIds)).toEqual(before);
       expect(await planCount("ali", today)).toBe(0);
+      await expect(next).toBeEnabled();
       await next.press("Enter");
       const pick = dialog.locator('[data-day-plan-step="today"]');
       await expect(pick).toBeVisible();
