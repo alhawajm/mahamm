@@ -55,9 +55,9 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
 - **Notes:** no email/password fields, ever.
 
 ## S02 · Welcome (first run, 3 steps)
-- **Purpose:** set language, theme, notifications. **Primary action:** Continue.
-- **Layout:** one step per screen, progress dots, Skip in the corner. Step 3 on phone includes "Add to Home Screen" (showing the Raedat app icon) with OS-specific mini illustration (iOS Share → Add to Home Screen; Android menu → Install).
-- **Notes:** see J1. Never shown again; settings has the same options.
+- **Purpose:** choose a language and appearance, then start using Mahamm. **Primary action:** Continue.
+- **Layout:** one step per screen, progress dots, Skip in the corner. The third step suggests adding one real task with a short title and a due date. Completing setup opens My Day with capture focused.
+- **Notes:** see J1. Settings has the same language and appearance options. Phone push and installation guidance are Phase 2 work.
 
 ## S03 · My Day (home)
 - **Purpose:** what do I do now? **Primary action:** start the next task (or plan the day if not planned).
@@ -168,6 +168,7 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
 - **Preferences:** language and theme (System / Light / Dark) apply immediately. Show the fixed Sunday week start. Save quiet hours and the in-app digest reminder schedule together. Quiet hours apply to phone notifications in Phase 2. The digest is always available on My Day.
 - **Invitation links:** verified Raedat work accounts can create a personal-email invitation, copy the one-time link, and cancel their own pending invitations. The employee sends the link to the intended person.
 - **Admin only:** Users & roles (change role, sign-in access, or department), Departments (add and rename), Public holidays, Rule thresholds, Templates, and System. The last active administrator must retain active administrator access.
+- **Report a problem:** a quiet link at the end of Settings opens the device’s email composer addressed to the active verified work-account administrator. The draft contains a localized subject and an empty body. [The `mailto` URI scheme](https://www.rfc-editor.org/rfc/rfc6068.html)
 
 ## S16 · Search (`Ctrl/⌘ K`)
 - The magnifying glass opens a focused search dialog with arrow-key results and Escape to close. Search finds tasks by text or owner, projects by text, and people by either display name. Arabic spelling variants are normalized. Task results include status and project when present.

@@ -3,6 +3,9 @@
   min-inline-size: 0;
   inline-size: 100%;
 }
+.desktopPlaceholder {
+  min-block-size: calc(3 * var(--touch-min) + var(--space-8));
+}
 .phone {
   display: flex;
   flex-direction: column;

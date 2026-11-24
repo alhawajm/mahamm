@@ -146,17 +146,17 @@
   border-radius: var(--radius-lg);
   background: var(--color-bg);
 }
-.notification {
+.firstTask {
   display: grid;
   justify-items: center;
   text-align: center;
   padding: var(--space-6) var(--space-2);
   gap: var(--space-4);
 }
-.notification svg {
+.firstTask svg {
   color: var(--color-primary);
 }
-.notification p {
+.firstTask p {
   margin: 0;
 }
 @media (max-width: 39.99rem) {

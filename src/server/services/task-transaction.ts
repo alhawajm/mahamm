@@ -63,7 +63,7 @@ export async function taskTransaction<T>(
 
 export async function taskActor(
   transaction: Prisma.TransactionClient,
-  actor: Actor | null | undefined,
+  actor: Pick<Actor, "id"> | null | undefined,
 ): Promise<Actor> {
   if (!actor) throw new TaskError("UNAUTHENTICATED");
   if (!taskIdentifierSchema.safeParse(actor.id).success)

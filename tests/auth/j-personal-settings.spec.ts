@@ -22,6 +22,9 @@ const preferencesRoute = "**/api/me/preferences";
 const settingsPath = "/settings";
 const adminPath = `${settingsPath}/admin`;
 const deliveryRoute = "**/api/me/settings";
+const supportEmail = "pilot-fixture+feedback@raedat.online";
+const reportHref = (subject: string) =>
+  `mailto:pilot-fixture%2Bfeedback@raedat.online?subject=${encodeURIComponent(subject)}`;
 const scheduledHours = {
   digestTime: "08:45",
   quietStart: "20:30",
@@ -149,6 +152,7 @@ test.describe("P1-12 personal Settings", () => {
       page,
     }) => {
       const where = { id: SEED_IDS.users[persona] };
+      const admin = { id: SEED_IDS.users.mohamed };
       const startCopy = initialLocale === "ar" ? ar : en;
       const nextCopy = nextLocale === "ar" ? ar : en;
       const { nameEn, nameAr, department, ...original } =
@@ -162,7 +166,15 @@ test.describe("P1-12 personal Settings", () => {
           },
         });
 
+      const originalAdmin = await database.user.findUniqueOrThrow({
+        where: admin,
+        select: { email: true, updatedAt: true },
+      });
       try {
+        await database.user.update({
+          where: admin,
+          data: { email: supportEmail },
+        });
         await database.user.update({
           where,
           data: {
@@ -187,6 +199,17 @@ test.describe("P1-12 personal Settings", () => {
         await expect(main.getByRole("heading", { level: 1 })).toHaveText(
           startCopy.Pages.settings.title,
         );
+        const report = main.getByRole("link", {
+          name: startCopy.Settings.reportProblem,
+          exact: true,
+        });
+        await expect(report).toHaveAttribute(
+          "href",
+          reportHref(startCopy.Settings.problemSubject),
+        );
+        await report.focus();
+        await expect(report).toBeFocused();
+        expect((await report.boundingBox())?.height).toBeGreaterThanOrEqual(44);
         for (const name of [
           startCopy.Settings.profile,
           startCopy.Settings.appearance,
@@ -234,6 +257,12 @@ test.describe("P1-12 personal Settings", () => {
         await expect(theme).toHaveAccessibleName(
           nextCopy.Preferences.appearance,
         );
+        await expect(
+          main.getByRole("link", {
+            name: nextCopy.Settings.reportProblem,
+            exact: true,
+          }),
+        ).toHaveAttribute("href", reportHref(nextCopy.Settings.problemSubject));
         expect(await page.evaluate(() => performance.timeOrigin)).toBe(
           originalDocument,
         );
@@ -346,7 +375,10 @@ test.describe("P1-12 personal Settings", () => {
           }),
         ).toBeVisible();
       } finally {
-        await database.user.update({ where, data: original });
+        await Promise.all([
+          database.user.update({ where, data: original }),
+          database.user.update({ where: admin, data: originalAdmin }),
+        ]);
       }
     });
   }

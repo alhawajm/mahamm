@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import ar from "../../messages/ar.json" with { type: "json" };
 import en from "../../messages/en.json" with { type: "json" };
@@ -32,6 +33,17 @@ let original: Pick<User, keyof typeof preferences>[] = [];
 const ready = (page: Page) => page.locator("[data-task-detail]");
 const namedButton = (within: Locator, name: string) =>
   within.getByRole("button", { name, exact: true });
+
+async function auditReviewDialog(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .include('[role="dialog"]')
+    .analyze();
+  expect(
+    violations.filter(
+      ({ impact }) => impact === "serious" || impact === "critical",
+    ),
+  ).toEqual([]);
+}
 
 async function write(page: Page, path: string, button: Locator) {
   const [response] = await Promise.all([
@@ -143,7 +155,7 @@ test.describe("J6 review loop", () => {
         }),
       ).toBeVisible();
 
-      async function requestReview() {
+      async function requestReview({ audit = false } = {}) {
         await ownerDetail
           .getByRole("button", { name: messages.Ui.status.menu })
           .click();
@@ -157,6 +169,7 @@ test.describe("J6 review loop", () => {
         await expect(
           form.getByRole("combobox", { name: messages.MyDay.dialogs.reviewer }),
         ).toContainText(locale === "ar" ? "ليلى" : "Layla");
+        if (audit) await auditReviewDialog(page);
         await write(page, api, namedButton(form, action.SEND_FOR_REVIEW));
         await expect(form).toHaveCount(0);
         expect(
@@ -170,7 +183,7 @@ test.describe("J6 review loop", () => {
         ).toBe(1);
       }
 
-      await requestReview();
+      await requestReview({ audit: true });
       await expect(namedButton(ownerDetail, action.APPROVE)).toHaveCount(0);
       await expect(namedButton(ownerDetail, action.RETURN)).toHaveCount(0);
       const denied = await Promise.all([
@@ -212,6 +225,7 @@ test.describe("J6 review loop", () => {
         });
         const submit = namedButton(returned, action.RETURN);
         await expect(submit).toBeDisabled();
+        await auditReviewDialog(reviewPage);
         await returned
           .getByRole("textbox", {
             name: messages.MyDay.dialogs.changes,

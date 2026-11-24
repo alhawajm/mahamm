@@ -143,6 +143,20 @@
   color: var(--color-text-muted);
 }
 
+.reportLink {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--space-2);
+  min-block-size: var(--touch-min);
+  padding-inline: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.reportLink:hover {
+  text-decoration: underline;
+}
+
 .adminLinks,
 .managementHeader {
   display: grid;

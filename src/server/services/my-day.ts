@@ -88,7 +88,7 @@ async function inboxPreview(
 
 export async function getMyDay(
   database: TaskDatabase,
-  actor: Actor | null | undefined,
+  actor: Pick<Actor, "id"> | null | undefined,
   clock: Clock,
 ): Promise<MyDay> {
   const now = taskInstant(clock);

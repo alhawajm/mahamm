@@ -22,7 +22,7 @@ import {
   searchResultSchema,
   type SearchResult,
 } from "../../lib/search";
-import { useCapture } from "../capture/provider";
+import { useCaptureControls } from "../capture/provider";
 import { useShortcutPreference } from "./keyboard-preference";
 import styles from "./workspace-search.module.css";
 
@@ -206,7 +206,7 @@ function SearchContents({
   const t = useTranslations("Search");
   const projects = useTranslations("Projects");
   const format = useFormatter();
-  const { online } = useCapture();
+  const { online } = useCaptureControls();
   const [value, setValue] = useState("");
   const [composing, setComposing] = useState(false);
   const [recents] = useState(() => readRecents(actorId));
@@ -407,7 +407,7 @@ export function WorkspaceSearch({ actorId }: { actorId: string }) {
   const t = useTranslations("Search");
   const router = useRouter();
   const pathname = usePathname();
-  const { open: openCapture } = useCapture();
+  const { open: openCapture } = useCaptureControls();
   const { enabled } = useShortcutPreference();
   const [panel, setPanel] = useState<"search" | "help" | null>(null);
   const input = useRef<HTMLInputElement>(null);

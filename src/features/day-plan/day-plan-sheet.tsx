@@ -15,11 +15,18 @@ import {
   Textarea,
 } from "../../components/ui/controls";
 import { DatePicker } from "../../components/ui/date-picker";
-import { Sheet } from "../../components/ui/overlays";
+import { Sheet, useToast } from "../../components/ui/overlays";
 import type { DayPlanContext, DayPlanInput } from "../../lib/day-plan";
 import { deadlineInstant } from "../../lib/time";
+import { InlinePlanCapture } from "../capture/composer";
+import { useCapture } from "../capture/provider";
 import { formatDate, personName } from "../my-day/task-row";
-import type { DayPlanProblem } from "./data";
+import {
+  useDayPlan,
+  useDayPlanWrite,
+  type DayPlanDraft,
+  type DayPlanProblem,
+} from "./data";
 import styles from "./day-plan-sheet.module.css";
 
 type Task = DayPlanContext["overdue"][number];
@@ -699,7 +706,46 @@ function PlanSteps({
   );
 }
 
-export function DayPlanSheet({
+export function DayPlanDialog({
+  actorId,
+  onClose,
+}: {
+  actorId: string;
+  onClose(saved: boolean): void;
+}) {
+  const t = useTranslations("DayPlan");
+  const toast = useToast();
+  const { online, saving: capturing } = useCapture();
+  const query = useDayPlan(actorId, true);
+  const { save, pending } = useDayPlanWrite(actorId);
+
+  async function submit(draft: DayPlanDraft) {
+    const problem = await save(draft);
+    if (problem) {
+      toast({ message: t(problem), tone: "error" });
+      return problem;
+    }
+    onClose(true);
+    toast({ message: t("saved") });
+  }
+
+  return (
+    <DayPlanSheet
+      context={query.data}
+      online={online}
+      pending={pending || capturing}
+      error={query.isError}
+      onRetry={() => void query.refetch()}
+      onClose={() => {
+        if (!pending) onClose(false);
+      }}
+      onSubmit={submit}
+      capture={<InlinePlanCapture />}
+    />
+  );
+}
+
+function DayPlanSheet({
   context,
   online,
   pending,

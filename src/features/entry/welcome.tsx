@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -120,7 +120,7 @@ export function Welcome({ destination }: { destination: string }) {
               ? "languageTitle"
               : step === 2
                 ? "themeTitle"
-                : "notificationTitle",
+                : "firstTaskTitle",
           )}
         </h2>
         {step === 1 && (
@@ -150,9 +150,9 @@ export function Welcome({ destination }: { destination: string }) {
           </>
         )}
         {step === 3 && (
-          <div className={styles.notification}>
-            <Bell size={36} strokeWidth={1.5} aria-hidden="true" />
-            <p>{t("notificationDescription")}</p>
+          <div className={styles.firstTask}>
+            <Plus size={36} strokeWidth={1.5} aria-hidden="true" />
+            <p>{t("firstTaskDescription")}</p>
           </div>
         )}
       </section>

@@ -16,7 +16,7 @@ import {
   type NotificationFeedItem,
 } from "../../lib/notifications";
 import { BUSINESS_TZ, calendarDateToStorage } from "../../lib/time";
-import { useCapture } from "../capture/provider";
+import { useCaptureControls } from "../capture/provider";
 import {
   useMarkNotificationsRead,
   useNotificationFeed,
@@ -261,7 +261,7 @@ function NotificationFeed({
 export function Notifications({ actorId }: { actorId: string }) {
   const t = useTranslations("Notifications");
   const format = useFormatter();
-  const { online } = useCapture();
+  const { online } = useCaptureControls();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const destination = useRef<string | null>(null);

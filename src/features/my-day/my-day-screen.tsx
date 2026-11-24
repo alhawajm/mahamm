@@ -3,7 +3,7 @@
 import { Check, CircleCheck, ChevronDown, Plus } from "lucide-react";
 import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { lazy, Suspense, useRef, useState, type KeyboardEvent } from "react";
 import { DirectionalIcon } from "../../components/directional-icon";
 import { EmptyState } from "../../components/ui/content";
 import { Button } from "../../components/ui/controls";
@@ -17,7 +17,7 @@ import {
   type MyDayTask,
 } from "../../lib/my-day";
 import { addCalendarDays, startOfWorkWeek } from "../../lib/time";
-import { useCapture } from "../capture/provider";
+import { useCaptureControls } from "../capture/provider";
 import { DayPlanEntry } from "../day-plan/day-plan-entry";
 import { useShortcutPreference } from "../search/keyboard-preference";
 import { DailyDigest } from "./daily-digest";
@@ -29,19 +29,23 @@ import {
 } from "./data";
 import styles from "./my-day-screen.module.css";
 import { MyDayLoadingRows } from "./my-day-loading";
-import {
-  requiresForm,
-  TaskActionSheet,
-  type ActionProblem,
-  type FormCommand,
-} from "./task-dialogs";
+import { LoadingSheet } from "./loading-sheet";
+import type { ActionProblem } from "./task-dialogs";
 import {
   DayTaskRow,
   formatDate,
   personName,
+  requiresForm,
   taskCommands,
+  type FormCommand,
   type TaskCommand,
 } from "./task-row";
+
+const TaskActionSheet = lazy(() =>
+  import("./task-dialogs").then(({ TaskActionSheet }) => ({
+    default: TaskActionSheet,
+  })),
+);
 
 type Panel = { kind: FormCommand | "WIP"; taskId: string };
 const firstWeekRows = 5;
@@ -135,7 +139,7 @@ export function MyDayScreen({
   const locale = useLocale();
   const toast = useToast();
   const { enabled: shortcutsEnabled } = useShortcutPreference();
-  const { online, open: openCapture } = useCapture();
+  const { online, open: openCapture } = useCaptureControls();
   const query = useMyDay(actorId, initialData);
   const mutation = useMyDayAction(actorId);
   const [expanded, setExpanded] = useState({
@@ -507,16 +511,26 @@ export function MyDayScreen({
         <WeekGlance day={day} />
       </div>
       {panel && activeTask && (
-        <TaskActionSheet
-          key={`${panel.taskId}:${panel.kind}`}
-          task={activeTask}
-          day={day}
-          command={panel.kind}
-          online={online}
-          busy={mutation.isPending}
-          onClose={closePanel}
-          onSubmit={(input) => run(activeTask.id, input, true)}
-        />
+        <Suspense
+          fallback={
+            <LoadingSheet
+              title={<bdi dir="auto">{activeTask.title}</bdi>}
+              label={t("loadingAction")}
+              onClose={closePanel}
+            />
+          }
+        >
+          <TaskActionSheet
+            key={`${panel.taskId}:${panel.kind}`}
+            task={activeTask}
+            day={day}
+            command={panel.kind}
+            online={online}
+            busy={mutation.isPending}
+            onClose={closePanel}
+            onSubmit={(input) => run(activeTask.id, input, true)}
+          />
+        </Suspense>
       )}
     </div>
   );

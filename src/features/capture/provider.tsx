@@ -7,6 +7,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -58,6 +59,10 @@ import type {
 } from "./types";
 
 const CaptureState = createContext<CaptureController | null>(null);
+const CaptureControls = createContext<Pick<
+  CaptureController,
+  "online" | "open"
+> | null>(null);
 const emptyDetails = (): CaptureDetails => ({
   description: "",
   checklistText: "",
@@ -521,6 +526,7 @@ export function CaptureProvider({
         ?.focus({ preventScroll: false });
     else setSheetOpen(true);
   }, []);
+  const controls = useMemo(() => ({ online, open }), [online, open]);
   return (
     <CaptureState.Provider
       value={{
@@ -588,7 +594,9 @@ export function CaptureProvider({
         setProjectScope,
       }}
     >
-      {children}
+      <CaptureControls.Provider value={controls}>
+        {children}
+      </CaptureControls.Provider>
     </CaptureState.Provider>
   );
 }
@@ -597,4 +605,10 @@ export function useCapture() {
   const state = useContext(CaptureState);
   if (!state) throw new Error("CaptureProvider is required.");
   return state;
+}
+
+export function useCaptureControls() {
+  const controls = useContext(CaptureControls);
+  if (!controls) throw new Error("CaptureProvider is required.");
+  return controls;
 }
