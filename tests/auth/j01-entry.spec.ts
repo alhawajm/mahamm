@@ -710,6 +710,29 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
           ).toBeVisible();
           continue;
         }
+        if (key === "settings") {
+          await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+            messages.Pages.settings.title,
+          );
+          await expect(
+            page.getByRole("region", { name: messages.Settings.profile }),
+          ).toBeVisible();
+          const appearance = page.getByRole("region", {
+            name: messages.Settings.appearance,
+          });
+          await expect(
+            appearance.getByLabel(messages.Preferences.language),
+          ).toBeVisible();
+          await expect(
+            appearance.getByLabel(messages.Preferences.appearance),
+          ).toBeVisible();
+          await expect(
+            page.getByRole("switch", {
+              name: messages.Settings.digestReminder,
+            }),
+          ).toBeVisible();
+          continue;
+        }
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(
           messages.Pages[key].title,
         );
