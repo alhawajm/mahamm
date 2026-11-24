@@ -423,7 +423,7 @@ test.describe("J2 capture through isolated fixture sessions", () => {
 
     for (const locale of ["en", "ar"] as const) {
       for (const cancel of [false, true]) {
-        test(`${locale}: startup ${cancel ? "clears a canceled tap" : "opens on the first tap"}`, async ({
+        test(`${locale}: startup ${cancel ? "clears a canceled keyboard activation" : "opens on the first tap"}`, async ({
           context,
           page,
         }) => {
@@ -446,7 +446,8 @@ test.describe("J2 capture through isolated fixture sessions", () => {
           const input = page.locator("#capture-input-phone");
           try {
             await page.goto("/", { waitUntil: "commit" });
-            await trigger.tap();
+            if (cancel) await trigger.press("Enter");
+            else await trigger.tap();
             await expect(trigger).toHaveAttribute("aria-busy", "true");
             await expect(input).toHaveCount(0);
             if (cancel) {

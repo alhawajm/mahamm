@@ -1,10 +1,17 @@
 import { z } from "zod";
-import { dailyDigestAnchorId } from "./digest";
 import { declineReasonSchema } from "./inbox";
+import {
+  dailyDigestNotificationHref,
+  notificationUnreadSchema,
+} from "./notification-summary";
 import { taskDateSchema } from "./tasks";
 
-export const notificationActorHeader = "x-mahamm-notification-actor";
-export const dailyDigestNotificationHref = `/?digest=open#${dailyDigestAnchorId}`;
+export {
+  dailyDigestNotificationHref,
+  notificationActorHeader,
+  notificationUnreadSchema,
+} from "./notification-summary";
+
 export const dailyDigestNotificationKeyPrefix = "digest:in-app:";
 
 const notificationId = z.string().regex(/^[A-Za-z0-9_-]{1,150}$/);
@@ -90,12 +97,6 @@ const notificationSchema = z.discriminatedUnion("kind", [
   digestNotificationSchema,
 ]);
 export type NotificationFeedItem = z.infer<typeof notificationSchema>;
-
-export const notificationUnreadSchema = z
-  .object({
-    unreadCount: z.number().int().nonnegative(),
-  })
-  .strict();
 
 export const notificationFeedSchema = notificationUnreadSchema.extend({
   groups: z

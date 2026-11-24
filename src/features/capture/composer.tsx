@@ -766,7 +766,7 @@ export function PhoneCapture() {
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const desktop = useDesktop();
-  const open = capture.open;
+  const openCapture = capture.open;
   useLayoutEffect(() => {
     const button = trigger.current;
     const pressed = window.mahammTakePhoneCapture?.(button);
@@ -774,9 +774,9 @@ export function PhoneCapture() {
     focusWelcomeTarget(button);
     if (pressed) {
       button?.focus({ preventScroll: true });
-      open();
+      openCapture();
     }
-  }, [open]);
+  }, [openCapture]);
   return (
     <div className={styles.phone}>
       <Sheet

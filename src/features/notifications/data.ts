@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -12,21 +11,29 @@ import { useRef } from "react";
 import { useToast } from "../../components/ui/overlays";
 import { systemClock } from "../../lib/clock";
 import {
-  notificationFeedSchema,
   notificationActorHeader,
   notificationUnreadSchema,
-  type MarkNotificationsRead,
-  type NotificationFeed,
-  type NotificationFeedItem,
+} from "../../lib/notification-summary";
+import type {
+  MarkNotificationsRead,
+  NotificationFeed,
+  NotificationFeedItem,
 } from "../../lib/notifications";
 
-const feedKey = (actorId: string) =>
+export const notificationFeedKey = (actorId: string) =>
   ["notifications", actorId, "feed"] as const;
-const unreadKey = (actorId: string) =>
+export const notificationUnreadKey = (actorId: string) =>
   ["notifications", actorId, "unread"] as const;
-type FeedPages = InfiniteData<NotificationFeed, string | null>;
+export type NotificationFeedPages = InfiniteData<
+  NotificationFeed,
+  string | null
+>;
 
-async function read(path: string, actorId: string, signal: AbortSignal) {
+export async function readNotification(
+  path: string,
+  actorId: string,
+  signal: AbortSignal,
+) {
   const response = await fetch(path, {
     signal,
     cache: "no-store",
@@ -38,43 +45,13 @@ async function read(path: string, actorId: string, signal: AbortSignal) {
 
 export function useUnreadNotifications(actorId: string, online: boolean) {
   return useQuery({
-    queryKey: unreadKey(actorId),
+    queryKey: notificationUnreadKey(actorId),
     enabled: online,
     refetchInterval: 60_000,
     queryFn: async ({ signal }) =>
       notificationUnreadSchema.parse(
-        await read("/api/notifications/unread", actorId, signal),
+        await readNotification("/api/notifications/unread", actorId, signal),
       ),
-  });
-}
-
-export function useNotificationFeed(actorId: string) {
-  const client = useQueryClient();
-  return useInfiniteQuery<
-    NotificationFeed,
-    Error,
-    FeedPages,
-    ReturnType<typeof feedKey>,
-    string | null
-  >({
-    queryKey: feedKey(actorId),
-    initialPageParam: null,
-    getNextPageParam: ({ nextCursor }) => nextCursor,
-    refetchOnMount: "always",
-    refetchInterval: 60_000,
-    queryFn: async ({ pageParam, signal }) => {
-      const path = pageParam
-        ? `/api/notifications?cursor=${encodeURIComponent(pageParam)}`
-        : "/api/notifications";
-      const page = notificationFeedSchema.parse(
-        await read(path, actorId, signal),
-      );
-      if (!signal.aborted && pageParam === null)
-        client.setQueryData(unreadKey(actorId), {
-          unreadCount: page.unreadCount,
-        });
-      return page;
-    },
   });
 }
 
@@ -82,8 +59,8 @@ export function useMarkNotificationsRead(actorId: string) {
   const client = useQueryClient();
   const toast = useToast();
   const t = useTranslations("Notifications");
-  const feed = feedKey(actorId);
-  const unread = unreadKey(actorId);
+  const feed = notificationFeedKey(actorId);
+  const unread = notificationUnreadKey(actorId);
   const queue = useRef(Promise.resolve());
   const pending = useRef(new Set<string | null>());
   const mutation = useMutation({
@@ -105,7 +82,7 @@ export function useMarkNotificationsRead(actorId: string) {
         client.cancelQueries({ queryKey: feed }),
         client.cancelQueries({ queryKey: unread }),
       ]);
-      const previousFeed = client.getQueryData<FeedPages>(feed);
+      const previousFeed = client.getQueryData<NotificationFeedPages>(feed);
       const previousUnread = client.getQueryData<{ unreadCount: number }>(
         unread,
       );
@@ -130,7 +107,7 @@ export function useMarkNotificationsRead(actorId: string) {
           ? { ...item, readAt }
           : item;
       client.setQueryData(unread, { unreadCount });
-      client.setQueryData<FeedPages>(
+      client.setQueryData<NotificationFeedPages>(
         feed,
         (current) =>
           current && {
