@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
 import iconSource from "../../public/icons/source.json";
 import { PreferencesProvider } from "../components/preferences-provider";
+import { phoneCaptureStartup } from "../features/capture/phone-startup";
 import { getPresentation } from "../server/presentation";
 import { montserrat, tajawal } from "./fonts";
 import { themeBootstrap } from "./theme-bootstrap";
@@ -70,7 +71,9 @@ export default async function RootLayout({
         <script
           id="theme-bootstrap"
           nonce={nonce}
-          dangerouslySetInnerHTML={{ __html: themeBootstrap }}
+          dangerouslySetInnerHTML={{
+            __html: themeBootstrap + (authenticated ? phoneCaptureStartup : ""),
+          }}
         />
       </head>
       <body>
