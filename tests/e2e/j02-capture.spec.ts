@@ -418,6 +418,65 @@ test.describe("J2 capture through isolated fixture sessions", () => {
   });
   test.afterAll(() => database.$disconnect());
 
+  test.describe("phone capture before hydration", () => {
+    test.use({ hasTouch: true });
+
+    for (const locale of ["en", "ar"] as const) {
+      for (const cancel of [false, true]) {
+        test(`${locale}: startup ${cancel ? "clears a canceled tap" : "opens on the first tap"}`, async ({
+          context,
+          page,
+        }) => {
+          const scripts = Promise.withResolvers<void>();
+          await session(page, context.request, locale, {
+            width: 375,
+            theme: locale === "ar" ? "DARK" : "LIGHT",
+          });
+          await page.route(
+            (url) =>
+              url.pathname.startsWith("/_next/static/") &&
+              url.pathname.endsWith(".js"),
+            async (route) => {
+              await scripts.promise;
+              await route.continue();
+            },
+          );
+
+          const trigger = page.locator("#phone-capture-trigger");
+          const input = page.locator("#capture-input-phone");
+          try {
+            await page.goto("/", { waitUntil: "commit" });
+            await trigger.tap();
+            await expect(trigger).toHaveAttribute("aria-busy", "true");
+            await expect(input).toHaveCount(0);
+            if (cancel) {
+              await page.keyboard.press("Escape");
+              await expect(trigger).not.toHaveAttribute("aria-busy", "true");
+            }
+          } finally {
+            scripts.resolve();
+          }
+
+          await page.waitForFunction(() => !window.mahammTakePhoneCapture);
+          await expect(trigger).not.toHaveAttribute("aria-busy", "true");
+          if (cancel) {
+            await expect(trigger).toHaveAttribute("aria-expanded", "false");
+            await trigger.tap();
+          }
+          await expect(input).toBeFocused();
+          const draft = title("first-tap");
+          await page.keyboard.type(draft);
+          await expect(input).toHaveValue(draft);
+          await page.keyboard.press("Escape");
+          await expect(trigger).toBeFocused();
+          await trigger.tap();
+          await expect(input).toBeFocused();
+          await expect(input).toHaveValue(draft);
+        });
+      }
+    }
+  });
+
   for (const locale of ["en", "ar"] as const) {
     for (const theme of ["LIGHT", "DARK"] as const) {
       for (const width of [375, 1440]) {
