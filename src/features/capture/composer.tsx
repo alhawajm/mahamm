@@ -17,7 +17,7 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from "react";
-import { Avatar } from "../../components/ui/content";
+import { Avatar, Skeleton } from "../../components/ui/content";
 import {
   Button,
   Checkbox,
@@ -721,12 +721,33 @@ function Composer({
   );
 }
 
+function focusWelcomeTarget(target: HTMLElement | null) {
+  if (!target) return;
+  try {
+    if (sessionStorage.getItem("mahamm:entry-focus") !== "1") return;
+    sessionStorage.removeItem("mahamm:entry-focus");
+    target.focus({ preventScroll: true });
+  } catch {
+    /* Entry still works without the optional focus hint. */
+  }
+}
+
 export function DesktopCapture() {
   const input = useRef<HTMLInputElement>(null);
   const desktop = useDesktop();
+  const t = useTranslations("Capture");
+  useEffect(() => {
+    if (desktop) focusWelcomeTarget(input.current);
+  }, [desktop]);
   return (
     <div className={styles.desktop}>
-      <Composer surface="desktop" inputRef={input} active={desktop} />
+      {desktop ? (
+        <Composer surface="desktop" inputRef={input} active />
+      ) : (
+        <div className={styles.desktopPlaceholder}>
+          <Skeleton kind="row" label={t("title")} />
+        </div>
+      )}
     </div>
   );
 }
@@ -740,7 +761,11 @@ export function PhoneCapture() {
   const capture = useCapture();
   const t = useTranslations("Capture");
   const input = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const desktop = useDesktop();
+  useEffect(() => {
+    if (!desktopSnapshot()) focusWelcomeTarget(trigger.current);
+  }, []);
   return (
     <div className={styles.phone}>
       <Sheet
@@ -753,6 +778,7 @@ export function PhoneCapture() {
         trigger={
           <button
             id="phone-capture-trigger"
+            ref={trigger}
             type="button"
             className={styles.phoneButton}
             aria-label={t("title")}

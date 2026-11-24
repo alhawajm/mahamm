@@ -23,18 +23,42 @@ import type { MyDayAction } from "./data";
 import styles from "./my-day-screen.module.css";
 
 export type TaskCommand = MyDayAction["action"];
+export type FormCommand = Extract<
+  TaskCommand,
+  "SEND_FOR_REVIEW" | "RETURN" | "DROP" | "BLOCK" | "SCHEDULE" | "HAND_OVER"
+>;
+
+export function requiresForm(action: TaskCommand): action is FormCommand {
+  return (
+    action === "SEND_FOR_REVIEW" ||
+    action === "RETURN" ||
+    action === "DROP" ||
+    action === "BLOCK" ||
+    action === "SCHEDULE" ||
+    action === "HAND_OVER"
+  );
+}
+
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
 
 export function formatDate(
   date: string,
   locale: string,
   options: Intl.DateTimeFormatOptions,
 ) {
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar-BH" : "en-GB", {
-    ...options,
-    calendar: "gregory",
-    numberingSystem: "latn",
-    timeZone: "UTC",
-  }).format(calendarDateToStorage(date));
+  const language = locale === "ar" ? "ar-BH" : "en-GB";
+  const key = `${language}:${JSON.stringify(options)}`;
+  let formatter = dateFormats.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(language, {
+      ...options,
+      calendar: "gregory",
+      numberingSystem: "latn",
+      timeZone: "UTC",
+    });
+    dateFormats.set(key, formatter);
+  }
+  return formatter.format(calendarDateToStorage(date));
 }
 
 export function personName(person: MyDay["people"][number], locale: string) {

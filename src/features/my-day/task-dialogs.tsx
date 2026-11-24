@@ -16,12 +16,8 @@ import type { MyDay, MyDayTask } from "../../lib/my-day";
 import type { TaskDetailPerson } from "../../lib/task-detail";
 import type { MyDayAction } from "./data";
 import styles from "./my-day-screen.module.css";
-import { personName, type TaskCommand } from "./task-row";
+import { personName, type FormCommand } from "./task-row";
 
-export type FormCommand = Extract<
-  TaskCommand,
-  "SEND_FOR_REVIEW" | "RETURN" | "DROP" | "BLOCK" | "SCHEDULE" | "HAND_OVER"
->;
 export type ActionProblem = "couldNotSave" | "changed" | "noAccess" | "offline";
 type ActionTask = Pick<
   MyDayTask,
@@ -35,17 +31,6 @@ export type BlockReasonEditorProps = {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   onChange(value: string, mentionIds: string[]): void;
 };
-
-export function requiresForm(action: TaskCommand): action is FormCommand {
-  return (
-    action === "SEND_FOR_REVIEW" ||
-    action === "RETURN" ||
-    action === "DROP" ||
-    action === "BLOCK" ||
-    action === "SCHEDULE" ||
-    action === "HAND_OVER"
-  );
-}
 
 export function TaskActionSheet({
   task,

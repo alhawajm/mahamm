@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { ShieldCheck, UserRoundPlus } from "lucide-react";
+import { Mail, ShieldCheck, UserRoundPlus } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
@@ -164,11 +164,13 @@ export function PersonalSettingsScreen({
   initial,
   canManage,
   canInvite,
+  problemReportMailto,
 }: {
   actorId: string;
   initial: PersonalSettings;
   canManage: boolean;
   canInvite: boolean;
+  problemReportMailto: string | null;
 }) {
   const t = useTranslations("Settings");
   const pages = useTranslations("Pages");
@@ -239,6 +241,15 @@ export function PersonalSettingsScreen({
           <span>{pages("admin.title")}</span>
           <DirectionalIcon name="chevron-right" size={18} />
         </Link>
+      )}
+      {problemReportMailto && (
+        <a
+          href={`${problemReportMailto}?subject=${encodeURIComponent(t("problemSubject"))}`}
+          className={styles.reportLink}
+        >
+          <Mail size={18} aria-hidden="true" />
+          {t("reportProblem")}
+        </a>
       )}
     </div>
   );

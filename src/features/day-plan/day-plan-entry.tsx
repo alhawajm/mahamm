@@ -2,15 +2,25 @@
 
 import { CalendarDays } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { Button } from "../../components/ui/controls";
-import { useToast } from "../../components/ui/overlays";
 import type { MyDay } from "../../lib/my-day";
-import { InlinePlanCapture } from "../capture/composer";
 import { useCapture } from "../capture/provider";
-import { useDayPlan, useDayPlanWrite, type DayPlanDraft } from "./data";
-import { DayPlanSheet } from "./day-plan-sheet";
+import { LoadingSheet } from "../my-day/loading-sheet";
 import styles from "./day-plan-entry.module.css";
+
+const DayPlanDialog = lazy(() =>
+  import("./day-plan-sheet").then(({ DayPlanDialog }) => ({
+    default: DayPlanDialog,
+  })),
+);
 
 function usePrompt(hideAt: string | undefined, serverNow: string) {
   const [expired, setExpired] = useState<string>();
@@ -33,16 +43,11 @@ export function DayPlanEntry({
   empty: boolean;
 }) {
   const t = useTranslations("DayPlan");
-  const toast = useToast();
-  const { online, saving: capturing, draft: captureDraft } = useCapture();
+  const { online, draft: captureDraft } = useCapture();
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const visible = usePrompt(day.planPrompt?.hideAt, day.now);
-  const query = useDayPlan(day.actor.id, open);
-  const { save, pending } = useDayPlanWrite(day.actor.id);
-
   function close(saved = false) {
-    if (pending && !saved) return;
     setOpen(false);
     requestAnimationFrame(() => {
       const target =
@@ -51,16 +56,6 @@ export function DayPlanEntry({
           : heading.current;
       target?.focus({ preventScroll: true });
     });
-  }
-
-  async function submit(draft: DayPlanDraft) {
-    const problem = await save(draft);
-    if (problem) {
-      toast({ message: t(problem), tone: "error" });
-      return problem;
-    }
-    close(true);
-    toast({ message: t("saved") });
   }
 
   return (
@@ -82,18 +77,17 @@ export function DayPlanEntry({
         </div>
       )}
       {open && (
-        <DayPlanSheet
-          context={query.data}
-          online={online}
-          pending={pending || capturing}
-          error={query.isError}
-          onRetry={() => {
-            void query.refetch();
-          }}
-          onClose={() => close()}
-          onSubmit={submit}
-          capture={<InlinePlanCapture />}
-        />
+        <Suspense
+          fallback={
+            <LoadingSheet
+              title={t("title")}
+              label={t("loading")}
+              onClose={() => close()}
+            />
+          }
+        >
+          <DayPlanDialog actorId={day.actor.id} onClose={close} />
+        </Suspense>
       )}
     </>
   );

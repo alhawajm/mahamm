@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import * as Direction from "radix-ui/direction";
 import * as Popover from "radix-ui/popover";
 import * as Tooltip from "radix-ui/tooltip";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { DesktopCapture } from "../../features/capture/composer";
 import { Notifications } from "../../features/notifications/notifications";
 import { ShortcutPreferenceProvider } from "../../features/search/keyboard-preference";
@@ -135,21 +135,6 @@ export function AppShell({
   const t = useTranslations("Shell");
   const app = useTranslations("App");
   const { preferences } = usePreferences();
-  useEffect(() => {
-    let requested = false;
-    try {
-      requested = sessionStorage.getItem("mahamm:entry-focus") === "1";
-      sessionStorage.removeItem("mahamm:entry-focus");
-    } catch {
-      /* Entry still works without a transient focus hint. */
-    }
-    if (requested) {
-      const target = window.matchMedia("(min-width: 640px)").matches
-        ? "capture-input-desktop"
-        : "phone-capture-trigger";
-      document.getElementById(target)?.focus({ preventScroll: true });
-    }
-  }, []);
   return (
     <Direction.Provider dir={preferences.locale === "ar" ? "rtl" : "ltr"}>
       <ShortcutPreferenceProvider key={actorId} actorId={actorId}>

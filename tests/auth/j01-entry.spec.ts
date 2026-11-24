@@ -435,6 +435,13 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
           await expect(page.locator("#preference-theme")).toHaveValue(theme);
           await page.locator("#welcome-continue").click();
           await expectStep(page, 3);
+          const welcome = (locale === "ar" ? ar : en).Onboarding;
+          await expect(page.locator("#welcome-heading")).toHaveText(
+            welcome.firstTaskTitle,
+          );
+          await expect(
+            page.getByText(welcome.firstTaskDescription, { exact: true }),
+          ).toBeVisible();
           await expect(page.locator("html")).toHaveAttribute(
             "data-theme-preference",
             theme,

@@ -1,3 +1,4 @@
+import type { Session } from "next-auth";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { GET } from "../../src/app/api/my-day/route";
 import { systemClock } from "../../src/lib/clock";
@@ -8,14 +9,13 @@ import {
   type MyDay,
   type MyDayTask,
 } from "../../src/lib/my-day";
-import type { SessionIdentity } from "../../src/server/auth/identity";
 import type { getMyDay } from "../../src/server/services/my-day";
 
 const route = vi.hoisted(() => ({
-  getActor: vi.fn<() => Promise<SessionIdentity | null>>(),
+  auth: vi.fn<() => Promise<Session | null>>(),
   service: vi.fn<typeof getMyDay>(),
 }));
-vi.mock("../../src/server/auth/auth", () => ({ getActor: route.getActor }));
+vi.mock("../../src/server/auth/auth", () => ({ auth: route.auth }));
 vi.mock("../../src/server/services/my-day", () => ({
   getMyDay: route.service,
 }));
@@ -223,19 +223,23 @@ test("My Day DTO rejects extra account and task internals and too many inbox row
 });
 
 describe("My Day HTTP boundary", () => {
-  const actor: SessionIdentity = {
-    ...self,
-    email: "sara@example.invalid",
-    role: "MEMBER",
-    active: true,
-    locale: "en",
-    theme: "SYSTEM",
+  const session: Session = {
+    user: {
+      id: self.id,
+      name: self.nameEn,
+      nameAr: self.nameAr,
+      email: "sara@example.invalid",
+      role: "MEMBER",
+      locale: "en",
+      theme: "SYSTEM",
+    },
+    expires: now,
   };
   const request = (search = "") =>
     new Request(`http://localhost/api/my-day${search}`);
 
   beforeEach(() => {
-    route.getActor.mockReset().mockResolvedValue(actor);
+    route.auth.mockReset().mockResolvedValue(session);
     route.service.mockReset().mockResolvedValue(day([row("owned")]));
   });
 
@@ -244,21 +248,28 @@ describe("My Day HTTP boundary", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual(day([row("owned")]));
-    expect(route.service).toHaveBeenCalledWith({}, actor, systemClock);
+    expect(route.service).toHaveBeenCalledWith(
+      {},
+      { id: self.id },
+      systemClock,
+    );
   });
 
   test("rejects caller selectors and anonymous requests before reading the day", async () => {
     const override = await GET(request("?actorId=colleague"));
     expect(override.status).toBe(400);
     expect(override.headers.get("cache-control")).toBe("no-store");
-    route.getActor.mockResolvedValue(null);
+    route.auth.mockResolvedValue(null);
     const anonymous = await GET(request());
     expect(anonymous.status).toBe(401);
     expect(route.service).not.toHaveBeenCalled();
   });
 
   test("fails safely before returning unrecognized account fields", async () => {
-    route.service.mockResolvedValue({ ...day([]), actor });
+    route.service.mockResolvedValue({
+      ...day([]),
+      actor: { ...self, ...session.user },
+    });
     const response = await GET(request());
     expect(response.status).toBe(503);
     expect(response.headers.get("cache-control")).toBe("no-store");

@@ -55,10 +55,10 @@ Method used: journeys are mapped per persona and per goal, step by step, with th
 | 2 | Microsoft sign-in (often already signed in) | Microsoft | Only accounts in the company tenant are accepted. |
 | 3 | Chooses language (العربية / English) | Welcome · step 1 of 3 | Pre-selected from browser language. Layout flips live when switching. |
 | 4 | Chooses theme (System / Light / Dark) | Welcome · step 2 of 3 | Live preview card shows a task in each theme. |
-| 5 | Turns on notifications; on phone, sees "Add to Home Screen" instructions | Welcome · step 3 of 3 | Explains *what* will be sent in one sentence ("A morning summary and anything that needs you. Never more than that."). Skippable. |
-| 6 | Lands on **My Day** with a friendly empty state and the capture bar focused | My Day | Empty state: "Add your first task. Try: *Prepare Q1 report Thursday*". If someone already assigned them work, the Inbox badge shows it. |
+| 5 | Thinks of one real task with a short title and a due date | Welcome · step 3 of 3 | Selects **Start my day**. Setup is skippable. |
+| 6 | Lands on **My Day** with the capture bar focused or the phone add button focused | My Day | The empty state suggests adding one real task. If someone already sent a request, the Inbox badge shows it. |
 
-**Failure handling:** account not in tenant → clear message in both languages with "Ask Mohamed to add you." Notification permission denied → app keeps working, settings shows how to enable later.
+**Failure handling:** account not in tenant → clear message in both languages. Staff with a verified Raedat work account can issue personal-address invitation links under D-80. Phone notification setup is Phase 2 work.
 
 ---
 
