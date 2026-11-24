@@ -75,6 +75,7 @@ export default defineRailway(() => {
       GRAPH_CLIENT_SECRET: preserve(),
       MAIL_SENDER: preserve(),
       AUTH_TEST_MODE: "0",
+      AUTH_PERSONAL_INVITES: "1",
       AI_PROVIDER: "none",
     },
   });

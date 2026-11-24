@@ -3,6 +3,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export interface AuthEnvironment {
   secret?: string;
   testMode: boolean;
+  personal?: PersonalAccessEnvironment;
   microsoft?: {
     issuer: string;
     tenantId: string;
@@ -13,18 +14,49 @@ export interface AuthEnvironment {
   };
 }
 
+export interface PersonalAccessEnvironment {
+  origin: string;
+  rpId: string;
+  secret: string;
+}
+
+function personalAccessEnvironment(
+  env: Readonly<Record<string, string | undefined>>,
+  secret: string | undefined,
+): PersonalAccessEnvironment | undefined {
+  if (env.AUTH_PERSONAL_INVITES !== "1") return;
+  const url = URL.parse(env.AUTH_URL?.trim() ?? "");
+  const local = env.NODE_ENV !== "production" && url?.hostname === "localhost";
+  if (
+    !secret ||
+    !url ||
+    (url.protocol !== "https:" && !(local && url.protocol === "http:")) ||
+    url.pathname !== "/" ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  )
+    throw new Error(
+      "Personal sign-in requires a configured secure app origin and AUTH_SECRET.",
+    );
+  return { origin: url.origin, rpId: url.hostname, secret };
+}
+
 /** Configuration parsing never prints credentials or silently uses /common. */
 export function readAuthEnvironment(
   env: Readonly<Record<string, string | undefined>>,
 ): AuthEnvironment {
   const testMode = env.AUTH_TEST_MODE === "1" && env.NODE_ENV !== "production";
   const secret = env.AUTH_SECRET?.trim() || undefined;
+  const personal = personalAccessEnvironment(env, secret);
+  const common = { secret, testMode, ...(personal && { personal }) };
   if (testMode && !secret)
     throw new Error("A local AUTH_SECRET is required for test sign-in.");
   const clientId = env.AUTH_MICROSOFT_ENTRA_ID_ID?.trim();
   const clientSecret = env.AUTH_MICROSOFT_ENTRA_ID_SECRET?.trim();
   const issuer = env.AUTH_MICROSOFT_ENTRA_ID_ISSUER?.trim();
-  if (!clientId && !clientSecret && !issuer) return { secret, testMode };
+  if (!clientId && !clientSecret && !issuer) return common;
   if (!clientId || !clientSecret || !issuer)
     throw new Error("Microsoft sign-in configuration is incomplete.");
   if (!secret)
@@ -61,8 +93,7 @@ export function readAuthEnvironment(
       "Admin bootstrap requires both emails and Microsoft object IDs.",
     );
   return {
-    secret,
-    testMode,
+    ...common,
     microsoft: {
       issuer: `https://login.microsoftonline.com/${tenantId}/v2.0`,
       tenantId,

@@ -107,7 +107,10 @@ test.describe("development persona sign-in through the real Auth.js HTTP route",
     const providers = await request.get("/api/auth/providers");
     expect(providers.status()).toBe(200);
     const providerList: unknown = await providers.json();
-    expect(Object.keys(providerList as object)).toEqual(["test-persona"]);
+    expect(Object.keys(providerList as object).sort()).toEqual([
+      "personal-passkey",
+      "test-persona",
+    ]);
 
     const destination = await signIn(request, { persona: "ali" });
     expect(destination.origin).toBe(origin);

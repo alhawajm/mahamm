@@ -92,6 +92,10 @@ https://web-production-ba935f0e.up.railway.app/api/auth/callback/microsoft-entra
 
 Set `AUTH_URL` to the matching HTTPS origin. Both production callback configuration and a real company sign-in were confirmed by the user on 11 November 2026. The restored snapshot independently contains one active, onboarded ADMIN. Keep future sign-in checks separate from fixtures; never retain codes, raw tokens, cookies or session payloads as evidence.
 
+## Personal invitations
+
+Enable `AUTH_PERSONAL_INVITES=1` on the web service with its canonical HTTPS `AUTH_URL` after applying the personal accounts migration. Verify the Microsoft provider and the personal passkey provider, a signed-out options request from the same origin, and rejection of a forged or expired challenge. Invite links are shared by verified work-account holders. Account enrollment and returning sign-in are exercised against the isolated Playwright fixture database. Passkeys bind to the canonical hostname, so plan re-enrollment before moving the app to a new domain.
+
 ## In-app daily digest
 
 The five-minute job respects Bahrain working days, holidays, and each person's digest preferences. A qualifying recipient gets one **Daily digest** entry in the notification tray when there is work to review. It opens the live digest on My Day. An empty check records its outcome without creating a notification. Review the aggregate scheduler outcomes and `digest:in-app:{userId}:{date}` records when diagnosing reminders. `pnpm jobs:tick --now=...` records only the simulated heartbeat.

@@ -76,7 +76,7 @@ This loop is the product. Every screen exists to serve one step of it.
 
 ### Version 1 (Phases 0–3, see `07-build-plan.md`)
 
-- Microsoft sign-in (company tenant only)
+- Microsoft sign-in for verified company tenant members, plus one-time personal-address invitations issued by verified Raedat staff (D-80)
 - Arabic/English interface with full right-to-left support, per-user language
 - Light, dark, and "follow system" themes
 - Projects (standard and **event** type with event date and templates)
@@ -111,7 +111,7 @@ This loop is the product. Every screen exists to serve one step of it.
 - Gantt charts, dependencies, sprints/story points
 - Custom statuses or custom fields per team
 - Chat (the team talks in person; comments live on tasks)
-- Client/guest access
+- A separate client portal or guest role
 - Native iOS/Android store apps (the installable web app covers phones)
 - Paid AI APIs in v1
 

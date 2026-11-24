@@ -3,6 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import MicrosoftEntraID from "next-auth/providers/microsoft-entra-id";
 import { z } from "zod";
 import authMessages from "../../../messages/en.json";
+import { personalPasskeyProviderId } from "../../lib/personal-passkeys";
 import type { SessionIdentity } from "./identity";
 import type { AuthEnvironment } from "./environment";
 
@@ -10,6 +11,10 @@ export interface AuthDependencies {
   resolveMicrosoft(profile: unknown): Promise<SessionIdentity | null>;
   getActiveIdentity(id: string): Promise<SessionIdentity | null>;
   resolveTestPersona(persona: unknown): Promise<SessionIdentity | null>;
+  resolvePersonalPasskey?(
+    proof: unknown,
+    request: Request,
+  ): Promise<SessionIdentity | null>;
 }
 
 export const TEST_PROVIDER_ID = "test-persona";
@@ -84,6 +89,39 @@ export function createAuthConfig(
     testProvider.authorize = authorize;
     providers.push(testProvider);
   }
+  const personal = env.personal;
+  const resolvePasskey = dependencies.resolvePersonalPasskey;
+  if (personal && resolvePasskey) {
+    const authorize = async (
+      credentials: Partial<Record<string, unknown>>,
+      request: Request,
+    ) => {
+      if (
+        request.headers.get("origin") !== personal.origin ||
+        request.headers.get("sec-fetch-site") === "cross-site"
+      )
+        return null;
+      const identity = await resolvePasskey(credentials.proof, request);
+      return identity?.active
+        ? {
+            id: identity.id,
+            mahammId: identity.id,
+            name: identity.nameEn,
+            email: identity.email,
+            image: null,
+          }
+        : null;
+    };
+    const provider = Credentials({
+      id: personalPasskeyProviderId,
+      name: authMessages.PersonalAccess.passkey,
+      credentials: { proof: { type: "text" } },
+      authorize,
+    });
+    provider.id = personalPasskeyProviderId;
+    provider.authorize = authorize;
+    providers.push(provider);
+  }
   const enabledProviders = new Set(
     providers.map((provider) =>
       typeof provider === "function" ? provider().id : provider.id,
@@ -117,6 +155,11 @@ export function createAuthConfig(
             return false;
           }
         }
+        if (
+          account?.provider === personalPasskeyProviderId &&
+          enabledProviders.has(personalPasskeyProviderId)
+        )
+          return Boolean(user.mahammId);
         return (
           env.testMode &&
           account?.provider === TEST_PROVIDER_ID &&
@@ -132,7 +175,9 @@ export function createAuthConfig(
           token.mahammTenant =
             account.provider === "microsoft-entra-id"
               ? env.microsoft?.tenantId
-              : "test";
+              : account.provider === personalPasskeyProviderId
+                ? "personal"
+                : "test";
         }
         if (
           !token.sub ||
@@ -143,6 +188,11 @@ export function createAuthConfig(
         if (
           token.mahammProvider === "microsoft-entra-id" &&
           token.mahammTenant !== env.microsoft?.tenantId
+        )
+          return null;
+        if (
+          token.mahammProvider === personalPasskeyProviderId &&
+          token.mahammTenant !== "personal"
         )
           return null;
         try {

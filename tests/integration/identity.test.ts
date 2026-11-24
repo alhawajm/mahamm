@@ -103,6 +103,32 @@ async function createExisting(
 afterAll(async () => database.$disconnect());
 
 describe("Microsoft identity persistence on isolated PostgreSQL transactions", () => {
+  test("keeps a new work identity separate from a personal account at the contact address", async () => {
+    await isolated(async (transaction) => {
+      const personal = await transaction.user.create({
+        data: { email: profile.email, nameEn: "Personal fixture" },
+      });
+      const workEmail = "p1-12-work-contact-fixture@raedat.online";
+      const employee = await resolveMicrosoftIdentity(
+        transaction,
+        { ...profile, preferred_username: workEmail.toUpperCase() },
+        policy,
+        clock,
+      );
+      expect(employee).toMatchObject({ email: workEmail, role: "MEMBER" });
+      expect(employee?.id).not.toBe(personal.id);
+      expect(
+        await transaction.user.findUnique({ where: { id: personal.id } }),
+      ).toEqual(personal);
+      expect(
+        await transaction.user.findUnique({
+          where: { microsoftOid: oid },
+          select: { id: true },
+        }),
+      ).toEqual({ id: employee?.id });
+    });
+  });
+
   test("uses validated device defaults only on first account creation", async () => {
     await isolated(async (transaction) => {
       const identity = await resolveMicrosoftIdentity(

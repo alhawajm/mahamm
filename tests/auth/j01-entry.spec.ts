@@ -131,6 +131,27 @@ async function expectAccessible(page: Page, locale: "en" | "ar") {
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 }
 
+async function expectSettings(page: Page, messages: typeof en) {
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    messages.Pages.settings.title,
+  );
+  await expect(
+    page.getByRole("region", { name: messages.Settings.profile }),
+  ).toBeVisible();
+  const appearance = page.getByRole("region", {
+    name: messages.Settings.appearance,
+  });
+  await expect(
+    appearance.getByLabel(messages.Preferences.language),
+  ).toBeVisible();
+  await expect(
+    appearance.getByLabel(messages.Preferences.appearance),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("switch", { name: messages.Settings.digestReminder }),
+  ).toBeVisible();
+}
+
 async function captureReview(page: Page, folder: string, name: string) {
   if (process.env.UPDATE_SHELL_SNAPSHOTS !== "1") return;
   const directory = resolve(folder);
@@ -710,6 +731,10 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
           ).toBeVisible();
           continue;
         }
+        if (key === "settings") {
+          await expectSettings(page, messages);
+          continue;
+        }
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(
           messages.Pages[key].title,
         );
@@ -833,12 +858,7 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
       await page.goto("/settings");
       const messages =
         (await page.locator("html").getAttribute("lang")) === "ar" ? ar : en;
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-        messages.Pages.settings.title,
-      );
-      await expect(
-        page.getByText(messages.Pages.settings.description, { exact: true }),
-      ).toBeVisible();
+      await expectSettings(page, messages);
       // Exercise the hydrated Settings shell before changing its authorization state.
       const account = page.locator("#account-menu-trigger");
       await account.click();

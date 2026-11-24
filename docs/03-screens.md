@@ -47,6 +47,8 @@ Shortcuts never fire while typing in a field. Shortcut letters are the same in A
 ---
 
 ## S01 · Sign in
+
+Work accounts use **Sign in with Microsoft**. When personal invitations are enabled, invitees use the link a Raedat teammate shares and set up a passkey. Returning personal-account members choose **Sign in with a passkey** on this screen (D-80).
 - **Purpose:** get in. **Primary action:** "Sign in with Microsoft".
 - **Layout:** centered card on the page background with one Raedat contour element cropped off a corner behind it; Raedat logo lockup, product name, one line ("Your team's work, clear and on time." / «عمل فريقك، واضح وفي وقته.»), the button, a language toggle in the corner.
 - **States:** error "This account isn't part of Raedat. Ask Mohamed to add you."; loading on the button.
@@ -162,9 +164,10 @@ Shortcuts never fire while typing in a field. Shortcut letters are the same in A
 - **Behavior:** group by the Bahrain calendar date. Opening the panel leaves unread items in place. Opening an update marks it read and opens Task Detail or focuses the authorized request in Inbox. A visible merged task opens directly. Users can load earlier pages.
 
 ## S15 · Settings
-- **Profile:** name (from Microsoft, read-only), avatar (from Microsoft), department tag.
-- **Preferences:** language, theme (System / Light / Dark), week start display (fixed Sunday), notification preferences, quiet hours (default 19:00–07:00 and Fri–Sat), and reminder on/off and time for the in-app daily digest (default 07:30). The digest is always available on My Day.
-- **Admin only:** Users & roles (invite by Microsoft email, change role, deactivate), Departments, Public holidays (date + name, Bahrain defaults pre-filled each year by admin), Rule thresholds (stale days, escalation days, soft limit), Templates (event templates editor), System (test push, last job runs, test email when an optional sender is configured).
+- **Profile:** read-only name and department tag, with initials in Phase 1 (D-17). Work names come from Microsoft. Personal-account names are entered during invite setup.
+- **Preferences:** language and theme (System / Light / Dark) apply immediately. Show the fixed Sunday week start. Save quiet hours and the in-app digest reminder schedule together. Quiet hours apply to phone notifications in Phase 2. The digest is always available on My Day.
+- **Invitation links:** verified Raedat work accounts can create a personal-email invitation, copy the one-time link, and cancel their own pending invitations. The employee sends the link to the intended person.
+- **Admin only:** Users & roles (change role, sign-in access, or department), Departments (add and rename), Public holidays, Rule thresholds, Templates, and System. The last active administrator must retain active administrator access.
 
 ## S16 · Search (`Ctrl/⌘ K`)
 - Fuzzy search across tasks, projects, people; recent items when empty; actions too ("New project", "Go to Review"). Results show status icon and project. Arabic and English matched (normalize alef/yaa/taa marbuta variants).

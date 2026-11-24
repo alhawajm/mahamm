@@ -15,6 +15,72 @@ const microsoft = {
 
 afterEach(() => vi.restoreAllMocks());
 
+describe("personal passkey environment", () => {
+  const enabled = {
+    AUTH_PERSONAL_INVITES: "1",
+    AUTH_SECRET: microsoft.AUTH_SECRET,
+    AUTH_URL: "https://mahamm.example.invalid",
+    NODE_ENV: "production",
+  };
+
+  test.each([undefined, "0", "true", " 1 "])(
+    "stays disabled without the exact opt-in %j",
+    (AUTH_PERSONAL_INVITES) => {
+      expect(
+        readAuthEnvironment({ ...enabled, AUTH_PERSONAL_INVITES }).personal,
+      ).toBeUndefined();
+    },
+  );
+
+  test("uses the exact secure app origin and permits HTTP on development localhost", () => {
+    expect(readAuthEnvironment(enabled).personal).toEqual({
+      origin: enabled.AUTH_URL,
+      rpId: "mahamm.example.invalid",
+      secret: enabled.AUTH_SECRET,
+    });
+    expect(
+      readAuthEnvironment({
+        ...enabled,
+        NODE_ENV: "test",
+        AUTH_URL: "http://localhost:3104/",
+      }).personal,
+    ).toEqual({
+      origin: "http://localhost:3104",
+      rpId: "localhost",
+      secret: enabled.AUTH_SECRET,
+    });
+  });
+
+  test.each([
+    undefined,
+    "http://mahamm.example.invalid",
+    "http://localhost:3104",
+    "https://username:password@mahamm.example.invalid/",
+    "https://mahamm.example.invalid/subpath",
+    "https://mahamm.example.invalid/?from=password",
+    "https://mahamm.example.invalid/#fragment",
+  ])(
+    "fails closed on an unconfigured or invalid production origin %j",
+    (AUTH_URL) => {
+      expect(() => readAuthEnvironment({ ...enabled, AUTH_URL })).toThrow(
+        /secure app origin/,
+      );
+    },
+  );
+
+  test("requires a secret and keeps credentials out of configuration errors", () => {
+    expect(() => readAuthEnvironment({ ...enabled, AUTH_SECRET: " " })).toThrow(
+      /AUTH_SECRET/,
+    );
+    expect(() =>
+      readAuthEnvironment({
+        ...enabled,
+        AUTH_URL: "https://user:do-not-print@example.invalid/",
+      }),
+    ).not.toThrow(/do-not-print/);
+  });
+});
+
 describe("explicit authentication environment", () => {
   test("leaves unconfigured authentication disabled without a common-tenant fallback", () => {
     expect(readAuthEnvironment({})).toEqual({

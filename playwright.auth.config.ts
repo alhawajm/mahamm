@@ -62,6 +62,7 @@ export default defineConfig({
       NODE_ENV: "development",
       AUTH_URL: baseURL,
       AUTH_TEST_MODE: "1",
+      AUTH_PERSONAL_INVITES: "1",
       AUTH_SECRET: randomBytes(32).toString("hex"),
       DATABASE_URL: databaseUrl,
       DIRECT_URL: databaseUrl,

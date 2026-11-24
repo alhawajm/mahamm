@@ -31,6 +31,7 @@ export default defineConfig({
       AUTH_URL: baseURL,
       AUTH_SECRET: randomBytes(32).toString("hex"),
       AUTH_TEST_MODE: "0",
+      AUTH_PERSONAL_INVITES: "0",
       AUTH_MICROSOFT_ENTRA_ID_ID: "",
       AUTH_MICROSOFT_ENTRA_ID_SECRET: "",
       AUTH_MICROSOFT_ENTRA_ID_ISSUER: "",

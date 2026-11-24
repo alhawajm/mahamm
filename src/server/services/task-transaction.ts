@@ -36,11 +36,25 @@ export async function taskTransaction<T>(
       });
     } catch (error) {
       if (error instanceof TaskError) throw error;
-      if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        if (error.code === "P2034" && attempt < 2) continue;
-        if (["P2034", "P2025", "P2002", "P2003"].includes(error.code))
-          throw new TaskError("CONFLICT");
+      const code =
+        error instanceof Prisma.PrismaClientKnownRequestError ? error.code : "";
+      // The PostgreSQL adapter can expose a commit conflict before Prisma assigns P2034.
+      const adapterCause =
+        error instanceof Error && error.name === "DriverAdapterError"
+          ? error.cause
+          : null;
+      if (
+        code === "P2034" ||
+        (adapterCause &&
+          typeof adapterCause === "object" &&
+          "kind" in adapterCause &&
+          adapterCause.kind === "TransactionWriteConflict")
+      ) {
+        if (attempt < 2) continue;
+        throw new TaskError("CONFLICT");
       }
+      if (["P2025", "P2002", "P2003"].includes(code))
+        throw new TaskError("CONFLICT");
       // Database diagnostics may contain task content. Expose only a stable code.
       throw new TaskError("UNAVAILABLE");
     }
