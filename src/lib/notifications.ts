@@ -1,8 +1,11 @@
 import { z } from "zod";
+import { dailyDigestAnchorId } from "./digest";
 import { declineReasonSchema } from "./inbox";
 import { taskDateSchema } from "./tasks";
 
 export const notificationActorHeader = "x-mahamm-notification-actor";
+export const dailyDigestNotificationHref = `/?digest=open#${dailyDigestAnchorId}`;
+export const dailyDigestNotificationKeyPrefix = "digest:in-app:";
 
 const notificationId = z.string().regex(/^[A-Za-z0-9_-]{1,150}$/);
 const instant = z.iso.datetime();
@@ -48,9 +51,15 @@ const notificationKindSchema = z.enum([
   "comment",
 ]);
 
-const notificationSchema = z
+const notificationDetails = {
+  id: notificationId,
+  createdAt: instant,
+  readAt: instant.nullable(),
+};
+
+const taskNotificationSchema = z
   .object({
-    id: notificationId,
+    ...notificationDetails,
     kind: notificationKindSchema,
     actor: z
       .union([
@@ -64,13 +73,23 @@ const notificationSchema = z
     href: z
       .string()
       .regex(/^\/(?:tasks\/[^/?#]+|inbox\?tab=(?:received|sent)&task=[^&#]+)$/),
-    createdAt: instant,
-    readAt: instant.nullable(),
     dueDate: taskDateSchema.nullable(),
     declineReason: declineReasonSchema.nullable(),
   })
   .strict();
-export type TaskNotification = z.infer<typeof notificationSchema>;
+export type TaskNotification = z.infer<typeof taskNotificationSchema>;
+
+const digestNotificationSchema = z.strictObject({
+  ...notificationDetails,
+  kind: z.literal("dailyDigest"),
+  href: z.literal(dailyDigestNotificationHref),
+});
+
+const notificationSchema = z.discriminatedUnion("kind", [
+  taskNotificationSchema,
+  digestNotificationSchema,
+]);
+export type NotificationFeedItem = z.infer<typeof notificationSchema>;
 
 export const notificationUnreadSchema = z
   .object({

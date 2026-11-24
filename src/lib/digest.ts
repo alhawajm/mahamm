@@ -1,4 +1,6 @@
+import { z } from "zod";
 import type { Role, Task } from "../generated/prisma/client";
+import { taskDateSchema, taskIdentifierSchema } from "./tasks";
 import {
   calendarDateFromStorage,
   calendarWeekday,
@@ -14,6 +16,24 @@ const sectionOrder = [
   "rollovers",
 ] as const;
 type DigestSectionKind = (typeof sectionOrder)[number];
+
+export const dailyDigestActorHeader = "x-mahamm-digest-actor";
+export const dailyDigestAnchorId = "daily-digest";
+export const dailyDigestToggleId = `${dailyDigestAnchorId}-toggle`;
+
+export const digestContentSchema = z.strictObject({
+  date: taskDateSchema,
+  sections: z.array(
+    z.strictObject({
+      kind: z.enum(sectionOrder),
+      count: z.number().int().positive(),
+      items: z.array(
+        z.strictObject({ id: taskIdentifierSchema, title: z.string() }),
+      ),
+    }),
+  ),
+  remainingCount: z.number().int().nonnegative(),
+});
 
 export type DigestItem = { id: string; title: string };
 export type DigestSection = {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BellOff } from "lucide-react";
+import { Bell, BellOff, CalendarDays } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
@@ -10,7 +10,11 @@ import { Avatar, Skeleton } from "../../components/ui/content";
 import { Button } from "../../components/ui/controls";
 import { Sheet } from "../../components/ui/overlays";
 import shellStyles from "../../components/shell/shell-navigation.module.css";
-import type { TaskNotification } from "../../lib/notifications";
+import { dailyDigestToggleId } from "../../lib/digest";
+import {
+  dailyDigestNotificationHref,
+  type NotificationFeedItem,
+} from "../../lib/notifications";
 import { BUSINESS_TZ, calendarDateToStorage } from "../../lib/time";
 import { useCapture } from "../capture/provider";
 import {
@@ -24,15 +28,16 @@ function NotificationItem({
   item,
   onOpen,
 }: {
-  item: TaskNotification;
-  onOpen: (item: TaskNotification) => void;
+  item: NotificationFeedItem;
+  onOpen: (item: NotificationFeedItem) => void;
 }) {
   const t = useTranslations("Notifications");
   const reasons = useTranslations("Inbox.reasons");
   const people = useTranslations("Projects");
   const format = useFormatter();
   const locale = useLocale();
-  const actor = item.actor;
+  const task = item.kind === "dailyDigest" ? null : item;
+  const actor = task?.actor;
   const name =
     actor === "FORMER_MEMBER"
       ? people("formerMember")
@@ -41,7 +46,7 @@ function NotificationItem({
         t("teamMember");
   const date = new Date(item.createdAt);
   const declineReason =
-    item.declineReason === "OTHER" ? null : item.declineReason;
+    task?.declineReason === "OTHER" ? null : task?.declineReason;
   return (
     <li>
       <Link
@@ -55,19 +60,24 @@ function NotificationItem({
         className={styles.item}
         data-unread={!item.readAt}
       >
-        <span className={styles.avatar} aria-hidden="true">
-          <Avatar name={name} />
+        <span
+          className={task ? styles.avatar : styles.digestIcon}
+          aria-hidden="true"
+        >
+          {task ? <Avatar name={name} /> : <CalendarDays size={16} />}
         </span>
         <div>
           <p className={styles.sentence}>
-            {t.rich(`activity.${item.kind}`, {
-              person: () => <bdi dir="auto">{name}</bdi>,
-              task: () => (
-                <strong>
-                  <bdi dir="auto">{item.taskTitle}</bdi>
-                </strong>
-              ),
-            })}
+            {task
+              ? t.rich(`activity.${task.kind}`, {
+                  person: () => <bdi dir="auto">{name}</bdi>,
+                  task: () => (
+                    <strong>
+                      <bdi dir="auto">{task.taskTitle}</bdi>
+                    </strong>
+                  ),
+                })
+              : t("dailyDigestReady")}
           </p>
           <div className={styles.meta}>
             <time dateTime={item.createdAt} dir="auto">
@@ -78,10 +88,10 @@ function NotificationItem({
                 numberingSystem: "latn",
               })}
             </time>
-            {item.dueDate && (
+            {task?.dueDate && (
               <span>
                 {t("due", {
-                  date: format.dateTime(calendarDateToStorage(item.dueDate), {
+                  date: format.dateTime(calendarDateToStorage(task.dueDate), {
                     dateStyle: "medium",
                     timeZone: "UTC",
                     numberingSystem: "latn",
@@ -153,7 +163,7 @@ function NotificationFeed({
   const today = pages.flatMap((page) => page.groups.today);
   const earlier = pages.flatMap((page) => page.groups.earlier);
   const unreadCount = pages[0].unreadCount;
-  function open(item: TaskNotification) {
+  function open(item: NotificationFeedItem) {
     if (!item.readAt) read.mark({ id: item.id });
     onNavigate(item.href);
   }
@@ -275,14 +285,19 @@ export function Notifications({ actorId }: { actorId: string }) {
         onCloseAutoFocus={(event) => {
           const href = destination.current;
           destination.current = null;
-          if (
-            !href ||
-            href === window.location.pathname + window.location.search
-          )
-            return;
-          // Let Inbox or Task Detail focus its destination after the dialog releases focus.
+          if (!href) return;
+          const current = window.location.pathname + window.location.search;
+          if (href === current) return;
+          // Let the destination focus its content after the dialog releases focus.
           event.preventDefault();
-          queueMicrotask(() => router.push(href, { scroll: false }));
+          queueMicrotask(() => {
+            const digest = href === dailyDigestNotificationHref;
+            if (digest && href === current + window.location.hash) {
+              document.getElementById(dailyDigestToggleId)?.focus();
+              return;
+            }
+            router.push(href, { scroll: digest });
+          });
         }}
         trigger={
           <Tooltip.Trigger asChild>

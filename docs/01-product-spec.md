@@ -88,7 +88,7 @@ This loop is the product. Every screen exists to serve one step of it.
 - Team view: who's working on what, right now
 - Weekly cycle (Sunday–Thursday) with rollover counter
 - Rules engine: reminders, overdue escalation, stale-task nudges, soft limit on tasks in progress
-- Notifications: in-app, Outlook email (morning digest + key events), phone push (installed web app)
+- Notifications: in-app updates and morning digest, phone push (installed web app)
 - Sunday weekly review screen
 - Management overview dashboard and personal stats
 - Weekly summary email for management (template-generated, no AI)

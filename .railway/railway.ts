@@ -93,10 +93,6 @@ export default defineRailway(() => {
       NODE_ENV: "production",
       DATABASE_URL: database.env.DATABASE_URL,
       AUTH_URL: origin,
-      GRAPH_TENANT_ID: preserve(),
-      GRAPH_CLIENT_ID: preserve(),
-      GRAPH_CLIENT_SECRET: preserve(),
-      MAIL_SENDER: preserve(),
     },
   });
   const backups = service("backups", {

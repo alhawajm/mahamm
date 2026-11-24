@@ -62,6 +62,7 @@ Shortcuts never fire while typing in a field. Shortcut letters are the same in A
 - **Layout (top to bottom):**
   1. Greeting + today's date (Gregorian, see decision D-05): "Good morning, Sara · Wednesday 28 October"
   2. **Plan your day** card (only if not planned yet; hides at 12:00)
+     - **Daily digest** is collapsed by default. Open it from My Day or from its notification to see new requests, reviews, overdue and due-today shared work, and Sunday rollovers. Links open in the focused Inbox or Task Detail. See D-79.
   3. **Waiting for your review** (only if any) — always first, unblocks others
   4. **Overdue** (danger heading, count) — each row with quick decision buttons
   5. **Today** — planned tasks and tasks due today, even when planning was skipped (D-70). In-progress work appears first with a subtle "Working on" highlight. A task already shown under Review or Overdue appears only there.
@@ -162,8 +163,8 @@ Shortcuts never fire while typing in a field. Shortcut letters are the same in A
 
 ## S15 · Settings
 - **Profile:** name (from Microsoft, read-only), avatar (from Microsoft), department tag.
-- **Preferences:** language, theme (System / Light / Dark), week start display (fixed Sunday), notifications (per type: push / email / off), quiet hours (default 19:00–07:00 and Fri–Sat), morning digest on/off and time (default 07:30).
-- **Admin only:** Users & roles (invite by Microsoft email, change role, deactivate), Departments, Public holidays (date + name, Bahrain defaults pre-filled each year by admin), Rule thresholds (stale days, escalation days, soft limit), Templates (event templates editor), System (send test email, test push, last job runs).
+- **Preferences:** language, theme (System / Light / Dark), week start display (fixed Sunday), notification preferences, quiet hours (default 19:00–07:00 and Fri–Sat), and reminder on/off and time for the in-app daily digest (default 07:30). The digest is always available on My Day.
+- **Admin only:** Users & roles (invite by Microsoft email, change role, deactivate), Departments, Public holidays (date + name, Bahrain defaults pre-filled each year by admin), Rule thresholds (stale days, escalation days, soft limit), Templates (event templates editor), System (test push, last job runs, test email when an optional sender is configured).
 
 ## S16 · Search (`Ctrl/⌘ K`)
 - Fuzzy search across tasks, projects, people; recent items when empty; actions too ("New project", "Go to Review"). Results show status icon and project. Arabic and English matched (normalize alef/yaa/taa marbuta variants).

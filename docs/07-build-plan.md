@@ -147,9 +147,9 @@ The [foundation review pack](phase-0-review.md) provides one simple preview, eig
 - `notify()` core with recipients/dedupe per `05` §7 for: REQUEST_RECEIVED, REQUEST_ANSWERED, BLOCKED, UNBLOCKED, REVIEW_REQUESTED, REVIEW_RESULT, TASK_DONE, MENTIONED, COMMENT; S14 panel; unread badge.
 - **Done when:** integration tests: correct recipients, never the actor, dedupe on retry, private-task safety.
 
-**P1-11 · Email & daily digest**
-- Graph mailer (`06` §6), bilingual responsive templates, `digest` job (working days, user time, skip if empty), Admin "Send test email".
-- **Done when:** digest content matches `05` §7.1 in both languages (snapshot tests of HTML); job idempotent (run twice → one email).
+**P1-11 · Daily digest in Mahamm**
+- Bilingual live digest on My Day. The `digest` job adds a tray reminder on Bahrain working days at each person's configured time if there's something to review (D-79).
+- **Done when:** digest content matches `05` §7.1 in both languages, links open the right requests and tasks, private work is absent from the digest, and repeated or concurrent ticks create one reminder per qualifying person per day. Verify the flow on the deployed app and scheduler.
 
 **P1-12 · Settings**
 - S15 profile, language, theme, notification prefs, quiet hours, digest time; admin: users & roles, departments.

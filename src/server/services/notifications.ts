@@ -3,9 +3,12 @@ import type { Prisma } from "../../generated/prisma/client";
 import type { Clock } from "../../lib/clock";
 import { declineReasonSchema } from "../../lib/inbox";
 import {
+  dailyDigestNotificationHref,
+  dailyDigestNotificationKeyPrefix,
   type MarkNotificationsRead,
   type NotificationCursor,
   type NotificationFeed,
+  type NotificationFeedItem,
   type TaskNotification,
 } from "../../lib/notifications";
 import { taskDateSchema } from "../../lib/tasks";
@@ -42,25 +45,39 @@ type Row = Prisma.NotificationGetPayload<{ select: typeof selection }>;
 function visibleNotifications(actor: Actor): Prisma.NotificationWhereInput {
   return {
     userId: actor.id,
-    type: { in: [...taskNotificationTypes] },
-    task: { is: visibleTasksWhere(actor) },
     OR: [
       {
-        type: "REQUEST_RECEIVED",
-        task: {
-          is: {
-            ownerId: actor.id,
-            OR: [
-              { acceptance: "ACCEPTED" },
-              { acceptance: "PENDING", status: "TODO" },
-            ],
-          },
-        },
+        type: "DAILY_DIGEST",
+        dedupeKey: { startsWith: dailyDigestNotificationKeyPrefix },
+        taskId: null,
+        projectId: null,
+        actorId: null,
+        emailedAt: null,
+        pushedAt: null,
+        data: { equals: {} },
       },
-      { type: "REQUEST_ANSWERED", task: { is: { requesterId: actor.id } } },
       {
-        type: { notIn: ["REQUEST_RECEIVED", "REQUEST_ANSWERED"] },
-        task: { is: { acceptance: "ACCEPTED" } },
+        type: { in: [...taskNotificationTypes] },
+        task: { is: visibleTasksWhere(actor) },
+        OR: [
+          {
+            type: "REQUEST_RECEIVED",
+            task: {
+              is: {
+                ownerId: actor.id,
+                OR: [
+                  { acceptance: "ACCEPTED" },
+                  { acceptance: "PENDING", status: "TODO" },
+                ],
+              },
+            },
+          },
+          { type: "REQUEST_ANSWERED", task: { is: { requesterId: actor.id } } },
+          {
+            type: { notIn: ["REQUEST_RECEIVED", "REQUEST_ANSWERED"] },
+            task: { is: { acceptance: "ACCEPTED" } },
+          },
+        ],
       },
     ],
   };
@@ -114,7 +131,18 @@ function notificationKind(
 function notificationDto(
   row: Row,
   visibleMergeTargets: ReadonlySet<string>,
-): TaskNotification | null {
+): NotificationFeedItem | null {
+  const details = {
+    id: row.id,
+    createdAt: row.createdAt.toISOString(),
+    readAt: row.readAt?.toISOString() ?? null,
+  };
+  if (row.type === "DAILY_DIGEST")
+    return {
+      ...details,
+      kind: "dailyDigest",
+      href: dailyDigestNotificationHref,
+    };
   if (!row.task) return null;
   const type = typeSchema.parse(row.type);
   const metadata = metadataSchema.safeParse(row.data).data;
@@ -134,7 +162,7 @@ function notificationDto(
   }
   const actor = row.actor;
   return {
-    id: row.id,
+    ...details,
     kind,
     actor:
       actor === null
@@ -144,8 +172,6 @@ function notificationDto(
           : "FORMER_MEMBER",
     taskTitle: task.title,
     href,
-    createdAt: row.createdAt.toISOString(),
-    readAt: row.readAt?.toISOString() ?? null,
     dueDate:
       kind === "requestAccepted" || kind === "verbalReceipt"
         ? (metadata?.dueDate ?? null)

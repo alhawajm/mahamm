@@ -60,7 +60,7 @@ Inside the jobs runtime, with its private environment already configured:
 pnpm jobs:tick
 ```
 
-The process inserts one successful `JobRun` per five-minute UTC bucket and exits. Its safe JSON result contains `job`, `runKey` and `recorded`. A retry in the same bucket returns `recorded:false` and leaves the original timestamps unchanged. A configured P1-11 mailer adds daily digest outcome counts. Other rule jobs remain in their scheduled milestones.
+The process inserts one successful heartbeat `JobRun` per five-minute UTC bucket and exits. Its safe JSON result contains `job`, `runKey` and `recorded`. A retry in the same bucket returns `recorded:false` and leaves the original timestamps unchanged. A real tick also checks scheduled in-app digests and logs aggregate outcomes. Other rule jobs remain in their scheduled milestones.
 
 For a controlled **local/test** simulation, select the isolated test database privately, then run:
 
@@ -92,13 +92,11 @@ https://web-production-ba935f0e.up.railway.app/api/auth/callback/microsoft-entra
 
 Set `AUTH_URL` to the matching HTTPS origin. Both production callback configuration and a real company sign-in were confirmed by the user on 11 November 2026. The restored snapshot independently contains one active, onboarded ADMIN. Keep future sign-in checks separate from fixtures; never retain codes, raw tokens, cookies or session payloads as evidence.
 
-## Outlook sender and daily digest
+## In-app daily digest
 
-1. In Microsoft 365, use the approved shared mailbox for Mahamm. Register a separate single-tenant Entra application named **Mahamm Mailer**. Identify its enterprise application service principal object ID.
-2. In Exchange Online, register that service principal and assign the **Application Mail.Send** role with a resource scope matching only the approved shared mailbox. Use `Test-ServicePrincipalAuthorization` to verify that mailbox is in scope and an unrelated mailbox is outside it. Organization-wide Microsoft Graph `Mail.Send` grants are additive and would bypass that mailbox limit. [Microsoft Exchange application RBAC](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac)
-3. Supply `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET`, and `MAIL_SENDER` through Railway's private service variables. Set `AUTH_URL` on jobs to the deployed HTTPS origin as well. Configure web first, then verify the sender through **Settings → Administration → System → Send test email**. The signed-in admin is the only recipient of that test. Graph's HTTP 202 confirms acceptance for processing. Check the admin's inbox for delivery. [Microsoft Graph sendMail](https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0)
-4. Configure jobs with the same sender only after the mailbox scope is verified. The five-minute job respects Bahrain working days, holidays, and each person's digest settings. `pnpm jobs:tick --now=...` records diagnostics with its simulated clock and does not dispatch mail.
-5. Review aggregate digest tick outcomes when diagnosing a send. An accepted digest records the corresponding `Notification.emailedAt`; a job with unknown acceptance or an unfinished claim can reflect an Outlook request in flight or a response that did not return. Check mailbox delivery before any manual recovery. Releasing an uncertain claim can send a duplicate.
+The five-minute job respects Bahrain working days, holidays, and each person's digest preferences. A qualifying recipient gets one **Daily digest** entry in the notification tray when there is work to review. It opens the live digest on My Day. An empty check records its outcome without creating a notification. Review the aggregate scheduler outcomes and `digest:in-app:{userId}:{date}` records when diagnosing reminders. `pnpm jobs:tick --now=...` records only the simulated heartbeat.
+
+The optional admin email test has its own Exchange sender configuration. If email is enabled separately, use a dedicated single-tenant app with an Exchange role scoped to the approved shared mailbox. Verify the allowed sender and an unrelated mailbox with `Test-ServicePrincipalAuthorization` before adding `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET`, and `MAIL_SENDER` to the web service. The daily digest works without those variables. [Microsoft Exchange application RBAC](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac)
 
 ## Encrypted backups and recovery
 

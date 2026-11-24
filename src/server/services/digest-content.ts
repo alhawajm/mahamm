@@ -37,56 +37,65 @@ export async function getDigestContent(
   clock: Clock,
 ): Promise<DigestContent> {
   const now = taskInstant(clock);
-  const today = todayInBusinessTz(now);
   return taskTransaction(database, async (transaction) => {
     const current = await taskActor(transaction, actor);
-    const rollovers =
-      calendarWeekday(today) === 0
-        ? await transaction.activity.findMany({
-            where: {
-              type: "ROLLED_OVER",
-              taskId: { not: null },
-              createdAt: {
-                gte: deadlineInstant(addCalendarDays(today, -2), "00:05"),
-                lte: now,
-              },
-            },
-            distinct: ["taskId"],
-            select: { taskId: true },
-          })
-        : [];
-    const rolledOver = new Set(
-      rollovers.flatMap(({ taskId }) => (taskId ? [taskId] : [])),
-    );
-
-    const candidates = await transaction.task.findMany({
-      where: {
-        isPrivate: false,
-        OR: [
-          receivingRequestsWhere(current),
-          {
-            AND: [
-              visibleTasksWhere(current),
-              {
-                acceptance: "ACCEPTED",
-                status: { in: ["TODO", "IN_PROGRESS", "IN_REVIEW"] },
-                OR: [
-                  { status: "IN_REVIEW", reviewerId: current.id },
-                  {
-                    ownerId: current.id,
-                    OR: [
-                      { dueDate: { lte: calendarDateToStorage(today) } },
-                      { id: { in: [...rolledOver] } },
-                    ],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      select,
-    });
-    return buildDigestContent(candidates, current.id, now, rolledOver);
+    return readDigestContent(transaction, current, now);
   });
+}
+
+/** Read against the same transaction that established the current recipient. */
+export async function readDigestContent(
+  transaction: Prisma.TransactionClient,
+  current: Actor,
+  now: Date,
+): Promise<DigestContent> {
+  const today = todayInBusinessTz(now);
+  const rollovers =
+    calendarWeekday(today) === 0
+      ? await transaction.activity.findMany({
+          where: {
+            type: "ROLLED_OVER",
+            taskId: { not: null },
+            createdAt: {
+              gte: deadlineInstant(addCalendarDays(today, -2), "00:05"),
+              lte: now,
+            },
+          },
+          distinct: ["taskId"],
+          select: { taskId: true },
+        })
+      : [];
+  const rolledOver = new Set(
+    rollovers.flatMap(({ taskId }) => (taskId ? [taskId] : [])),
+  );
+
+  const candidates = await transaction.task.findMany({
+    where: {
+      isPrivate: false,
+      OR: [
+        receivingRequestsWhere(current),
+        {
+          AND: [
+            visibleTasksWhere(current),
+            {
+              acceptance: "ACCEPTED",
+              status: { in: ["TODO", "IN_PROGRESS", "IN_REVIEW"] },
+              OR: [
+                { status: "IN_REVIEW", reviewerId: current.id },
+                {
+                  ownerId: current.id,
+                  OR: [
+                    { dueDate: { lte: calendarDateToStorage(today) } },
+                    { id: { in: [...rolledOver] } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    select,
+  });
+  return buildDigestContent(candidates, current.id, now, rolledOver);
 }

@@ -18,6 +18,7 @@ import {
 import { addCalendarDays, startOfWorkWeek } from "../../lib/time";
 import { useCapture } from "../capture/provider";
 import { DayPlanEntry } from "../day-plan/day-plan-entry";
+import { DailyDigest } from "./daily-digest";
 import {
   MyDayApiError,
   useMyDay,
@@ -464,6 +465,7 @@ export function MyDayScreen({
       <div className={styles.layout}>
         <div className={styles.work}>
           <DayPlanEntry day={day} heading={heading} empty={empty} />
+          <DailyDigest actorId={actorId} online={online} />
           {empty ? (
             <div className={styles.empty}>
               <EmptyState
