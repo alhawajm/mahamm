@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
+  memo,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -41,6 +42,7 @@ import { normalizeForMatch } from "../../lib/capture/normalize";
 import { calendarDateToStorage } from "../../lib/time";
 import { phoneCaptureTriggerId } from "./phone-startup";
 import { useCapture } from "./provider";
+import type { CaptureController } from "./types";
 import styles from "./composer.module.css";
 
 type Surface = "desktop" | "phone" | "plan";
@@ -337,20 +339,6 @@ function Composer({
         removable: true,
       });
   }
-  const requester = capture.details.requesterId ?? capture.actorId;
-  const requesterOptions: SelectOption[] = (capture.lookup?.users ?? []).map(
-    (person) => ({ value: person.id, label: name(person) }),
-  );
-  if (
-    capture.lookup &&
-    !requesterOptions.some((item) => item.value === requester)
-  )
-    requesterOptions.unshift({
-      value: requester,
-      label: t("unavailablePerson"),
-      disabled: true,
-    });
-
   return (
     <form
       ref={form}
@@ -620,61 +608,14 @@ function Composer({
           ))}
         </div>
       )}
-      <details id={`capture-details-${surface}`} className={styles.details}>
-        <summary>{t("details")}</summary>
-        <div className={styles.detailFields}>
-          <Field id={`capture-requester-${surface}`} label={t("requester")}>
-            <Select
-              id={`capture-requester-${surface}`}
-              value={capture.lookup ? requester : ""}
-              options={requesterOptions}
-              disabled={!capture.lookup}
-              placeholder={t(
-                capture.contextError ? "contextFailed" : "contextLoading",
-              )}
-              onValueChange={(requesterId) =>
-                capture.patchDetails({ requesterId })
-              }
-            />
-          </Field>
-          <Field id={`capture-description-${surface}`} label={t("description")}>
-            <Textarea
-              id={`capture-description-${surface}`}
-              value={capture.details.description}
-              onChange={(event) =>
-                capture.patchDetails({ description: event.target.value })
-              }
-            />
-          </Field>
-          <Field
-            id={`capture-checklist-${surface}`}
-            label={t("checklist")}
-            helper={t("checklistHelp")}
-          >
-            <Textarea
-              id={`capture-checklist-${surface}`}
-              value={capture.details.checklistText}
-              aria-describedby={fieldDescriptionId(
-                `capture-checklist-${surface}`,
-              )}
-              onChange={(event) =>
-                capture.patchDetails({ checklistText: event.target.value })
-              }
-            />
-          </Field>
-          <div>
-            <Checkbox
-              id={`capture-private-${surface}`}
-              checked={capture.details.isPrivate}
-              label={t("private")}
-              onCheckedChange={(checked) =>
-                capture.patchDetails({ isPrivate: checked === true })
-              }
-            />
-            <p className={styles.helper}>{t("privateHelp")}</p>
-          </div>
-        </div>
-      </details>
+      <CaptureDetailsFields
+        surface={surface}
+        actorId={capture.actorId}
+        lookup={capture.lookup}
+        contextError={capture.contextError}
+        details={capture.details}
+        patchDetails={capture.patchDetails}
+      />
       {showProblem && capture.problem && (
         <div id={problemId} className={styles.problem} role="alert">
           <p>{t(capture.problem)}</p>
@@ -723,6 +664,89 @@ function Composer({
     </form>
   );
 }
+
+const CaptureDetailsFields = memo(function CaptureDetailsFields({
+  surface,
+  actorId,
+  lookup,
+  contextError,
+  details,
+  patchDetails,
+}: Pick<
+  CaptureController,
+  "actorId" | "lookup" | "contextError" | "details" | "patchDetails"
+> & {
+  surface: Surface;
+}) {
+  const t = useTranslations("Capture");
+  const locale = useLocale();
+  const requester = details.requesterId ?? actorId;
+  const requesterOptions: SelectOption[] = (lookup?.users ?? []).map(
+    (person) => ({
+      value: person.id,
+      label: locale === "ar" ? person.nameAr || person.nameEn : person.nameEn,
+    }),
+  );
+  if (lookup && !requesterOptions.some((item) => item.value === requester))
+    requesterOptions.unshift({
+      value: requester,
+      label: t("unavailablePerson"),
+      disabled: true,
+    });
+  return (
+    <details id={`capture-details-${surface}`} className={styles.details}>
+      <summary>{t("details")}</summary>
+      <div className={styles.detailFields}>
+        <Field id={`capture-requester-${surface}`} label={t("requester")}>
+          <Select
+            id={`capture-requester-${surface}`}
+            value={lookup ? requester : ""}
+            options={requesterOptions}
+            disabled={!lookup}
+            placeholder={t(contextError ? "contextFailed" : "contextLoading")}
+            onValueChange={(requesterId) => patchDetails({ requesterId })}
+          />
+        </Field>
+        <Field id={`capture-description-${surface}`} label={t("description")}>
+          <Textarea
+            id={`capture-description-${surface}`}
+            value={details.description}
+            onChange={(event) =>
+              patchDetails({ description: event.target.value })
+            }
+          />
+        </Field>
+        <Field
+          id={`capture-checklist-${surface}`}
+          label={t("checklist")}
+          helper={t("checklistHelp")}
+        >
+          <Textarea
+            id={`capture-checklist-${surface}`}
+            value={details.checklistText}
+            aria-describedby={fieldDescriptionId(
+              `capture-checklist-${surface}`,
+            )}
+            onChange={(event) =>
+              patchDetails({ checklistText: event.target.value })
+            }
+          />
+        </Field>
+        <div>
+          <Checkbox
+            id={`capture-private-${surface}`}
+            checked={details.isPrivate}
+            label={t("private")}
+            onCheckedChange={(checked) =>
+              patchDetails({ isPrivate: checked === true })
+            }
+          />
+          <p className={styles.helper}>{t("privateHelp")}</p>
+        </div>
+      </div>
+    </details>
+  );
+});
 
 function focusWelcomeTarget(target: HTMLElement | null) {
   if (!target) return;

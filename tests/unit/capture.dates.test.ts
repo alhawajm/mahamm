@@ -177,6 +177,20 @@ describe("capture date expressions", () => {
     expect(dates("29 تشرين\tالأول")[0].value).toBe("2026-10-29");
   });
 
+  test("keeps the source order when two month names share a first word", () => {
+    const input = normalizeForMatch("٢٩ تشرين الأول، ١ تشرين الثاني و nov 3");
+    expect(
+      findDates(input, today).map(({ start, end, value }) => [
+        input.slice(start, end),
+        value,
+      ]),
+    ).toEqual([
+      ["29 تشرين الاول", "2026-10-29"],
+      ["1 تشرين الثاني", "2026-11-01"],
+      ["nov 3", "2026-11-03"],
+    ]);
+  });
+
   test.each([
     "29 oct 20266",
     "29 oct 26",

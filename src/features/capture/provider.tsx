@@ -257,12 +257,17 @@ export function CaptureProvider({
     setDraft(next);
     setProblem(null);
   }
-  function updateDetails(next: CaptureDetails) {
+  const updateDetails = useCallback((next: CaptureDetails) => {
     revision.current++;
     detailsRef.current = next;
     setDetails(next);
     setProblem(null);
-  }
+  }, []);
+  const patchDetails = useCallback(
+    (patch: Partial<CaptureDetails>) =>
+      updateDetails({ ...detailsRef.current, ...patch }),
+    [updateDetails],
+  );
   async function refresh() {
     void client.invalidateQueries({ queryKey: inboxKey(actorId) });
     void client.invalidateQueries({ queryKey: myDayKey(actorId) });
@@ -546,8 +551,7 @@ export function CaptureProvider({
         focusVersion,
         editInput: (input) =>
           updateDraft(editCaptureDraft(draftRef.current, input)),
-        patchDetails: (patch) =>
-          updateDetails({ ...detailsRef.current, ...patch }),
+        patchDetails,
         chooseReference: (kind, id, appendSpace = false) => {
           if (!context) return;
           let next = draftRef.current;

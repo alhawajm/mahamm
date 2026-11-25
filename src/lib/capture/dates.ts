@@ -16,24 +16,39 @@ import type { CaptureExpression } from "./types";
 type DateRule = {
   pattern: RegExp;
   resolve: (match: RegExpExecArray, today: string) => string | undefined;
+  words?: readonly string[];
+  digits?: true;
 };
 
 const boundaryStart = "(?<![\\p{L}\\p{M}\\p{N}_@#/-])";
 const boundaryEnd = "(?![\\p{L}\\p{M}\\p{N}_/-])";
 const pattern = (source: string) =>
   new RegExp(`${boundaryStart}(?:${source})${boundaryEnd}`, "gu");
+const wordTokens = /[\p{L}\p{M}]+/gu;
+function firstWords(aliases: readonly string[]): string[] | undefined {
+  const words: string[] = [];
+  for (const alias of aliases) {
+    const first = normalizeForMatch(alias).match(wordTokens)?.[0];
+    if (!first) return undefined;
+    words.push(first);
+  }
+  return words;
+}
+const phrase = (
+  aliases: readonly string[],
+  resolve: DateRule["resolve"],
+): DateRule => ({
+  pattern: pattern(wordAlternatives(aliases)),
+  resolve,
+  words: firstWords(aliases),
+});
 const weekdayMap = new Map(
   weekdayWords.flatMap((words, day) =>
     words.map((word) => [normalizeForMatch(word), day] as const),
   ),
 );
-const monthMap = new Map(
-  monthWords.flatMap((words, month) =>
-    words.map((word) => [normalizeForMatch(word), month + 1] as const),
-  ),
-);
 const weekdays = wordAlternatives(weekdayWords.flat());
-const months = wordAlternatives(monthWords.flat());
+const weekdayCues = firstWords(weekdayWords.flat());
 
 function nextSunday(today: string): string {
   return addCalendarDays(today, 7 - calendarWeekday(today));
@@ -86,33 +101,36 @@ function namedDate(
   return explicitDate(
     day,
     month,
-    match[3] === undefined ? undefined : Number(match[3]),
+    match[2] === undefined ? undefined : Number(match[2]),
     today,
   );
 }
 
+const namedMonthRules = monthWords.flatMap((aliases, index): DateRule[] => {
+  const month = index + 1;
+  const words = firstWords(aliases);
+  const names = wordAlternatives(aliases);
+  const forms = [`(\\d{1,2})\\s+(?:${names})`, `(?:${names})\\s+(\\d{1,2})`];
+  return forms.map((form) => ({
+    digits: true,
+    words,
+    pattern: pattern(`${form}(?:\\s+(\\d{4}))?`),
+    resolve: (match, today) => namedDate(match, Number(match[1]), month, today),
+  }));
+});
+
 const rules: DateRule[] = [
+  phrase(relativeDateWords.afterTomorrow, (_match, today) =>
+    addCalendarDays(today, 2),
+  ),
+  phrase(relativeDateWords.today, (_match, today) => today),
+  phrase(relativeDateWords.tomorrow, (_match, today) =>
+    addCalendarDays(today, 1),
+  ),
+  phrase(relativeDateWords.endOfWeek, (_match, today) => endOfWorkWeek(today)),
+  phrase(relativeDateWords.nextWeek, (_match, today) => nextSunday(today)),
   {
-    pattern: pattern(wordAlternatives(relativeDateWords.afterTomorrow)),
-    resolve: (_match, today) => addCalendarDays(today, 2),
-  },
-  {
-    pattern: pattern(wordAlternatives(relativeDateWords.today)),
-    resolve: (_match, today) => today,
-  },
-  {
-    pattern: pattern(wordAlternatives(relativeDateWords.tomorrow)),
-    resolve: (_match, today) => addCalendarDays(today, 1),
-  },
-  {
-    pattern: pattern(wordAlternatives(relativeDateWords.endOfWeek)),
-    resolve: (_match, today) => endOfWorkWeek(today),
-  },
-  {
-    pattern: pattern(wordAlternatives(relativeDateWords.nextWeek)),
-    resolve: (_match, today) => nextSunday(today),
-  },
-  {
+    words: weekdayCues,
     pattern: pattern(
       `(?:next\\s+(${weekdays})|(?:يوم\\s+)?(${weekdays})\\s+(?:الجاي|القادم))`,
     ),
@@ -123,6 +141,7 @@ const rules: DateRule[] = [
       ),
   },
   {
+    words: weekdayCues,
     pattern: pattern(`(?:يوم\\s+)?(${weekdays})`),
     resolve: (match, today) =>
       addCalendarDays(
@@ -131,6 +150,8 @@ const rules: DateRule[] = [
       ),
   },
   {
+    digits: true,
+    words: ["in"],
     pattern: pattern("in\\s+(\\d+)\\s*(days?|d|weeks?|w)"),
     resolve: (match, today) =>
       addCalendarDays(
@@ -139,6 +160,8 @@ const rules: DateRule[] = [
       ),
   },
   {
+    digits: true,
+    words: ["بعد"],
     pattern: pattern("بعد\\s+(\\d+)\\s+(ايام|يوم|اسابيع|اسبوع)"),
     resolve: (match, today) =>
       addCalendarDays(
@@ -146,15 +169,10 @@ const rules: DateRule[] = [
         Number(match[1]) * (match[2].startsWith("اس") ? 7 : 1),
       ),
   },
+  phrase(["بعد يومين"], (_match, today) => addCalendarDays(today, 2)),
+  phrase(["بعد اسبوعين"], (_match, today) => addCalendarDays(today, 14)),
   {
-    pattern: pattern("بعد\\s+يومين"),
-    resolve: (_match, today) => addCalendarDays(today, 2),
-  },
-  {
-    pattern: pattern("بعد\\s+اسبوعين"),
-    resolve: (_match, today) => addCalendarDays(today, 14),
-  },
-  {
+    digits: true,
     pattern: pattern("(?<!\\d\\.)(\\d{1,2})([/\\-])(\\d{1,2})(?:\\2(\\d{4}))?"),
     resolve: (match, today) =>
       explicitDate(
@@ -164,33 +182,20 @@ const rules: DateRule[] = [
         today,
       ),
   },
-  {
-    pattern: pattern(`(\\d{1,2})\\s+(${months})(?:\\s+(\\d{4}))?`),
-    resolve: (match, today) =>
-      namedDate(
-        match,
-        Number(match[1]),
-        monthMap.get(match[2].replace(/\s+/g, " "))!,
-        today,
-      ),
-  },
-  {
-    pattern: pattern(`(${months})\\s+(\\d{1,2})(?:\\s+(\\d{4}))?`),
-    resolve: (match, today) =>
-      namedDate(
-        match,
-        Number(match[2]),
-        monthMap.get(match[1].replace(/\s+/g, " "))!,
-        today,
-      ),
-  },
+  ...namedMonthRules,
 ];
 
 /** All nonoverlapping valid dates, longest first at a shared start, in source order. */
 export function findDates(text: string, today: string): CaptureExpression[] {
   calendarWeekday(today); // Reject an invalid context even when there is no date.
+  // Only run grammars whose required words or digits can occur in this text.
+  // The actual matching boundaries and precedence are still decided by the rules.
+  const words = new Set(text.match(wordTokens));
+  const hasDigits = /\d/u.test(text);
   const matches: CaptureExpression[] = [];
   for (const rule of rules) {
+    if (rule.digits && !hasDigits) continue;
+    if (rule.words && !rule.words.some((word) => words.has(word))) continue;
     rule.pattern.lastIndex = 0;
     for (const match of text.matchAll(rule.pattern)) {
       try {
