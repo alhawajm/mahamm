@@ -103,6 +103,7 @@ Every product or technical decision that shapes the build. When something change
 | D-84 | 2026-11-24 | **Keep the first phone capture press during startup.** | The Add task button shows a pending state and opens the existing sheet when it can accept input. A startup trace showed a visible button receiving taps before React could handle them. The pending press belongs to its original button and clears if the user leaves or cancels. | Active |
 | D-85 | 2026-11-25 | **Expose the full date and task count as accessible calendar text.** | The My Day week strip keeps the compact weekday labels and dots. The document audit identified name attributes on date elements, so the full localized date and count are supplied as text within each date. | Active |
 | D-86 | 2026-11-25 | **Keep My Day date and count text consistent during startup.** | Use explicit Arabic count interpolation to follow D-05 and keep the English full-date weekday separator consistent. Node and WebKit had selected different default numerals and separators. | Active |
+| D-87 | 2026-11-25 | **Mohamed Al Hawaj will maintain Mahamm during the tech pilot.** | Mohamed confirmed responsibility for day-to-day maintenance. | Active |
 
 ## Open questions (current defaults in brackets)
 
@@ -114,7 +115,7 @@ Every product or technical decision that shapes the build. When something change
 | Q-04 | Official public holidays for 2026–2027? | Admin | Admin enters them before Phase 2 |
 | Q-05 | Arabic display names for each team member? | Each person | Ask at onboarding (Settings › Profile) |
 | Q-06 | Custom domain? | Mohamed | Suggest `tasks.raedat.bh`; Railway subdomain until set up |
-| Q-07 | Named developer for day-to-day maintenance? | Mohamed | Required before Phase 1 rollout |
+| Q-07 | ~~Named developer for day-to-day maintenance?~~ Resolved by D-87. | Mohamed | Mohamed Al Hawaj during the tech pilot |
 | Q-08 | ~~Does the Chairman prefer requests to skip the inbox?~~ Resolved by delegated rule D-40. | Mohamed | Ordinary capture uses Inbox; managers/executives/admins may explicitly assign directly. |
 | Q-09 | Does Raedat own a Gotham **web** font license? License status remains unknown; app font choice confirmed separately in D-23. | Mohamed / brand designer | Original default: Montserrat until confirmed; user has now selected Montserrat for the app. |
 | Q-10 | Master logo files (SVG/AI) from the brand designer? | Mohamed | SVGs extracted from the PDF guide in `design/brand/` |

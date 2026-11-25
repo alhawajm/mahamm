@@ -17,6 +17,8 @@ If a pilot teammate needs to join with a personal email address, a verified Raed
 
 Use Mahamm for the team’s real work each workday of the two-week pilot. Start in **My Day** and **Inbox**. At the end of the day, update any task whose status or deadline changed. Keep a short list of places where staff got stuck and review the recurring issues together.
 
+**Pilot maintainer.** Mohamed Al Hawaj handles day-to-day maintenance during the tech pilot.
+
 ## Staff quick start in English
 
 1. **Sign in.** Choose **Sign in with Microsoft** and use your Raedat work account. Follow the welcome steps if they appear. [Open Mahamm](https://web-production-ba935f0e.up.railway.app/)
