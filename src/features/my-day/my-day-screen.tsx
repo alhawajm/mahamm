@@ -164,7 +164,6 @@ export function MyDayScreen({
   const allTasks = (
     <Link href="/my-tasks" prefetch={false} className={styles.allTasksLink}>
       {tasksText("title")}
-      <DirectionalIcon name="arrow-right" size={16} />
     </Link>
   );
 
@@ -453,20 +452,18 @@ export function MyDayScreen({
   return (
     <div data-my-day="" className={styles.day}>
       <header className={styles.header}>
-        <div className={styles.headerTitle}>
-          <h1 ref={heading} tabIndex={-1}>
-            {t.rich("greeting", {
-              name: () => <bdi dir="auto">{firstName}</bdi>,
-            })}
-          </h1>
-          <time dateTime={day.today}>
-            {formatDate(day.today, locale, {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-            })}
-          </time>
-        </div>
+        <h1 ref={heading} tabIndex={-1}>
+          {t.rich("greeting", {
+            name: () => <bdi dir="auto">{firstName}</bdi>,
+          })}
+        </h1>
+        <time dateTime={day.today}>
+          {formatDate(day.today, locale, {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+          })}
+        </time>
         {allTasks}
       </header>
       {!online && (

@@ -21,9 +21,18 @@ function TaskPreview({ task }: { task: MyTaskListItem }) {
   const projects = useTranslations("Projects");
   const locale = useLocale();
   const format = useFormatter();
-  const titleId = `my-task-title-${task.id}`;
   const metadataId = `my-task-metadata-${task.id}`;
+  const reasonId = `my-task-reason-${task.id}`;
+  const noteId = `my-task-note-${task.id}`;
   const { dueDate, dueTime, latestNote } = task;
+  const reason = task.isBlocked ? task.blockedReason : null;
+  const descriptions = [
+    metadataId,
+    reason ? reasonId : null,
+    latestNote ? noteId : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
   const due = dueDate && (
     <time dateTime={dueDate}>
       {formatDate(dueDate, locale, {
@@ -40,76 +49,73 @@ function TaskPreview({ task }: { task: MyTaskListItem }) {
       <Link
         href={`/tasks/${encodeURIComponent(task.id)}`}
         prefetch={false}
-        aria-labelledby={titleId}
-        aria-describedby={metadataId}
+        aria-describedby={descriptions}
         data-task-open=""
         className={styles.taskLink}
       >
-        <bdi id={titleId} dir="auto" className={styles.title}>
-          {task.title}
-        </bdi>
-        <div id={metadataId} className={styles.metadata}>
-          {due && (
-            <span className={styles.detail}>
-              <CalendarDays size={16} strokeWidth={1.75} aria-hidden="true" />
-              <span>
-                {dueTime
-                  ? t.rich("dueWithTime", {
-                      date: () => due,
-                      time: () => (
-                        <time dateTime={dueTime} dir="ltr">
-                          {dueTime}
-                        </time>
-                      ),
-                    })
-                  : t.rich("due", { date: () => due })}
-              </span>
-            </span>
-          )}
-          {task.project && <bdi dir="auto">{task.project.name}</bdi>}
-          {task.isPrivate && (
-            <span className={styles.detail}>
-              <LockKeyhole size={16} strokeWidth={1.75} aria-hidden="true" />
-              {detail("private")}
-            </span>
-          )}
-          {task.isBlocked && (
-            <span className={styles.blocked}>{detail("blocked")}</span>
-          )}
-        </div>
-        {task.isBlocked && task.blockedReason && (
-          <p dir="auto" className={styles.reason}>
-            {task.blockedReason}
-          </p>
-        )}
-        {latestNote && author && (
-          <figure className={styles.note}>
-            <figcaption className={styles.noteMeta}>
-              <span className={styles.noteLabel}>{t("latestNote")}</span>
-              <bdi dir="auto">
-                {author.active
-                  ? locale === "ar"
-                    ? author.nameAr || author.nameEn
-                    : author.nameEn
-                  : projects("formerMember")}
-              </bdi>
-              <time dateTime={latestNote.createdAt}>
-                {format.dateTime(new Date(latestNote.createdAt), {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                  calendar: "gregory",
-                  numberingSystem: "latn",
-                  timeZone: BUSINESS_TZ,
-                })}
-              </time>
-            </figcaption>
-            <blockquote dir="auto" className={styles.noteBody}>
-              {latestNote.body}
-            </blockquote>
-          </figure>
-        )}
+        <bdi dir="auto">{task.title}</bdi>
       </Link>
+      <div id={metadataId} className={styles.metadata}>
+        {due && (
+          <span className={styles.detail}>
+            <CalendarDays size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span>
+              {dueTime
+                ? t.rich("dueWithTime", {
+                    date: () => due,
+                    time: () => (
+                      <time dateTime={dueTime} dir="ltr">
+                        {dueTime}
+                      </time>
+                    ),
+                  })
+                : t.rich("due", { date: () => due })}
+            </span>
+          </span>
+        )}
+        {task.project && <bdi dir="auto">{task.project.name}</bdi>}
+        {task.isPrivate && (
+          <span className={styles.detail}>
+            <LockKeyhole size={16} strokeWidth={1.75} aria-hidden="true" />
+            {detail("private")}
+          </span>
+        )}
+        {task.isBlocked && (
+          <span className={styles.blocked}>{detail("blocked")}</span>
+        )}
+      </div>
+      {reason && (
+        <p id={reasonId} dir="auto" className={styles.reason}>
+          {reason}
+        </p>
+      )}
+      {latestNote && author && (
+        <figure id={noteId} className={styles.note}>
+          <figcaption className={styles.noteMeta}>
+            <span className={styles.noteLabel}>{t("latestNote")}</span>
+            <bdi dir="auto">
+              {author.active
+                ? locale === "ar"
+                  ? author.nameAr || author.nameEn
+                  : author.nameEn
+                : projects("formerMember")}
+            </bdi>
+            <time dateTime={latestNote.createdAt}>
+              {format.dateTime(new Date(latestNote.createdAt), {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+                calendar: "gregory",
+                numberingSystem: "latn",
+                timeZone: BUSINESS_TZ,
+              })}
+            </time>
+          </figcaption>
+          <blockquote dir="auto" className={styles.noteBody}>
+            {latestNote.body}
+          </blockquote>
+        </figure>
+      )}
     </li>
   );
 }
@@ -151,13 +157,18 @@ function Stages({ tasks }: { tasks: readonly MyTaskListItem[] }) {
     DROPPED: [],
   };
   for (const task of tasks) byStage[task.status].push(task);
+  const hasOpenTasks = openStages.some((stage) => byStage[stage].length > 0);
   const closedCount = byStage.DONE.length + byStage.DROPPED.length;
 
   return (
     <div className={styles.stages}>
-      {openStages.map((stage) => (
-        <TaskStage key={stage} stage={stage} tasks={byStage[stage]} />
-      ))}
+      {hasOpenTasks && (
+        <div className={styles.openStages}>
+          {openStages.map((stage) => (
+            <TaskStage key={stage} stage={stage} tasks={byStage[stage]} />
+          ))}
+        </div>
+      )}
       {closedCount > 0 && (
         <details className={styles.closed}>
           <summary className={styles.closedSummary}>

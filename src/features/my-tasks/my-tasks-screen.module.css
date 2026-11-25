@@ -28,6 +28,7 @@
 }
 
 .stages,
+.openStages,
 .closedStages {
   display: grid;
   gap: var(--space-6);
@@ -59,9 +60,15 @@
 }
 
 .item {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
   min-inline-size: 0;
+  min-block-size: var(--touch-min);
+  padding: var(--space-3);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
+  overflow-wrap: anywhere;
 }
 
 .item + .item {
@@ -79,36 +86,37 @@
 }
 
 .taskLink {
-  position: relative;
-  display: grid;
-  gap: var(--space-1);
-  min-block-size: calc(var(--touch-min) + var(--space-3));
-  padding: var(--space-3);
+  justify-self: start;
   border-radius: inherit;
-  color: var(--color-text);
+  color: var(--color-primary);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
   text-decoration: none;
-  overflow-wrap: anywhere;
 }
 
-.taskLink:hover {
+.taskLink::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+
+.item:hover {
   background: var(--color-surface-2);
 }
 
-.taskLink:focus-visible,
+.taskLink:focus-visible {
+  outline: none;
+}
+
+.taskLink:focus-visible::after,
 .closedSummary:focus-visible {
   z-index: 1;
   outline: 2px solid var(--color-focus);
   outline-offset: calc(var(--space-1) / 2);
 }
 
-.title {
-  justify-self: start;
-  color: var(--color-primary);
-  font-size: var(--text-base);
-  font-weight: var(--weight-medium);
-}
-
-.taskLink:hover .title {
+.taskLink:hover {
   text-decoration: underline;
 }
 
@@ -219,11 +227,17 @@
 }
 
 @media (min-width: 64rem) {
+  .openStages,
+  .closedStages {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    align-items: start;
+  }
+
   .header h1 {
     font-size: var(--text-xl);
   }
 
-  .taskLink {
+  .item {
     padding-inline: var(--space-4);
   }
 }
