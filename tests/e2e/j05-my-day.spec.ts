@@ -1358,6 +1358,18 @@ test.describe("J5 My Day", () => {
             await expect(
               glance.getByText(inbox.title, { exact: true }),
             ).toBeVisible();
+            const current = glance.locator(`time[datetime="${fixedToday}"]`);
+            await expect(current).toHaveAttribute("aria-current", "date");
+            const fullDate = new Intl.DateTimeFormat(
+              locale === "ar" ? "ar-BH" : "en-GB",
+              {
+                dateStyle: "full",
+                calendar: "gregory",
+                numberingSystem: "latn",
+                timeZone: "UTC",
+              },
+            ).format(calendarDateToStorage(fixedToday));
+            await expect.poll(() => current.ariaSnapshot()).toContain(fullDate);
           } else await expect(glance).toBeHidden();
           const order = [
             "review",
