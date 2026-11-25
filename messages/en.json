@@ -843,7 +843,21 @@
       "rollovers": "Rolled over this week"
     }
   },
+  "MyTasks": {
+    "closed": "Closed tasks ({count})",
+    "emptyTitle": "No tasks yet",
+    "emptyDescription": "When you add or accept a task, it appears here.",
+    "loading": "Loading your tasks",
+    "unavailable": "Couldn’t load your tasks.",
+    "offline": "You’re offline. Reconnect to see your tasks.",
+    "retry": "Try again",
+    "due": "Due <date></date>",
+    "dueWithTime": "Due <date></date> at <time></time>",
+    "latestNote": "Latest note"
+  },
   "MyDay": {
+    "title": "My Day",
+    "allTasks": "All my tasks",
     "greeting": "Hello, <name></name>",
     "review": "Waiting for your review",
     "overdue": "Overdue",

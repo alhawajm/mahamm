@@ -104,6 +104,7 @@ Every product or technical decision that shapes the build. When something change
 | D-85 | 2026-11-25 | **Expose the full date and task count as accessible calendar text.** | The My Day week strip keeps the compact weekday labels and dots. The document audit identified name attributes on date elements, so the full localized date and count are supplied as text within each date. | Active |
 | D-86 | 2026-11-25 | **Keep My Day date and count text consistent during startup.** | Use explicit Arabic count interpolation to follow D-05 and keep the English full-date weekday separator consistent. Node and WebKit had selected different default numerals and separators. | Active |
 | D-87 | 2026-11-25 | **Mohamed Al Hawaj will maintain Mahamm during the tech pilot.** | Mohamed confirmed responsibility for day-to-day maintenance. | Active |
+| D-88 | 2026-11-25 | **Give each person an All my tasks view.** | Pilot feedback identified future tasks that were hard to find from My Day. List accepted work owned by the signed-in person across all dates, grouped by stage, with due dates and the latest visible Task Detail comment. Closed tasks are available in a disclosure. | Active |
 
 ## Open questions (current defaults in brackets)
 
@@ -125,4 +126,4 @@ Every product or technical decision that shapes the build. When something change
 
 | Date | From | Feedback | Action / decision |
 |---|---|---|---|
-| | | | |
+| 2026-11-25 | Mohamed | A task due in January is hard to find from My Day. Staff need a view of their tasks, stages, and latest notes. | D-88 adds All my tasks from My Day. |

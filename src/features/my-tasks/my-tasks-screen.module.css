@@ -1,0 +1,243 @@
+.page {
+  max-inline-size: 60rem;
+  min-inline-size: 0;
+  margin-inline: auto;
+}
+
+.header {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-end: var(--space-6);
+}
+
+.header h1 {
+  margin: 0;
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+
+.back {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--touch-min);
+  color: var(--color-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.stages,
+.openStages,
+.closedStages {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.stage,
+.closed {
+  min-inline-size: 0;
+}
+
+.stageHeading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  margin-block-end: var(--space-2);
+  font-size: var(--text-md);
+}
+
+.stageHeading > span {
+  display: inline-flex;
+}
+
+.tasks {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  min-block-size: var(--touch-min);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+.item + .item {
+  border-block-start: 0;
+}
+
+.item:first-child {
+  border-start-start-radius: var(--radius-lg);
+  border-start-end-radius: var(--radius-lg);
+}
+
+.item:last-child {
+  border-end-start-radius: var(--radius-lg);
+  border-end-end-radius: var(--radius-lg);
+}
+
+.taskLink {
+  justify-self: start;
+  border-radius: inherit;
+  color: var(--color-primary);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.taskLink::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+
+.item:hover {
+  background: var(--color-surface-2);
+}
+
+.taskLink:focus-visible {
+  outline: none;
+}
+
+.taskLink:focus-visible::after,
+.closedSummary:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--color-focus);
+  outline-offset: calc(var(--space-1) / 2);
+}
+
+.taskLink:hover {
+  text-decoration: underline;
+}
+
+.metadata,
+.noteMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.metadata:empty {
+  display: none;
+}
+
+.detail {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.detail svg {
+  flex: none;
+}
+
+.blocked {
+  color: var(--color-danger);
+  font-weight: var(--weight-medium);
+}
+
+.reason,
+.note,
+.noteBody {
+  margin: 0;
+}
+
+.reason,
+.noteBody {
+  font-size: var(--text-sm);
+  text-align: start;
+}
+
+.note {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-start: var(--space-1);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.noteMeta {
+  font-size: var(--text-xs);
+}
+
+.noteLabel {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+.closedSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-block-size: var(--touch-min);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  list-style: none;
+  cursor: pointer;
+}
+
+.closedSummary::-webkit-details-marker {
+  display: none;
+}
+
+.closed[open] > .closedSummary svg {
+  rotate: 180deg;
+}
+
+.closedStages {
+  padding-block-start: var(--space-4);
+}
+
+.message,
+.empty {
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.message {
+  padding: var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.message p {
+  margin: 0;
+  margin-block-end: var(--space-2);
+  color: var(--color-danger);
+}
+
+@media (min-width: 64rem) {
+  .openStages,
+  .closedStages {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    align-items: start;
+  }
+
+  .header h1 {
+    font-size: var(--text-xl);
+  }
+
+  .item {
+    padding-inline: var(--space-4);
+  }
+}

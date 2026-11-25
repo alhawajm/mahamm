@@ -843,7 +843,21 @@
       "rollovers": "مهام مرحّلة هذا الأسبوع"
     }
   },
+  "MyTasks": {
+    "closed": "المهام المغلقة ({count})",
+    "emptyTitle": "لا توجد مهام بعد",
+    "emptyDescription": "عندما تضيف مهمة أو تقبلها، ستظهر هنا.",
+    "loading": "جارٍ تحميل مهامك",
+    "unavailable": "تعذّر تحميل مهامك.",
+    "offline": "أنت غير متصل بالإنترنت. أعد الاتصال لعرض مهامك.",
+    "retry": "حاول مرة أخرى",
+    "due": "التسليم <date></date>",
+    "dueWithTime": "التسليم <date></date> الساعة <time></time>",
+    "latestNote": "آخر ملاحظة"
+  },
   "MyDay": {
+    "title": "يومي",
+    "allTasks": "جميع مهامي",
     "greeting": "مرحبًا، <name></name>",
     "review": "بانتظار مراجعتك",
     "overdue": "متأخرة",

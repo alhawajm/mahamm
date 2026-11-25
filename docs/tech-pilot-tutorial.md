@@ -26,6 +26,7 @@ Use Mahamm for the team’s real work each workday of the two-week pilot. Start 
 3. **Accept a request.** Open **Inbox**. Select **Accept**, check or change the date, and select **Confirm date**. Look in **My Day** for accepted work due this week.
 4. **Choose today’s work.** Check **Overdue** and **Today** in **My Day**. If you open **Plan your day**, review any overdue items, pick today’s tasks, and select **Start my day**. Choosing **Today** for an overdue task adds it to your plan and keeps its original deadline. Work due today appears even if you skip planning.
 5. **Keep the status current.** Open the task and use **Change task status**. Select **Start** when you begin. Choose **Mark blocked** and add a short reason if you need something to move forward. Choose **Unblock** when you can continue. Select **Mark done** when the work is finished, or **Send for review** and choose a reviewer if it needs approval. The reviewer can **Approve** or **Return with changes**.
+6. **Find future work.** From **My Day**, select **All my tasks** to see your work by stage with due dates and the latest notes. Open a task to read the full note or add an update. Expand **Closed tasks** to see past work.
 
 **Need help?** At the bottom of **Settings**, select **Report a problem**. On your phone, find **Settings** under **More**. Your email app opens a draft to the administrator. Write which screen you were on, what you tried, and what happened, then send it.
 
@@ -36,5 +37,6 @@ Use Mahamm for the team’s real work each workday of the two-week pilot. Start 
 3. **اقبل طلبًا.** افتح **الوارد** واختر **قبول**. راجع موعد التسليم أو غيّره، ثم اختر **تأكيد التاريخ**. تجد المهام المقبولة المستحقة هذا الأسبوع في **يومي**.
 4. **اختر عمل اليوم.** راجع قسمي **متأخرة** و**اليوم** في **يومي**. إذا فتحت **خطّط ليومك**، راجع المهام المتأخرة، واختر مهام اليوم، ثم اضغط **ابدأ يومي**. عند اختيار **اليوم** لمهمة متأخرة، تُضاف إلى خطتك مع الاحتفاظ بموعدها الأصلي. تظهر المهام المستحقة اليوم حتى لو تخطّيت التخطيط.
 5. **حدّث حالة المهمة.** افتح المهمة واستخدم **تغيير حالة المهمة**. اختر **بدء** عند البدء بالعمل. إذا تعذّر عليك المتابعة، اختر **تحديدها كمتوقفة** واكتب السبب باختصار. اختر **إزالة حالة التوقف** عندما تتمكن من المتابعة. اختر **إنهاء المهمة** عند إنجازها، أو **إرسال للمراجعة** وحدّد المراجع إذا كان العمل يحتاج إلى اعتماد. يمكن للمراجع اختيار **اعتماد** أو **إعادة للتعديل**.
+6. **اعثر على المهام القادمة.** من **يومي**، اختر **جميع مهامي** لعرض مهامك بحسب المرحلة مع مواعيد التسليم وآخر الملاحظات. افتح المهمة لقراءة الملاحظة كاملة أو لإضافة تحديث. افتح **المهام المغلقة** لعرض العمل السابق.
 
 **تحتاج إلى مساعدة؟** في أسفل **الإعدادات**، اختر **الإبلاغ عن مشكلة**. على الهاتف، تجد **الإعدادات** ضمن **المزيد**. يفتح تطبيق البريد مسودةً موجّهة إلى مسؤول مهام. اذكر الشاشة التي كنت تستخدمها، وما حاولت فعله، وما حدث، ثم أرسل الرسالة.

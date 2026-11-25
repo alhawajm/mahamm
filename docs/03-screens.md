@@ -75,6 +75,7 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
 - **Opening a task:** the title opens Task Detail and preserves the list behind the desktop panel. Phones show a full-screen task view. The task URL works directly on either size.
 - **Desktop:** two columns at ≥ 1280 px: main list (start) and a narrow "This week at a glance" column (end): mini calendar strip Sun–Thu with dots per day and the full date and count for screen readers, plus an inbox preview (3 items).
 - **States:** empty → "Nothing on your plate. Add a task or check the Inbox."; all done → "All done for today. Nice work." with a small illustration; loading → skeleton rows (never spinners).
+- **All my tasks:** open it from the My Day header to see every accepted task you own, including future dates and your private tasks. Active work is grouped by To Do, In Progress and In Review. Done and Dropped appear under Closed tasks. Each row shows the due date, project when present, current block reason when blocked, and the latest visible Task Detail comment when present. Open the task to see the full note and timeline. Pending requests are handled in Inbox.
 
 ## S04 · Capture (bar on desktop, sheet on phone)
 - **Purpose:** add a task in seconds. **Primary action:** Add (Enter).
