@@ -58,7 +58,11 @@ export function formatDate(
     });
     dateFormats.set(key, formatter);
   }
-  return formatter.format(calendarDateToStorage(date));
+  const label = formatter.format(calendarDateToStorage(date));
+  // Node and WebKit disagree on the separator after an English full weekday.
+  return language === "en-GB" && options.dateStyle === "full"
+    ? label.replace(/^([^,\s]+),?\s+/u, "$1, ")
+    : label;
 }
 
 export function personName(person: MyDay["people"][number], locale: string) {

@@ -1360,15 +1360,10 @@ test.describe("J5 My Day", () => {
             ).toBeVisible();
             const current = glance.locator(`time[datetime="${fixedToday}"]`);
             await expect(current).toHaveAttribute("aria-current", "date");
-            const fullDate = new Intl.DateTimeFormat(
-              locale === "ar" ? "ar-BH" : "en-GB",
-              {
-                dateStyle: "full",
-                calendar: "gregory",
-                numberingSystem: "latn",
-                timeZone: "UTC",
-              },
-            ).format(calendarDateToStorage(fixedToday));
+            const fullDate =
+              locale === "ar"
+                ? "الأربعاء، 28 أكتوبر 2026"
+                : "Wednesday, 28 October 2026";
             await expect.poll(() => current.ariaSnapshot()).toContain(fullDate);
           } else await expect(glance).toBeHidden();
           const order = [
