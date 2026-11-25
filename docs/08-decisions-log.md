@@ -101,6 +101,8 @@ Every product or technical decision that shapes the build. When something change
 | D-82 | 2026-11-24 | **Place Report a problem at the bottom of Settings.** | Open a draft in the device’s email app when there is one active verified Raedat work-account administrator. The draft has a localized subject with no app data in its body. | Active |
 | D-83 | 2026-11-24 | **Start the pilot with real work on day one.** | Welcome suggests one real task and the empty project view suggests starting with work the team already shares. Use the [tech pilot tutorial](tech-pilot-tutorial.md) to teach the core flow. | Active |
 | D-84 | 2026-11-24 | **Keep the first phone capture press during startup.** | The Add task button shows a pending state and opens the existing sheet when it can accept input. A startup trace showed a visible button receiving taps before React could handle them. The pending press belongs to its original button and clears if the user leaves or cancels. | Active |
+| D-85 | 2026-11-25 | **Expose the full date and task count as accessible calendar text.** | The My Day week strip keeps the compact weekday labels and dots. The document audit identified name attributes on date elements, so the full localized date and count are supplied as text within each date. | Active |
+| D-86 | 2026-11-25 | **Keep My Day date and count text consistent during startup.** | Use explicit Arabic count interpolation to follow D-05 and keep the English full-date weekday separator consistent. Node and WebKit had selected different default numerals and separators. | Active |
 
 ## Open questions (current defaults in brackets)
 

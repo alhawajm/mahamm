@@ -1358,6 +1358,13 @@ test.describe("J5 My Day", () => {
             await expect(
               glance.getByText(inbox.title, { exact: true }),
             ).toBeVisible();
+            const current = glance.locator(`time[datetime="${fixedToday}"]`);
+            await expect(current).toHaveAttribute("aria-current", "date");
+            const fullDate =
+              locale === "ar"
+                ? "الأربعاء، 28 أكتوبر 2026"
+                : "Wednesday, 28 October 2026";
+            await expect.poll(() => current.ariaSnapshot()).toContain(fullDate);
           } else await expect(glance).toBeHidden();
           const order = [
             "review",

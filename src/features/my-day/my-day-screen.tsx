@@ -84,12 +84,16 @@ function WeekGlance({ day }: { day: MyDay }) {
               <time
                 dateTime={date}
                 aria-current={date === day.today ? "date" : undefined}
-                aria-label={t("calendarDay", {
-                  date: formatDate(date, locale, { dateStyle: "full" }),
-                  count,
-                })}
               >
-                {formatDate(date, locale, { weekday: "short" })}
+                <span aria-hidden="true">
+                  {formatDate(date, locale, { weekday: "short" })}
+                </span>
+                <span className="sr-only">
+                  {t("calendarDay", {
+                    date: formatDate(date, locale, { dateStyle: "full" }),
+                    count,
+                  })}
+                </span>
               </time>
               <span className={styles.dots} aria-hidden="true">
                 {Array.from({ length: Math.min(count, 3) }, (_, index) => (
