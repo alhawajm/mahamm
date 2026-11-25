@@ -79,7 +79,7 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
 ## S04 · Capture (bar on desktop, sheet on phone)
 - **Purpose:** add a task in seconds. **Primary action:** Add (Enter).
 - **Layout:** single text field with placeholder rotating examples in the current language ("Try: Prepare report @Ali Thursday"). Below the field, live **chips** for recognized parts. Secondary row (collapsed): Requested by · Description · Checklist · Private.
-- **Behavior:** see J2 and parser spec in `05-data-model-and-rules.md` §6. Field keeps focus after adding. `@` / `#` open autocomplete (people show avatar + current load "4 this week"). Arrow keys + Enter select.
+- **Behavior:** see J2 and parser spec in `05-data-model-and-rules.md` §6. On a cold phone load, pressing `+` shows the button's pending state and opens the same capture sheet as soon as it can accept input. Field keeps focus after adding. `@` / `#` open autocomplete (people show avatar + current load "4 this week"). Arrow keys + Enter select.
 - **Notes:** the field accepts mixed Arabic/English text; text direction auto-detects per line (`dir="auto"`).
 
 ## S05 · Inbox

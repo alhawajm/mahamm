@@ -100,6 +100,7 @@ Every product or technical decision that shapes the build. When something change
 | D-81 | 2026-11-24 | **Search opens visible accepted tasks and offers recent items from the current tab.** | Recent identifiers are scoped to the signed-in person and checked against current access before display. Normalize Arabic display names for owner matches. A device-local switch in keyboard help turns off letter and punctuation shortcuts under WCAG 2.1.4. | Active |
 | D-82 | 2026-11-24 | **Place Report a problem at the bottom of Settings.** | Open a draft in the device’s email app when there is one active verified Raedat work-account administrator. The draft has a localized subject with no app data in its body. | Active |
 | D-83 | 2026-11-24 | **Start the pilot with real work on day one.** | Welcome suggests one real task and the empty project view suggests starting with work the team already shares. Use the [tech pilot tutorial](tech-pilot-tutorial.md) to teach the core flow. | Active |
+| D-84 | 2026-11-24 | **Keep the first phone capture press during startup.** | The Add task button shows a pending state and opens the existing sheet when it can accept input. A startup trace showed a visible button receiving taps before React could handle them. The pending press belongs to its original button and clears if the user leaves or cancels. | Active |
 
 ## Open questions (current defaults in brackets)
 

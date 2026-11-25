@@ -1,7 +1,6 @@
 "use client";
 
 import { ChevronDown, X } from "lucide-react";
-import { signOut } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import * as Direction from "radix-ui/direction";
 import * as Popover from "radix-ui/popover";
@@ -105,6 +104,7 @@ function AccountMenu({
               setLeaving(true);
               setFailed(false);
               try {
+                const { signOut } = await import("next-auth/react");
                 await signOut({ redirectTo: "/sign-in" });
               } catch {
                 setFailed(true);

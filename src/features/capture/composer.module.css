@@ -30,8 +30,16 @@
 .phoneButton:hover {
   background-image: linear-gradient(var(--color-hover), var(--color-hover));
 }
-.phoneButton:active {
+.phoneButton:active,
+.phoneButton[aria-busy="true"] {
   background-image: linear-gradient(var(--color-pressed), var(--color-pressed));
+}
+.phonePending,
+.phoneButton[aria-busy="true"] .phonePlus {
+  display: none;
+}
+.phoneButton[aria-busy="true"] .phonePending {
+  display: block;
 }
 .phoneLabel {
   color: var(--color-text-muted);

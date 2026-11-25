@@ -3,6 +3,7 @@
 import {
   CalendarDays,
   Clock3,
+  Ellipsis,
   Flag,
   Folder,
   Plus,
@@ -11,6 +12,7 @@ import {
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -37,6 +39,7 @@ import type {
 } from "../../lib/capture/draft";
 import { normalizeForMatch } from "../../lib/capture/normalize";
 import { calendarDateToStorage } from "../../lib/time";
+import { phoneCaptureTriggerId } from "./phone-startup";
 import { useCapture } from "./provider";
 import styles from "./composer.module.css";
 
@@ -763,9 +766,17 @@ export function PhoneCapture() {
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const desktop = useDesktop();
-  useEffect(() => {
-    if (!desktopSnapshot()) focusWelcomeTarget(trigger.current);
-  }, []);
+  const openCapture = capture.open;
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    const pressed = window.mahammTakePhoneCapture?.(button);
+    if (desktopSnapshot()) return;
+    focusWelcomeTarget(button);
+    if (pressed) {
+      button?.focus({ preventScroll: true });
+      openCapture();
+    }
+  }, [openCapture]);
   return (
     <div className={styles.phone}>
       <Sheet
@@ -777,14 +788,26 @@ export function PhoneCapture() {
         initialFocusRef={input}
         trigger={
           <button
-            id="phone-capture-trigger"
+            id={phoneCaptureTriggerId}
             ref={trigger}
             type="button"
             className={styles.phoneButton}
             aria-label={t("title")}
             title={t("title")}
+            suppressHydrationWarning
           >
-            <Plus size={26} strokeWidth={1.75} aria-hidden="true" />
+            <Plus
+              className={styles.phonePlus}
+              size={26}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <Ellipsis
+              className={styles.phonePending}
+              size={26}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
           </button>
         }
       >
