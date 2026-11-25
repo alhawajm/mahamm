@@ -160,11 +160,6 @@ export function MyDayScreen({
   const day = query.data;
   const activeTask = panel && day?.tasks.find(({ id }) => id === panel.taskId);
   const disabled = !online || mutation.isPending;
-  const allTasks = (
-    <Link href="/my-tasks" prefetch={false} className={styles.allTasksLink}>
-      {t("allTasks")}
-    </Link>
-  );
 
   function restoreFocus() {
     const previous = returnFocus.current;
@@ -304,27 +299,48 @@ export function MyDayScreen({
     }
   }
 
+  const firstName = day
+    ? personName(day.actor, locale).trim().split(/\s+/u)[0]
+    : undefined;
+  const header = (
+    <header className={styles.header}>
+      <h1 ref={heading} tabIndex={-1}>
+        {day
+          ? t.rich("greeting", {
+              name: () => <bdi dir="auto">{firstName}</bdi>,
+            })
+          : pages("myDay.title")}
+      </h1>
+      {day && (
+        <time dateTime={day.today}>
+          {formatDate(day.today, locale, {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+          })}
+        </time>
+      )}
+      <Link href="/my-tasks" prefetch={false} className={styles.allTasksLink}>
+        {t("allTasks")}
+      </Link>
+    </header>
+  );
+  const notice = !online ? (
+    <p className={styles.notice} role="status">
+      {t("offline")}
+    </p>
+  ) : query.isError ? (
+    <div className={styles.problem}>
+      <p role="alert">{t("unavailable")}</p>
+      <Button onClick={() => void query.refetch()}>{t("retry")}</Button>
+    </div>
+  ) : null;
+
   if (!day)
     return (
       <div data-my-day="">
-        <header className={styles.header}>
-          <h1 ref={heading} tabIndex={-1}>
-            {pages("myDay.title")}
-          </h1>
-          {allTasks}
-        </header>
-        {!online ? (
-          <p className={styles.notice} role="status">
-            {t("offline")}
-          </p>
-        ) : query.isError ? (
-          <div className={styles.problem}>
-            <p role="alert">{t("unavailable")}</p>
-            <Button onClick={() => void query.refetch()}>{t("retry")}</Button>
-          </div>
-        ) : (
-          <MyDayLoadingRows />
-        )}
+        {header}
+        {notice ?? <MyDayLoadingRows />}
       </div>
     );
 
@@ -335,7 +351,6 @@ export function MyDayScreen({
     !groups.review.length &&
     !groups.overdue.length &&
     !groups.today.length;
-  const firstName = personName(day.actor, locale).trim().split(/\s+/u)[0];
 
   function renderSection(section: MyDaySection, currentDay: MyDay) {
     const tasks = groups[section];
@@ -450,32 +465,8 @@ export function MyDayScreen({
 
   return (
     <div data-my-day="" className={styles.day}>
-      <header className={styles.header}>
-        <h1 ref={heading} tabIndex={-1}>
-          {t.rich("greeting", {
-            name: () => <bdi dir="auto">{firstName}</bdi>,
-          })}
-        </h1>
-        <time dateTime={day.today}>
-          {formatDate(day.today, locale, {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-          })}
-        </time>
-        {allTasks}
-      </header>
-      {!online && (
-        <p className={styles.notice} role="status">
-          {t("offline")}
-        </p>
-      )}
-      {query.isError && online && (
-        <div className={styles.problem}>
-          <p role="alert">{t("unavailable")}</p>
-          <Button onClick={() => void query.refetch()}>{t("retry")}</Button>
-        </div>
-      )}
+      {header}
+      {notice}
       <div className={styles.layout}>
         <div className={styles.work}>
           <DayPlanEntry day={day} heading={heading} empty={empty} />
