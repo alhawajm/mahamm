@@ -102,6 +102,7 @@ Every product or technical decision that shapes the build. When something change
 | D-83 | 2026-11-24 | **Start the pilot with real work on day one.** | Welcome suggests one real task and the empty project view suggests starting with work the team already shares. Use the [tech pilot tutorial](tech-pilot-tutorial.md) to teach the core flow. | Active |
 | D-84 | 2026-11-24 | **Keep the first phone capture press during startup.** | The Add task button shows a pending state and opens the existing sheet when it can accept input. A startup trace showed a visible button receiving taps before React could handle them. The pending press belongs to its original button and clears if the user leaves or cancels. | Active |
 | D-85 | 2026-11-25 | **Expose the full date and task count as accessible calendar text.** | The My Day week strip keeps the compact weekday labels and dots. The document audit identified name attributes on date elements, so the full localized date and count are supplied as text within each date. | Active |
+| D-86 | 2026-11-25 | **Keep My Day and Plan your day counts consistent across Arabic browsers.** | Use explicit count interpolation inside the existing Arabic plural forms to follow D-05. The server and WebKit had selected different default numeral systems for the overdue count. | Active |
 
 ## Open questions (current defaults in brackets)
 

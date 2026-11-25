@@ -428,6 +428,16 @@ test.describe("J2 capture through isolated fixture sessions", () => {
           page,
         }) => {
           const scripts = Promise.withResolvers<void>();
+          const hydrationErrors: string[] = [];
+          const recordHydrationError = (message: string) => {
+            if (/hydration failed/iu.test(message))
+              hydrationErrors.push(message.split("\n")[0]);
+          };
+          page.on("pageerror", ({ message }) => recordHydrationError(message));
+          page.on("console", (message) => {
+            if (message.type() === "error")
+              recordHydrationError(message.text());
+          });
           await session(page, context.request, locale, {
             width: 375,
             theme: locale === "ar" ? "DARK" : "LIGHT",
@@ -473,6 +483,7 @@ test.describe("J2 capture through isolated fixture sessions", () => {
           await trigger.tap();
           await expect(input).toBeFocused();
           await expect(input).toHaveValue(draft);
+          expect(hydrationErrors).toEqual([]);
         });
       }
     }
