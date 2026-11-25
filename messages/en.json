@@ -844,7 +844,6 @@
     }
   },
   "MyTasks": {
-    "title": "All my tasks",
     "closed": "Closed tasks ({count})",
     "emptyTitle": "No tasks yet",
     "emptyDescription": "When you add or accept a task, it appears here.",
@@ -857,6 +856,7 @@
     "latestNote": "Latest note"
   },
   "MyDay": {
+    "allTasks": "All my tasks",
     "greeting": "Hello, <name></name>",
     "review": "Waiting for your review",
     "overdue": "Overdue",

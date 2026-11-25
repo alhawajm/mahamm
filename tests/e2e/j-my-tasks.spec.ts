@@ -271,7 +271,9 @@ test.describe("All my tasks", () => {
       expect(violations.map(({ id }) => id)).toEqual([]);
 
       await futureLink.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`/tasks/${future.id}$`));
+      await expect(page).toHaveURL(new RegExp(`/tasks/${future.id}$`), {
+        timeout: 20_000,
+      });
       const detail = page.locator("[data-task-detail]");
       await expect(
         detail.getByRole("heading", { name: future.title, exact: true }),

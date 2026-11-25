@@ -140,7 +140,6 @@ export function MyDayScreen({
 }) {
   const t = useTranslations("MyDay");
   const pages = useTranslations("Pages");
-  const tasksText = useTranslations("MyTasks");
   const locale = useLocale();
   const toast = useToast();
   const { enabled: shortcutsEnabled } = useShortcutPreference();
@@ -163,7 +162,7 @@ export function MyDayScreen({
   const disabled = !online || mutation.isPending;
   const allTasks = (
     <Link href="/my-tasks" prefetch={false} className={styles.allTasksLink}>
-      {tasksText("title")}
+      {t("allTasks")}
     </Link>
   );
 

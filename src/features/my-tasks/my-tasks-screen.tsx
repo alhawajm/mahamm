@@ -201,6 +201,7 @@ export function MyTasksScreen({
 }) {
   const t = useTranslations("MyTasks");
   const pages = useTranslations("Pages");
+  const day = useTranslations("MyDay");
 
   return (
     <div data-my-tasks="" className={styles.page}>
@@ -209,7 +210,7 @@ export function MyTasksScreen({
           <DirectionalIcon name="arrow-left" size={18} />
           {pages("myDay.title")}
         </Link>
-        <h1>{t("title")}</h1>
+        <h1>{day("allTasks")}</h1>
       </header>
       {isOffline ? (
         <p role="status" className={styles.message}>

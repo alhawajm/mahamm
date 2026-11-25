@@ -844,7 +844,6 @@
     }
   },
   "MyTasks": {
-    "title": "جميع مهامي",
     "closed": "المهام المغلقة ({count})",
     "emptyTitle": "لا توجد مهام بعد",
     "emptyDescription": "عندما تضيف مهمة أو تقبلها، ستظهر هنا.",
@@ -857,6 +856,7 @@
     "latestNote": "آخر ملاحظة"
   },
   "MyDay": {
+    "allTasks": "جميع مهامي",
     "greeting": "مرحبًا، <name></name>",
     "review": "بانتظار مراجعتك",
     "overdue": "متأخرة",
