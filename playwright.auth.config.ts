@@ -35,6 +35,7 @@ export default defineConfig({
     "e2e/j04-plan-my-day.spec.ts",
     "e2e/j05-my-day.spec.ts",
     "e2e/j06-review.spec.ts",
+    "e2e/j-my-tasks.spec.ts",
   ],
   snapshotPathTemplate:
     "{testDir}/{testFileDir}/{testFileName}-snapshots/{arg}{ext}",

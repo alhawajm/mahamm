@@ -2,9 +2,17 @@
   min-inline-size: 0;
 }
 .header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-block-end: var(--space-6);
+}
+.headerTitle {
   display: grid;
   gap: var(--space-1);
-  margin-block-end: var(--space-6);
+  min-inline-size: 0;
 }
 .header h1 {
   margin: 0;
@@ -14,6 +22,21 @@
 .header time {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+}
+.allTasksLink {
+  display: inline-flex;
+  min-block-size: var(--touch-min);
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+.allTasksLink:hover {
+  background: var(--color-hover);
 }
 .layout {
   display: grid;

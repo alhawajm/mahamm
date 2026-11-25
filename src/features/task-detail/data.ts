@@ -5,7 +5,8 @@ import { useRef } from "react";
 import { z } from "zod";
 import { inboxKey } from "../../lib/inbox-key";
 import type { MyDay } from "../../lib/my-day";
-import { myDayKey } from "../../lib/my-day-key";
+import { myDayKey, myTasksKey } from "../../lib/my-day-key";
+import type { MyTasks } from "../../lib/my-tasks";
 import {
   taskChecklistResultSchema,
   taskCommentResultSchema,
@@ -361,7 +362,22 @@ export function useTaskDetailWrite(actorId: string, id: string) {
         );
         return { ...detail, task, timeline };
       });
-      if (reply.kind !== "COMMENT") {
+      if (reply.kind === "COMMENT") {
+        void client.invalidateQueries({ queryKey: myTasksKey(actorId) });
+      } else {
+        if (
+          reply.kind === "DELETED" ||
+          (reply.kind === "TASK" && reply.task.ownerId !== actorId)
+        ) {
+          client.setQueryData<MyTasks>(
+            myTasksKey(actorId),
+            (current) =>
+              current && {
+                ...current,
+                tasks: current.tasks.filter((task) => task.id !== id),
+              },
+          );
+        }
         const previous = context?.previous?.task;
         const removedFromTeam =
           previous &&

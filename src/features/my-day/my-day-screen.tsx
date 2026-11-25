@@ -140,6 +140,7 @@ export function MyDayScreen({
 }) {
   const t = useTranslations("MyDay");
   const pages = useTranslations("Pages");
+  const tasksText = useTranslations("MyTasks");
   const locale = useLocale();
   const toast = useToast();
   const { enabled: shortcutsEnabled } = useShortcutPreference();
@@ -160,6 +161,12 @@ export function MyDayScreen({
   const day = query.data;
   const activeTask = panel && day?.tasks.find(({ id }) => id === panel.taskId);
   const disabled = !online || mutation.isPending;
+  const allTasks = (
+    <Link href="/my-tasks" prefetch={false} className={styles.allTasksLink}>
+      {tasksText("title")}
+      <DirectionalIcon name="arrow-right" size={16} />
+    </Link>
+  );
 
   function restoreFocus() {
     const previous = returnFocus.current;
@@ -306,6 +313,7 @@ export function MyDayScreen({
           <h1 ref={heading} tabIndex={-1}>
             {pages("myDay.title")}
           </h1>
+          {allTasks}
         </header>
         {!online ? (
           <p className={styles.notice} role="status">
@@ -445,18 +453,21 @@ export function MyDayScreen({
   return (
     <div data-my-day="" className={styles.day}>
       <header className={styles.header}>
-        <h1 ref={heading} tabIndex={-1}>
-          {t.rich("greeting", {
-            name: () => <bdi dir="auto">{firstName}</bdi>,
-          })}
-        </h1>
-        <time dateTime={day.today}>
-          {formatDate(day.today, locale, {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-          })}
-        </time>
+        <div className={styles.headerTitle}>
+          <h1 ref={heading} tabIndex={-1}>
+            {t.rich("greeting", {
+              name: () => <bdi dir="auto">{firstName}</bdi>,
+            })}
+          </h1>
+          <time dateTime={day.today}>
+            {formatDate(day.today, locale, {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            })}
+          </time>
+        </div>
+        {allTasks}
       </header>
       {!online && (
         <p className={styles.notice} role="status">
