@@ -139,7 +139,6 @@ export function MyDayScreen({
   initialData?: MyDay;
 }) {
   const t = useTranslations("MyDay");
-  const pages = useTranslations("Pages");
   const locale = useLocale();
   const toast = useToast();
   const { enabled: shortcutsEnabled } = useShortcutPreference();
@@ -309,7 +308,7 @@ export function MyDayScreen({
           ? t.rich("greeting", {
               name: () => <bdi dir="auto">{firstName}</bdi>,
             })
-          : pages("myDay.title")}
+          : t("title")}
       </h1>
       {day && (
         <time dateTime={day.today}>
@@ -492,7 +491,7 @@ export function MyDayScreen({
               className={styles.list}
               tabIndex={0}
               role="region"
-              aria-label={pages("myDay.title")}
+              aria-label={t("title")}
               onKeyDown={listShortcut}
               onFocusCapture={(event) =>
                 setFocusId(

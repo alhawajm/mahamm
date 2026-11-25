@@ -200,7 +200,6 @@ export function MyTasksScreen({
   onRetry(): void;
 }) {
   const t = useTranslations("MyTasks");
-  const pages = useTranslations("Pages");
   const day = useTranslations("MyDay");
 
   return (
@@ -208,7 +207,7 @@ export function MyTasksScreen({
       <header className={styles.header}>
         <Link href="/" className={styles.back}>
           <DirectionalIcon name="arrow-left" size={18} />
-          {pages("myDay.title")}
+          {day("title")}
         </Link>
         <h1>{day("allTasks")}</h1>
       </header>

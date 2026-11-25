@@ -856,6 +856,7 @@
     "latestNote": "آخر ملاحظة"
   },
   "MyDay": {
+    "title": "يومي",
     "allTasks": "جميع مهامي",
     "greeting": "مرحبًا، <name></name>",
     "review": "بانتظار مراجعتك",

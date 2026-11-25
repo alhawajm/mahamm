@@ -856,6 +856,7 @@
     "latestNote": "Latest note"
   },
   "MyDay": {
+    "title": "My Day",
     "allTasks": "All my tasks",
     "greeting": "Hello, <name></name>",
     "review": "Waiting for your review",
