@@ -485,7 +485,7 @@ At the configured time on a Bahrain working day, the scheduler checks once per e
 
 The morning check measures the current period of accepted In Progress work from its last activity using the Bahrain working calendar. At the owner threshold, queue a push when the phone transport is available. At the requester threshold, record an in-app notice for shared work. Each is deduplicated per task, recipient and activity period. Appending the nudge audit preserves the activity clock so the requester threshold can still be reached. Nudges about private work go only to the owner with generic lock-screen text.
 
-Still on it refreshes the task's activity date and records the owner’s action. Done follows the normal completion rules. A valid token can be used once while the active owner and the recorded work period still match.
+Still on it refreshes the task's activity date and records the owner’s action. Blocked requires a reason and follows the ordinary block lifecycle. Done follows the normal completion rules. A valid token can be used once while the active owner and the recorded work period still match.
 
 ### 7.2 Weekly summary email (template-generated, no AI)
 Subject: "Week of 25 Oct · 31 done · 4 late · 1 blocked"

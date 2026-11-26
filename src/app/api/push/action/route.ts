@@ -28,6 +28,7 @@ export function POST(request: Request) {
       body.data.token,
       secret,
       requestClock(request.headers),
+      body.data.reason,
     );
     return taskJson({ ok: true });
   });

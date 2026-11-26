@@ -11,7 +11,7 @@ const claimsSchema = z.strictObject({
   taskId: taskIdentifierSchema,
   userId: taskIdentifierSchema,
   lastActivityAt: z.iso.datetime(),
-  action: z.enum(["STILL_ON_IT", "DONE"]),
+  action: z.enum(["STILL_ON_IT", "BLOCK", "DONE"]),
 });
 type PushActionClaims = z.infer<typeof claimsSchema>;
 
@@ -24,6 +24,7 @@ const tokenSchema = z
   .regex(/^v1\.[\w-]+\.[\w-]{43}$/u);
 export const pushActionRequestSchema = z.strictObject({
   token: z.string().min(1).max(2048),
+  reason: z.string().optional(),
 });
 
 export function readPushActionSecret(value: string | undefined) {

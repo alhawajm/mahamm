@@ -180,6 +180,107 @@ test("Done completes an active task through the ordinary lifecycle and attribute
   expect(await claimTime(notice)).toEqual(instant);
 });
 
+test("Blocked requires a reason and applies the usual task, activity, and notice changes once", async () => {
+  const task = await staleTask();
+  const notice = await nudge(task);
+  const signed = token(task, notice, "BLOCK");
+  for (const invalid of [undefined, " \n\t"]) {
+    await rejectUnchanged(
+      task,
+      notice,
+      () => applyPushAction(database, signed, secret, clock, invalid),
+      "INVALID_INPUT",
+    );
+  }
+  const reason = "Waiting for the supplier's confirmation.";
+  await applyPushAction(database, signed, secret, clock, ` ${reason} `);
+  const blocked = await database.task.findUniqueOrThrow({
+    where: { id: task.id },
+  });
+  expect(blocked).toMatchObject({
+    status: "IN_PROGRESS",
+    isBlocked: true,
+    blockedReason: reason,
+    blockedSince: instant,
+    lastActivityAt: instant,
+    updatedAt: instant,
+    ownerId: actors.owner.id,
+  });
+  expect(await activity(task.id)).toMatchObject([
+    {
+      type: "BLOCKED",
+      actorId: actors.owner.id,
+      createdAt: instant,
+      data: { reason },
+    },
+  ]);
+  expect(await claimTime(notice)).toEqual(instant);
+  await rejectUnchanged(
+    blocked,
+    notice,
+    () =>
+      applyPushAction(database, signed, secret, clock, "A different reason."),
+    "CONFLICT",
+  );
+  expect(
+    await database.notification.findMany({
+      where: { taskId: task.id, type: "BLOCKED" },
+      select: { actorId: true, userId: true, data: true, createdAt: true },
+    }),
+  ).toEqual([
+    {
+      actorId: actors.owner.id,
+      userId: actors.requester.id,
+      data: { blockCycle: 1 },
+      createdAt: instant,
+    },
+  ]);
+});
+
+test("a stale Blocked action cannot overwrite an existing block or spend its claim", async () => {
+  const task = await staleTask({
+    isBlocked: true,
+    blockedReason: "Waiting for approval.",
+    blockedSince: staleSince,
+  });
+  const notice = await nudge(task);
+  const signed = token(task, notice, "BLOCK");
+  await rejectUnchanged(
+    task,
+    notice,
+    () => applyPushAction(database, signed, secret, clock, "Another reason."),
+    "CONFLICT",
+  );
+  expect(await claimTime(notice)).toBeNull();
+  expect(
+    await database.notification.count({
+      where: { taskId: task.id, type: "BLOCKED" },
+    }),
+  ).toBe(0);
+});
+
+test("Still on it and Done reject a supplied reason without claiming the nudge", async () => {
+  const task = await staleTask();
+  const notice = await nudge(task);
+  for (const action of ["STILL_ON_IT", "DONE"] as const) {
+    const signed = token(task, notice, action);
+    await rejectUnchanged(
+      task,
+      notice,
+      () =>
+        applyPushAction(
+          database,
+          signed,
+          secret,
+          clock,
+          "An unexpected reason.",
+        ),
+      "INVALID_INPUT",
+    );
+  }
+  expect(await claimTime(notice)).toBeNull();
+});
+
 test("different signed buttons and repeated submissions share one atomic notification claim", async () => {
   const task = await staleTask();
   const notice = await nudge(task);

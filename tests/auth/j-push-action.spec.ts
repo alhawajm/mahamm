@@ -40,7 +40,10 @@ test.afterEach(async () => {
 });
 test.afterAll(async () => database.$disconnect());
 
-async function staleFixture(action: "STILL_ON_IT" | "DONE", isPrivate = false) {
+async function staleFixture(
+  action: "STILL_ON_IT" | "DONE" | "BLOCK",
+  isPrivate = false,
+) {
   const { task, notice } = await database.$transaction(async (transaction) => {
     const task = await transaction.task.create({
       data: {
@@ -91,11 +94,12 @@ async function post(
   request: APIRequestContext,
   token: string,
   extraHeaders: Record<string, string> = {},
+  reason?: string,
 ) {
   try {
     return await request.post(path, {
       headers: { ...headers, ...extraHeaders },
-      data: { token },
+      data: { token, reason },
     });
   } catch {
     throw new Error("The isolated push action request failed.");
@@ -214,4 +218,60 @@ test("expired, cross-origin and invalid POSTs cannot spend a private owner's Don
       select: { type: true, actorId: true },
     }),
   ).toEqual([{ type: "STATUS_CHANGED", actorId: ownerId }]);
+});
+
+test("Blocked requires a reason and spends the signed action only after the ordinary block succeeds", async ({
+  request,
+}) => {
+  const { task, notice, token } = await staleFixture("BLOCK");
+  for (const reason of [undefined, " \n  "]) {
+    await expectError(
+      await post(request, token, {}, reason),
+      400,
+      "INVALID_INPUT",
+    );
+  }
+  expect(
+    await database.notification.findUniqueOrThrow({
+      where: { id: notice.id },
+      select: { pushActionUsedAt: true },
+    }),
+  ).toEqual({ pushActionUsedAt: null });
+  expect(await database.activity.count({ where: { taskId: task.id } })).toBe(0);
+  const reason = "Waiting for the source files.";
+  const response = await post(request, token, {}, `  ${reason}  `);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  expect(await response.json()).toEqual({ ok: true });
+  await expectError(await post(request, token, {}, reason), 409, "CONFLICT");
+  expect(
+    await database.task.findUniqueOrThrow({
+      where: { id: task.id },
+      select: {
+        status: true,
+        isBlocked: true,
+        blockedReason: true,
+        blockedSince: true,
+        lastActivityAt: true,
+      },
+    }),
+  ).toEqual({
+    status: "IN_PROGRESS",
+    isBlocked: true,
+    blockedReason: reason,
+    blockedSince: now,
+    lastActivityAt: now,
+  });
+  expect(
+    await database.notification.findUniqueOrThrow({
+      where: { id: notice.id },
+      select: { pushActionUsedAt: true },
+    }),
+  ).toEqual({ pushActionUsedAt: now });
+  expect(
+    await database.activity.findMany({
+      where: { taskId: task.id },
+      select: { type: true, actorId: true, data: true },
+    }),
+  ).toEqual([{ type: "BLOCKED", actorId: ownerId, data: { reason } }]);
 });

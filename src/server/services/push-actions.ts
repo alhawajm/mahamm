@@ -1,8 +1,9 @@
 import type { Clock } from "../../lib/clock";
 import { matchesStalePeriod } from "../../lib/stale";
+import { taskBlockInputSchema } from "../../lib/task-lifecycle";
 import { can, visibleTasksWhere } from "../auth/permissions";
 import { verifyPushActionToken } from "../notify/push-action-token";
-import { applyTaskStatus } from "./task-lifecycle";
+import { applyTaskBlock, applyTaskStatus } from "./task-lifecycle";
 import {
   appendTaskActivity,
   TaskError,
@@ -19,10 +20,17 @@ export async function applyPushAction(
   token: string,
   secret: string,
   clock: Clock,
+  reason?: string,
 ): Promise<void> {
   const now = taskInstant(clock);
   const claims = verifyPushActionToken(token, secret, now);
   if (!claims) throw new TaskError("FORBIDDEN");
+  const block =
+    claims.action === "BLOCK"
+      ? taskBlockInputSchema.safeParse({ action: "BLOCK", reason })
+      : null;
+  if (block ? !block.success : reason !== undefined)
+    throw new TaskError("INVALID_INPUT");
   const where = {
     id: claims.notificationId,
     taskId: claims.taskId,
@@ -51,6 +59,10 @@ export async function applyPushAction(
       data: { pushActionUsedAt: now },
     });
     if (!claim.count) throw new TaskError("CONFLICT");
+    if (block?.success) {
+      await applyTaskBlock(transaction, current, task, block.data, now);
+      return;
+    }
     if (claims.action === "DONE") {
       await applyTaskStatus(
         transaction,
