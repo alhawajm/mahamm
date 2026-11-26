@@ -7,6 +7,7 @@ import {
   expect,
   test,
   type APIRequestContext,
+  type Locator,
   type Page,
   type Response,
   type Route,
@@ -18,7 +19,7 @@ import { SEED_IDS } from "../../prisma/seed-data";
 import { PrismaClient, type User } from "../../src/generated/prisma/client";
 import { captureContextDtoSchema } from "../../src/lib/capture-context";
 import { fixedClock, systemClock } from "../../src/lib/clock";
-import { projectDtoSchema } from "../../src/lib/projects";
+import { projectDtoSchema, type ProjectDto } from "../../src/lib/projects";
 import { taskDtoSchema, type TaskDto } from "../../src/lib/tasks";
 import { deleteProject } from "../../src/server/services/projects";
 import { deleteTask } from "../../src/server/services/tasks";
@@ -219,6 +220,70 @@ async function openCapture(page: Page) {
   return controls;
 }
 
+function captureLookup(page: Page) {
+  return page.waitForResponse(
+    (value) =>
+      new URL(value.url()).pathname === "/api/capture/context" &&
+      value.request().method() === "GET" &&
+      value.ok(),
+  );
+}
+
+async function openNewProjectForm(page: Page, locale: Locale) {
+  const { Projects, Shell } = messages(locale);
+  if (surface(page) === "phone")
+    await page.getByRole("button", { name: Shell.more, exact: true }).click();
+  await page.getByRole("link", { name: Shell.projects, exact: true }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await page
+    .getByRole("button", { name: Projects.newProject, exact: true })
+    .click();
+  return page.getByRole("dialog", { name: Projects.createTitle, exact: true });
+}
+
+function isProjectCreated(value: Response) {
+  return (
+    new URL(value.url()).pathname === "/api/projects" &&
+    value.request().method() === "POST" &&
+    value.status() === 201
+  );
+}
+
+async function createProjectInForm(page: Page, form: Locator, name: string) {
+  await form.locator("#project-name").fill(name);
+  const [created] = await Promise.all([
+    page.waitForResponse(isProjectCreated),
+    form.locator("#project-form-save").click(),
+  ]);
+  const project = projectDtoSchema.parse(await created.json());
+  projectIds.add(project.id);
+  return project;
+}
+
+async function saveTaskFromNewProject(
+  page: Page,
+  locale: Locale,
+  project: ProjectDto,
+  taskTitle: string,
+) {
+  await expect(page).toHaveURL(`/projects/${project.id}`);
+  await expect(
+    page.getByRole("heading", { name: project.name, exact: true }),
+  ).toBeVisible();
+  const capture = await openCapture(page);
+  await capture.input.fill(taskTitle);
+  await expect(
+    page.locator(`#capture-chip-project-${capture.mode}`),
+  ).toHaveText(project.name);
+  const [task] = await Promise.all([captured(page), capture.add.click()]);
+  expect(task).toMatchObject({ title: taskTitle, projectId: project.id });
+  if (capture.mode === "phone")
+    await page
+      .getByRole("button", { name: copy(locale).close, exact: true })
+      .click();
+  await expect(taskRow(page, task.id)).toBeVisible();
+}
+
 async function details(page: Page) {
   const control = page.locator(`#capture-details-${surface(page)}`);
   if (
@@ -417,6 +482,115 @@ test.describe("J2 capture through isolated fixture sessions", () => {
     await cleanup();
   });
   test.afterAll(() => database.$disconnect());
+
+  for (const screen of [
+    { locale: "en", theme: "LIGHT", width: 1440 },
+    { locale: "ar", theme: "DARK", width: 375 },
+  ] as const) {
+    test(`${screen.locale}: capture in a newly created project without reloading`, async ({
+      context,
+      page,
+    }) => {
+      await session(page, context.request, screen.locale, screen);
+      await Promise.all([captureLookup(page), page.goto("/")]);
+      let documentRequests = 0;
+      page.on("request", (request) => {
+        if (
+          request.isNavigationRequest() &&
+          request.resourceType() === "document"
+        )
+          documentRequests++;
+      });
+      const project = await createProjectInForm(
+        page,
+        await openNewProjectForm(page, screen.locale),
+        title(
+          screen.locale === "ar" ? "مشروع مراجعة الموقع" : "Website review",
+        ),
+      );
+      await saveTaskFromNewProject(
+        page,
+        screen.locale,
+        project,
+        title(
+          screen.locale === "ar"
+            ? "راجع الصفحة الرئيسية"
+            : "Review the home page",
+        ),
+      );
+      expect(documentRequests).toBe(0);
+    });
+  }
+
+  test("an initial Capture response cannot hide a newly created project", async ({
+    context,
+    page,
+  }) => {
+    await session(page, context.request, "en");
+    const oldResponse = await context.request.get("/api/capture/context");
+    expect(oldResponse.ok()).toBe(true);
+    const oldContext = captureContextDtoSchema.parse(await oldResponse.json());
+    const initial = gate();
+    let projectCreated = false;
+    const pending: { route: Route; delivery: Promise<void> }[] = [];
+    const observeCreate = (response: Response) => {
+      if (isProjectCreated(response)) projectCreated = true;
+    };
+    const holdInitialLookup = (route: Route) => {
+      if (projectCreated) return route.fallback();
+      // Development can start multiple requests while the shell hydrates.
+      // Every pre-create request must carry the old result if it completes.
+      const delivery = initial.held.then(async () => {
+        if (route.request().failure()) return;
+        try {
+          await route.fulfill({ response: oldResponse });
+        } catch {
+          if (!route.request().failure())
+            throw new Error(
+              "The pre-create Capture response could not settle.",
+            );
+        }
+      });
+      pending.push({ route, delivery });
+      return delivery;
+    };
+    page.on("response", observeCreate);
+    await page.route("**/api/capture/context", holdInitialLookup);
+    try {
+      await page.goto("/");
+      const form = await openNewProjectForm(page, "en");
+      await expect
+        .poll(() => pending.some(({ route }) => !route.request().failure()))
+        .toBe(true);
+
+      const [freshResponse, project] = await Promise.all([
+        captureLookup(page),
+        createProjectInForm(page, form, title("Capture during project setup")),
+      ]);
+      const freshContext = captureContextDtoSchema.parse(
+        await freshResponse.json(),
+      );
+      expect(oldContext.projects.some(({ id }) => id === project.id)).toBe(
+        false,
+      );
+      expect(freshContext.projects.some(({ id }) => id === project.id)).toBe(
+        true,
+      );
+
+      initial.release();
+      await Promise.all(pending.map(({ delivery }) => delivery));
+      await saveTaskFromNewProject(
+        page,
+        "en",
+        project,
+        title("Review the project setup"),
+      );
+    } finally {
+      initial.release();
+      page.off("response", observeCreate);
+      await page.unroute("**/api/capture/context", holdInitialLookup);
+    }
+  });
 
   test.describe("phone capture before hydration", () => {
     test.use({ hasTouch: true });

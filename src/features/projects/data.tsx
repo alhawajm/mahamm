@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { z } from "zod";
 import { useToast } from "../../components/ui/overlays";
+import { captureContextKey } from "../../lib/capture-context-key";
 import {
   projectDeletedDtoSchema,
   projectDetailDtoSchema,
@@ -172,6 +173,7 @@ function useProjectCommand<Variables extends { retry?: () => void }, Result>(
     confirmed?: (result: Result, variables: Variables) => void;
     message: (result: Result, variables: Variables) => string;
     refresh?: (variables: Variables) => boolean;
+    refreshCapture?: boolean;
     remove?: boolean;
   },
 ) {
@@ -230,7 +232,7 @@ function useProjectCommand<Variables extends { retry?: () => void }, Result>(
     },
     onSettled: async (_result, error, _variables, context) => {
       try {
-        const refreshed = Promise.all([
+        const refreshes = [
           client.invalidateQueries({
             queryKey: options.remove
               ? [...projectCacheKey(actorId), "list"]
@@ -243,7 +245,17 @@ function useProjectCommand<Variables extends { retry?: () => void }, Result>(
                   queryKey: projectBoardKey(actorId),
                 }),
               ]),
-        ]);
+        ];
+        if (!error && options.refreshCapture) {
+          const capture = { queryKey: captureContextKey(actorId), exact: true };
+          // Replace a lookup that started before the project change, even on first load.
+          refreshes.push(
+            client
+              .cancelQueries(capture)
+              .then(() => client.invalidateQueries(capture)),
+          );
+        }
+        const refreshed = Promise.all(refreshes);
         // Failures must reach the form immediately; a background reread can recover.
         if (error) void refreshed.catch(() => undefined);
         else await refreshed;
@@ -301,6 +313,7 @@ export function useProjectActions(actorId: string, options: ProjectListDto) {
     },
     confirmed: confirm,
     message: (_project, { id }) => t(id ? "saved" : "created"),
+    refreshCapture: true,
     // The form opens the newly created server ID; a concurrent refresh can cancel it.
     refresh: ({ id }) => Boolean(id),
   });
@@ -335,6 +348,7 @@ export function useProjectActions(actorId: string, options: ProjectListDto) {
       })),
     confirmed: confirm,
     message: (_project, { archived }) => t(archived ? "archived" : "restored"),
+    refreshCapture: true,
   });
   const remove = useProjectCommand<Remove, { id: string }>(actorId, {
     command: ({ project }) =>

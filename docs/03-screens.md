@@ -126,6 +126,7 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
 
 ## S10 · Project page
 - **Purpose:** see a project's work. **Primary action:** add a task to this project (capture bar pre-filled with `#project`).
+- Capture refreshes its project choices after a project is created, edited, archived or restored. A new project is available when its detail page opens.
 - **Header:** name, owner, department tags, health label with reason on hover/tap ("2 tasks overdue"), progress bar, members.
 - **Views (toggle, remembered per user):** **List** (default; grouped by status, or by "weeks before event" for events) and **Board** (columns: To Do · In Progress · In Review · Done; drag between columns; Done column shows last 7 days only).
 - **Event projects:** countdown banner ("Gala · 15 Dec · in 48 days"), a horizontal timeline strip of weeks-before-event with task dots.
