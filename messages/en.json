@@ -336,6 +336,7 @@
       "overdueRequester": "The task you requested, <task></task>, missed its due date.",
       "escalated": "<task></task> was flagged for follow-up after its due date passed.",
       "requestNoResponse": "Your request for <task></task> was waiting for a decision.",
+      "staleRequester": "The task you requested, <task></task>, had no recent updates.",
       "taskDone": "<person></person> completed <task></task>.",
       "mentioned": "<person></person> mentioned you on <task></task>.",
       "comment": "<person></person> commented on <task></task>."

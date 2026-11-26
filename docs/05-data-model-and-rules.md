@@ -481,6 +481,12 @@ D-92: Pending requests and reviews still appear as soon as they arrive. At the c
 
 At the configured time on a Bahrain working day, the scheduler checks once per eligible recipient and date. An empty digest creates no notification. The check and its generic recipient-only notification commit together. The notification stores no task details and opens a fresh digest on My Day. A failed check can retry. The live digest can show new work at any time, even with reminders turned off.
 
+### Stale work reminders
+
+The morning check measures the current period of accepted In Progress work from its last activity using the Bahrain working calendar. At the owner threshold, queue a push when the phone transport is available. At the requester threshold, record an in-app notice for shared work. Each is deduplicated per task, recipient and activity period. Appending the nudge audit preserves the activity clock so the requester threshold can still be reached. Nudges about private work go only to the owner with generic lock-screen text.
+
+Still on it refreshes the task's activity date and records the owner’s action. Blocked requires a reason and follows the ordinary block lifecycle. Done follows the normal completion rules. A valid token can be used once while the active owner and the recorded work period still match.
+
 ### 7.2 Weekly summary email (template-generated, no AI)
 Subject: "Week of 25 Oct · 31 done · 4 late · 1 blocked"
 1. Four numbers: done, on-time rate, late now, blocked now (with ▲/▼ vs previous week, in words).
@@ -501,7 +507,7 @@ One entry point: `pnpm jobs:tick` (Railway cron `*/5 * * * *`). Each job checks 
 | `digest` | each tick; per enabled user when local time ≥ their `digestTime` on a working day | `digest:in-app:{userId}:{date}` | Adds one in-app reminder if the live digest is nonempty |
 | `deliverHeldPush` | each tick after `quiet.end` on working days | per notification | Sends held pushes |
 | `overdue` | 07:00 working days | `overdue:{date}` | Requester notifications and management escalations on shared, accepted, open tasks. Append one escalation event per task and due date. |
-| `stale` | 07:00 working days | `stale:{date}` | Stale nudges |
+| `stale` | 07:00 working days | `stale:{date}` | Check activity periods and record eligible owner nudges and requester notices. |
 | `inbox` | 07:00 working days | `inbox:{date}` | Waiting/no-response notifications |
 | `review` | 07:00 working days | `reviewwait:{date}` | Check review waits. The single digest reminder leads to the current wait on the review row. |
 | `dueSoon` | each tick | `duesoon:{taskId}:{dueDate}` | 1-hour warnings |

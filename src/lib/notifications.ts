@@ -63,6 +63,7 @@ const notificationKindSchema = z.enum([
   "overdueRequester",
   "escalated",
   "requestNoResponse",
+  "staleRequester",
   "taskDone",
   "mentioned",
   "comment",

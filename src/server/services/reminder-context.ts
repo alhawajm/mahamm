@@ -11,6 +11,8 @@ const reminderSettings = {
   review: "review.remindReviewerAfterWD",
   overdueRequester: "overdue.notifyRequesterAfterWD",
   overdueEscalation: "overdue.escalateAfterWD",
+  staleOwner: "stale.nudgeOwnerAfterWD",
+  staleRequester: "stale.notifyRequesterAfterWD",
 } as const;
 
 export async function readReminderContext(
@@ -43,6 +45,8 @@ export async function readReminderContext(
       review: threshold("review", 1),
       overdueRequester: threshold("overdueRequester", 2),
       overdueEscalation: threshold("overdueEscalation", 5),
+      staleOwner: threshold("staleOwner", 3),
+      staleRequester: threshold("staleRequester", 5),
     },
     holidays: new Set(
       holidays.map(({ date }) => calendarDateFromStorage(date)),

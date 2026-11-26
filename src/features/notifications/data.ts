@@ -40,7 +40,7 @@ export async function readNotification(
     cache: "no-store",
     headers: {
       [notificationActorHeader]: actorId,
-      [reminderDetailsHeader]: "1",
+      [reminderDetailsHeader]: "2",
     },
   });
   if (!response.ok) throw new Error("Notification read failed.");
@@ -74,7 +74,7 @@ export function useMarkNotificationsRead(actorId: string) {
         headers: {
           "Content-Type": "application/json",
           [notificationActorHeader]: actorId,
-          [reminderDetailsHeader]: "1",
+          [reminderDetailsHeader]: "2",
         },
         body: JSON.stringify(input),
         cache: "no-store",

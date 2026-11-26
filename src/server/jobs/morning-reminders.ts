@@ -16,8 +16,14 @@ import {
   type TaskDatabase,
 } from "../services/task-transaction";
 import { isDue, type BusinessDay } from "./schedule";
+import { checkStale } from "./stale-reminders";
 
-export const morningReminderJobs = ["overdue", "inbox", "review"] as const;
+export const morningReminderJobs = [
+  "overdue",
+  "inbox",
+  "review",
+  "stale",
+] as const;
 type MorningReminderJob = (typeof morningReminderJobs)[number];
 type ReminderContext = Awaited<ReturnType<typeof readReminderContext>>;
 
@@ -318,6 +324,7 @@ export async function runMorningReminder(
       overdue: checkOverdue,
       inbox: checkInbox,
       review: checkReviews,
+      stale: checkStale,
     }[job](transaction, day, context, queuePush);
     await transaction.jobRun.update({
       where: { runKey },

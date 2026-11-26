@@ -8,6 +8,7 @@ import {
   taskStatusInputSchema,
   taskStatusPermission,
   type LifecyclePlan,
+  type TaskBlockInput,
   type TaskStatusInput,
 } from "../../lib/task-lifecycle";
 import { can, visibleTasksWhere, type Actor } from "../auth/permissions";
@@ -238,26 +239,34 @@ export async function changeTaskBlock(
   return taskTransaction(database, async (transaction) => {
     const current = await taskActor(transaction, actor);
     const task = await visibleTask(transaction, current, id);
-    if (!can(current, "task.transition", task))
-      throw new TaskError("FORBIDDEN");
-    const plan = policy(() => planBlockChange(task, parsed.data, now));
-    if (parsed.data.action === "BLOCK") {
-      const mentionIds = await taskMentionRecipients(
-        transaction,
-        current,
-        task,
-        parsed.data.mentionIds,
-      );
-      if (mentionIds.length) {
-        for (const event of plan.events)
-          if (event.type === "BLOCKED")
-            event.data = { ...event.data, mentionIds };
-      }
-      return savePlan(transaction, current, task, plan, now, {
-        action: "BLOCK",
-        mentionIds,
-      });
-    }
-    return savePlan(transaction, current, task, plan, now, parsed.data);
+    return applyTaskBlock(transaction, current, task, parsed.data, now);
+  });
+}
+
+/** Apply the same block lifecycle when the caller also needs to commit a claim. */
+export async function applyTaskBlock(
+  transaction: Prisma.TransactionClient,
+  current: Actor,
+  task: Task,
+  command: TaskBlockInput,
+  now: Date,
+): Promise<Task> {
+  if (!can(current, "task.transition", task)) throw new TaskError("FORBIDDEN");
+  const plan = policy(() => planBlockChange(task, command, now));
+  if (command.action === "UNBLOCK")
+    return savePlan(transaction, current, task, plan, now, command);
+  const mentionIds = await taskMentionRecipients(
+    transaction,
+    current,
+    task,
+    command.mentionIds,
+  );
+  if (mentionIds.length) {
+    for (const event of plan.events)
+      if (event.type === "BLOCKED") event.data = { ...event.data, mentionIds };
+  }
+  return savePlan(transaction, current, task, plan, now, {
+    action: "BLOCK",
+    mentionIds,
   });
 }

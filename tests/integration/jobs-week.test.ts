@@ -311,6 +311,7 @@ test("one failed morning rule is checkpointed, then retried without rerunning th
     reminders: [
       { job: "inbox", recorded: true },
       { job: "review", recorded: true },
+      { job: "stale", recorded: true },
     ],
     failures: ["overdue"],
   });
@@ -322,6 +323,7 @@ test("one failed morning rule is checkpointed, then retried without rerunning th
       { job: "overdue", recorded: true },
       { job: "inbox", recorded: false },
       { job: "review", recorded: false },
+      { job: "stale", recorded: false },
     ],
     failures: [],
   });

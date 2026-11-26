@@ -14,7 +14,8 @@ export async function notificationActor(request: Request) {
 }
 
 export function notificationVisibility(request: Request) {
+  const version = request.headers.get(reminderDetailsHeader);
   return {
-    includeScheduled: request.headers.get(reminderDetailsHeader) === "1",
-  };
+    reminderVersion: version === "2" ? 2 : version === "1" ? 1 : 0,
+  } as const;
 }

@@ -336,6 +336,7 @@
       "overdueRequester": "تجاوزت مهمة <task></task> التي طلبتها موعد التسليم.",
       "escalated": "سُجّلت مهمة <task></task> للمتابعة بعد تجاوز موعد التسليم.",
       "requestNoResponse": "كان طلبك بشأن <task></task> بانتظار قرار.",
+      "staleRequester": "لم يطرأ تحديث مؤخرًا على مهمة <task></task> التي طلبتها.",
       "taskDone": "أكمل <person></person> مهمة <task></task>.",
       "mentioned": "أشار إليك <person></person> في <task></task>.",
       "comment": "تعليق من <person></person> على <task></task>."
