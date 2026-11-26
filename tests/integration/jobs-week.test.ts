@@ -27,9 +27,11 @@ const workingDays = [days[0], days[2], days[3], days[4]];
 const reminderKeys = workingDays.flatMap((date) =>
   morningReminderJobs.map((job) => morningReminderKey(job, date)),
 );
+const rolloverKey = `rollover:${days[4]}`;
 const fixedKeys = [
   ...heartbeatKeys,
   ...reminderKeys,
+  rolloverKey,
   scheduleFailureKey,
   heldFailureKey,
 ];
@@ -56,6 +58,12 @@ function scopeTasks(transaction: Prisma.TransactionClient) {
       if (property === "findMany")
         return (args: Prisma.TaskFindManyArgs) =>
           target.findMany({
+            ...args,
+            where: { AND: [args.where ?? {}, { id: { startsWith: prefix } }] },
+          });
+      if (property === "updateManyAndReturn")
+        return (args: Prisma.TaskUpdateManyAndReturnArgs) =>
+          target.updateManyAndReturn({
             ...args,
             where: { AND: [args.where ?? {}, { id: { startsWith: prefix } }] },
           });
@@ -108,7 +116,7 @@ afterEach(async () => {
 });
 afterAll(fixtures.dispose);
 
-test("replaying a simulated Bahrain week creates the expected heartbeat, digest and reminder runs once", async () => {
+test("replaying a simulated Bahrain week creates the expected heartbeat, digest, reminder and rollover runs once", async () => {
   await claimWeek();
   const actors = await fixtures.createActors();
   await database.user.updateMany({
@@ -120,7 +128,7 @@ test("replaying a simulated Bahrain week creates the expected heartbeat, digest 
     data: { digestEnabled: true, digestTime: "10:00" },
   });
   await database.holiday.createMany({ data: [holiday], skipDuplicates: true });
-  await fixtures.fixtureTask({
+  const task = await fixtures.fixtureTask({
     dueDate: calendarDateToStorage(days[0]),
     createdAt: deadlineInstant(days[0], "06:00"),
   });
@@ -128,10 +136,14 @@ test("replaying a simulated Bahrain week creates the expected heartbeat, digest 
   for (const day of days) {
     const simulation = tickClock([`--now=${day}T10:00:00+03:00`]);
     const workingDay = workingDays.includes(day);
+    const friday = day === days[5];
     await expect(
       runJobsTick(fixtureSchedule, simulation),
     ).resolves.toMatchObject({
       recorded: true,
+      rollover: friday
+        ? { runKey: rolloverKey, recorded: true, rolledOver: 1 }
+        : null,
       reminders: workingDay
         ? morningReminderJobs.map((job) => ({ job, recorded: true }))
         : [],
@@ -147,6 +159,9 @@ test("replaying a simulated Bahrain week creates the expected heartbeat, digest 
       runJobsTick(fixtureSchedule, simulation),
     ).resolves.toMatchObject({
       recorded: false,
+      rollover: friday
+        ? { runKey: rolloverKey, recorded: false, rolledOver: 0 }
+        : null,
       reminders: workingDay
         ? morningReminderJobs.map((job) => ({ job, recorded: false }))
         : [],
@@ -158,7 +173,7 @@ test("replaying a simulated Bahrain week creates the expected heartbeat, digest 
   const runs = await database.jobRun.findMany({
     where: {
       OR: [
-        { runKey: { in: [...heartbeatKeys, ...reminderKeys] } },
+        { runKey: { in: [...heartbeatKeys, ...reminderKeys, rolloverKey] } },
         { runKey: { startsWith: digestPrefix } },
       ],
     },
@@ -167,17 +182,27 @@ test("replaying a simulated Bahrain week creates the expected heartbeat, digest 
   const digestKeys = workingDays.map(
     (day) => `digest:in-app:${actors.owner.id}:${day}`,
   );
-  expect(runs).toHaveLength(
-    heartbeatKeys.length + digestKeys.length + reminderKeys.length,
-  );
+  const expectedKeys = [
+    ...heartbeatKeys,
+    ...digestKeys,
+    ...reminderKeys,
+    rolloverKey,
+  ];
+  expect(runs).toHaveLength(expectedKeys.length);
   expect(runs).toEqual(
     expect.arrayContaining(
-      [...heartbeatKeys, ...digestKeys, ...reminderKeys].map((runKey) => ({
+      expectedKeys.map((runKey) => ({
         runKey,
         ok: true,
       })),
     ),
   );
+  expect(
+    await database.task.findUnique({
+      where: { id: task.id },
+      select: { rolloverCount: true },
+    }),
+  ).toEqual({ rolloverCount: 1 });
   const notifications = await database.notification.findMany({
     where: { userId: actors.owner.id, type: "DAILY_DIGEST" },
     select: { dedupeKey: true },

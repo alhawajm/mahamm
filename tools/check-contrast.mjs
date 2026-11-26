@@ -76,6 +76,8 @@ const pairs = [
   ["color-danger", "color-danger-soft", TEXT],
   ["color-success", "color-surface", TEXT],
   ["color-warning", "color-surface", TEXT],
+  ["color-warning", "color-primary-soft", TEXT],
+  ["color-warning", "color-status-progress-soft", TEXT],
   ["color-danger", "color-surface", TEXT],
   ["chart-series-1", "color-surface", UI],
   ["chart-done", "color-surface", UI],

@@ -2,6 +2,10 @@ import type { Prisma } from "../../generated/prisma/client";
 import type { Clock } from "../../lib/clock";
 import type { MyDay } from "../../lib/my-day";
 import {
+  decisionThresholdSchema,
+  defaultDecisionRules,
+} from "../../lib/needs-decision";
+import {
   addCalendarDays,
   calendarDateFromStorage,
   calendarDateToStorage,
@@ -58,6 +62,31 @@ const latestFirst = [
   { id: "desc" },
 ] satisfies Prisma.TaskOrderByWithRelationInput[];
 
+const rolloverThreshold = "rollover.decisionThreshold";
+const overdueThreshold = "overdue.escalateAfterWD";
+
+async function readDecisionRules(transaction: Prisma.TransactionClient) {
+  const rows = await transaction.setting.findMany({
+    where: { key: { in: [rolloverThreshold, overdueThreshold] } },
+    select: { key: true, value: true },
+  });
+  const values = new Map(rows.map(({ key, value }) => [key, value]));
+  function threshold(key: string, fallback: number) {
+    const result = decisionThresholdSchema.safeParse(values.get(key));
+    return result.success ? result.data : fallback;
+  }
+  return {
+    rolloverCount: threshold(
+      rolloverThreshold,
+      defaultDecisionRules.rolloverCount,
+    ),
+    overdueWorkingDays: threshold(
+      overdueThreshold,
+      defaultDecisionRules.overdueWorkingDays,
+    ),
+  };
+}
+
 async function inboxPreview(
   transaction: Prisma.TransactionClient,
   actor: Actor,
@@ -90,6 +119,7 @@ export async function getMyDay(
   database: TaskDatabase,
   actor: Pick<Actor, "id"> | null | undefined,
   clock: Clock,
+  includeDecisionRules = true,
 ): Promise<MyDay> {
   const now = taskInstant(clock);
   const today = todayInBusinessTz(now);
@@ -151,12 +181,16 @@ export async function getMyDay(
       now,
       new Set(holidayDates),
     );
+    const decisionRules = includeDecisionRules
+      ? await readDecisionRules(transaction)
+      : undefined;
     const profile = people.find(({ id }) => id === current.id);
     if (!profile) throw new TaskError("FORBIDDEN");
     return {
       actor: profile,
       now: now.toISOString(),
       today,
+      ...(decisionRules ? { decisionRules } : {}),
       holidays: holidayDates,
       planPrompt,
       people,

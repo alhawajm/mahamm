@@ -13,6 +13,11 @@ import {
   runMorningReminder,
 } from "./morning-reminders";
 import { readJobSchedule } from "./schedule";
+import {
+  runWeeklyRollover,
+  weeklyRolloverJob,
+  weeklyRolloverWindow,
+} from "./weekly-rollover";
 
 export type JobsDatabase = Pick<Prisma.TransactionClient, "jobRun">;
 export interface TickResult {
@@ -86,6 +91,14 @@ export async function runJobsTick(
     }
   }
 
+  const rolloverWindow = weeklyRolloverWindow(now);
+  const rollover = rolloverWindow
+    ? await run(
+        weeklyRolloverJob,
+        () => runWeeklyRollover(database, rolloverWindow),
+        rolloverWindow.runKey,
+      )
+    : null;
   const day = await run("schedule", () => readJobSchedule(database, snapshot));
   const reminders = [];
   if (day) {
@@ -117,6 +130,7 @@ export async function runJobsTick(
       : null;
   return {
     ...heartbeat,
+    rollover,
     reminders,
     digest,
     heldPush,

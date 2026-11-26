@@ -2,7 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { inboxKey } from "../../lib/inbox-key";
-import { myDayDtoSchema, type MyDay, type MyDayTask } from "../../lib/my-day";
+import {
+  myDayDecisionRulesHeader,
+  myDayDtoSchema,
+  type MyDay,
+  type MyDayTask,
+} from "../../lib/my-day";
 import { myDayKey } from "../../lib/my-day-key";
 import type { TaskBlockInput, TaskStatusInput } from "../../lib/task-lifecycle";
 import { taskDtoSchema, type TaskDto } from "../../lib/tasks";
@@ -50,6 +55,7 @@ export function useMyDay(actorId: string, initialData?: MyDay) {
       const response = await fetch("/api/my-day", {
         signal,
         cache: "no-store",
+        headers: { [myDayDecisionRulesHeader]: "1" },
       });
       if (response.status === 401 || response.status === 403) return null;
       if (!response.ok) throw await taskApiError(response);
@@ -159,6 +165,7 @@ function reconcile(day: MyDay, task: MyDayTask, saved: TaskDto): MyDayTask[] {
       canReview: saved.reviewerId === day.actor.id,
       isBlocked: saved.isBlocked,
       blockedReason: saved.blockedReason,
+      rolloverCount: saved.rolloverCount,
       startedAt: saved.startedAt,
       completedAt: saved.completedAt,
       lastActivityAt: saved.lastActivityAt,

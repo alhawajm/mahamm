@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { decisionRulesSchema } from "./needs-decision";
 import { taskDateSchema, taskDtoSchema, taskIdentifierSchema } from "./tasks";
 import { deadlineInstant, endOfWorkWeek, todayInBusinessTz } from "./time";
 
@@ -57,6 +58,7 @@ export const myDayDtoSchema = z
     actor: person,
     now: z.iso.datetime(),
     today: taskDateSchema,
+    decisionRules: decisionRulesSchema.optional(),
     planPrompt: z
       .object({ hideAt: z.iso.datetime() })
       .strict()
@@ -79,6 +81,8 @@ export const myDayDtoSchema = z
       .max(3),
   })
   .strict();
+
+export const myDayDecisionRulesHeader = "x-mahamm-my-day-decision-rules";
 
 export type MyDay = z.infer<typeof myDayDtoSchema>;
 export type MyDayTask = z.infer<typeof myDayTaskSchema>;

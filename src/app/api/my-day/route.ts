@@ -1,4 +1,4 @@
-import { myDayDtoSchema } from "../../../lib/my-day";
+import { myDayDecisionRulesHeader, myDayDtoSchema } from "../../../lib/my-day";
 import { auth } from "../../../server/auth/auth";
 import { taskJson, taskRoute } from "../../../server/http/task-route";
 import { requestClock } from "../../../server/request-clock";
@@ -15,7 +15,12 @@ export async function GET(request: Request) {
     const { db } = await import("../../../server/db");
     return taskJson(
       myDayDtoSchema.parse(
-        await getMyDay(db, { id: actorId }, requestClock(request.headers)),
+        await getMyDay(
+          db,
+          { id: actorId },
+          requestClock(request.headers),
+          request.headers.get(myDayDecisionRulesHeader) === "1",
+        ),
       ),
     );
   });
