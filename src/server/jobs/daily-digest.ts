@@ -1,28 +1,18 @@
 import type { Prisma } from "../../generated/prisma/client";
 import type { Clock } from "../../lib/clock";
 import { dailyDigestNotificationKeyPrefix } from "../../lib/notifications";
-import {
-  calendarDateToStorage,
-  deadlineInstant,
-  isWorkingDay,
-  todayInBusinessTz,
-} from "../../lib/time";
+import { calendarDateToStorage } from "../../lib/time";
 import { can } from "../auth/permissions";
 import { readDigestContent } from "../services/digest-content";
 import {
-  taskInstant,
   taskTransaction,
   type TaskDatabase,
 } from "../services/task-transaction";
+import { recordJobFailure } from "./job-failure";
+import { isDue, readBusinessDay, type BusinessDay } from "./schedule";
 
 type DigestDatabase = TaskDatabase &
   Pick<Prisma.TransactionClient, "holiday" | "user">;
-
-const digestTimeFormat = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-
-function isDue(date: string, time: string, now: Date) {
-  return digestTimeFormat.test(time) && deadlineInstant(date, time) <= now;
-}
 
 async function postDailyDigest(
   database: TaskDatabase,
@@ -43,13 +33,11 @@ async function postDailyDigest(
     )
       return null;
 
-    if (
-      await transaction.jobRun.findUnique({
-        where: { runKey },
-        select: { id: true },
-      })
-    )
-      return null;
+    const previous = await transaction.jobRun.findUnique({
+      where: { runKey },
+      select: { ok: true },
+    });
+    if (previous && previous.ok !== false) return null;
 
     if (
       await transaction.holiday.findUnique({
@@ -62,19 +50,19 @@ async function postDailyDigest(
     const content = await readDigestContent(transaction, recipient, now);
     const state = content.sections.length ? "notified" : "empty";
     // Checkpoint even an empty result. Roll back both records on any write failure.
-    const run = await transaction.jobRun.createMany({
-      data: [
-        {
-          job: "digest",
-          runKey,
-          startedAt: now,
-          finishedAt: now,
-          ok: true,
-          details: { state },
-        },
-      ],
-      skipDuplicates: true,
-    });
+    const outcome = { finishedAt: now, ok: true, details: { state } };
+    const run = previous
+      ? await transaction.jobRun.updateMany({
+          where: { runKey, ok: false },
+          data: {
+            ...outcome,
+            details: { state, recoveredFromFailure: true },
+          },
+        })
+      : await transaction.jobRun.createMany({
+          data: { job: "digest", runKey, startedAt: now, ...outcome },
+          skipDuplicates: true,
+        });
     if (!run.count) return null;
     if (state === "empty") return state;
     const notice = await transaction.notification.createMany({
@@ -87,15 +75,13 @@ async function postDailyDigest(
   });
 }
 
-export async function runDailyDigest(database: DigestDatabase, clock: Clock) {
-  const now = taskInstant(clock);
-  const date = todayInBusinessTz(now);
-  const workingDay =
-    isWorkingDay(date, new Set()) &&
-    !(await database.holiday.findUnique({
-      where: { date: calendarDateToStorage(date) },
-      select: { date: true },
-    }));
+export async function runDailyDigest(
+  database: DigestDatabase,
+  clock: Clock,
+  day?: BusinessDay,
+) {
+  const { now, date, workingDay } =
+    day ?? (await readBusinessDay(database, clock));
   const totals = { date, workingDay, notified: 0, empty: 0, failed: 0 };
   if (!workingDay) return totals;
 
@@ -110,7 +96,15 @@ export async function runDailyDigest(database: DigestDatabase, clock: Clock) {
       const outcome = await postDailyDigest(database, id, date, now);
       if (outcome) totals[outcome]++;
     } catch {
-      // A subsequent tick can retry. Log only aggregate failures.
+      // Record the failure after rollback, allowing a later tick to retry.
+      await taskTransaction(database, (transaction) =>
+        recordJobFailure(
+          transaction,
+          "digest",
+          `${dailyDigestNotificationKeyPrefix}${id}:${date}`,
+          now,
+        ),
+      );
       totals.failed++;
     }
   }

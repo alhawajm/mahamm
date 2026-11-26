@@ -145,7 +145,13 @@ describe("real PostgreSQL scheduler and health", () => {
             "The scheduler CLI did not return its safe JSON result.",
           );
         }
-        expect(payload).toEqual({ job: "heartbeat", runKey, recorded });
+        expect(payload).toMatchObject({
+          job: "heartbeat",
+          runKey,
+          recorded,
+          digest: { date: "2026-10-28", failed: 0 },
+          failures: [],
+        });
       }
       expect(await database.jobRun.count({ where: { runKey } })).toBe(1);
     });

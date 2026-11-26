@@ -163,7 +163,7 @@ The [foundation review pack](phase-0-review.md) provides one simple preview, eig
 - e2e J1–J6 (en + ar), axe clean, My Day performance budget met, "Report a problem" link (mailto admin), seed replaced by real users/projects for production.
 - Use the [tech pilot tutorial](tech-pilot-tutorial.md) to start with real team work on day one.
 - Pilot feedback D-88 adds All my tasks to My Day so people can find owned work beyond the current week.
-- **Phase 1 gate:** tech team uses it **daily for 2 weeks**; feedback logged in `08-decisions-log.md`; top issues fixed.
+- **Phase 1 handoff (D-89):** the owner waived the two-week usage gate. Staff can use the shipped release and report issues as they arise. Mobile startup remains a measured follow-up.
 
 ---
 

@@ -13,6 +13,13 @@ export {
 } from "./notification-summary";
 
 export const dailyDigestNotificationKeyPrefix = "digest:in-app:";
+export const failureSummaryNotificationKeyPrefix = "failure-summary:in-app:";
+
+export const failureSummaryDataSchema = z.strictObject({
+  date: taskDateSchema,
+  failedRuns: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  affectedJobs: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+});
 
 const notificationId = z.string().regex(/^[A-Za-z0-9_-]{1,150}$/);
 const instant = z.iso.datetime();
@@ -92,9 +99,16 @@ const digestNotificationSchema = z.strictObject({
   href: z.literal(dailyDigestNotificationHref),
 });
 
+const failureSummaryNotificationSchema = failureSummaryDataSchema.extend({
+  ...notificationDetails,
+  kind: z.literal("jobFailureSummary"),
+  href: z.literal("/settings/admin"),
+});
+
 const notificationSchema = z.discriminatedUnion("kind", [
   taskNotificationSchema,
   digestNotificationSchema,
+  failureSummaryNotificationSchema,
 ]);
 export type NotificationFeedItem = z.infer<typeof notificationSchema>;
 

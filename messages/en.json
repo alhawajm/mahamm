@@ -316,6 +316,7 @@
     "due": "Due {date}",
     "teamMember": "A teammate",
     "dailyDigestReady": "Your daily digest is ready.",
+    "jobFailureSummary": "Scheduled work on {date}: {runs} failed runs across {jobs} jobs. Open admin settings.",
     "activity": {
       "requestReceived": "<person></person> sent you a request for <task></task>.",
       "requestReassigned": "<person></person> reassigned <task></task> to you.",
@@ -471,6 +472,8 @@
     "rollovers": "Rolled over this week ({number})",
     "more": "{count, plural, one {And {number} more task} other {And {number} more tasks}}",
     "testSubject": "Mahamm test email",
+    "failureSubject": "Scheduled work needs attention",
+    "failureBody": "On {date}, {runs, plural, one {# scheduled run failed} other {# scheduled runs failed}} across {jobs, plural, one {# job} other {# jobs}}. Open admin settings to follow up.",
     "testTitle": "Email is working",
     "testBody": "Mahamm can send updates to this Outlook mailbox.",
     "openApp": "Open Mahamm"

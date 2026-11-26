@@ -5,6 +5,8 @@ import { declineReasonSchema } from "../../lib/inbox";
 import {
   dailyDigestNotificationHref,
   dailyDigestNotificationKeyPrefix,
+  failureSummaryDataSchema,
+  failureSummaryNotificationKeyPrefix,
   type MarkNotificationsRead,
   type NotificationCursor,
   type NotificationFeed,
@@ -13,7 +15,7 @@ import {
 } from "../../lib/notifications";
 import { taskDateSchema } from "../../lib/tasks";
 import { todayInBusinessTz } from "../../lib/time";
-import { visibleTasksWhere, type Actor } from "../auth/permissions";
+import { can, visibleTasksWhere, type Actor } from "../auth/permissions";
 import { taskNotificationTypes } from "../notify";
 import {
   taskActor,
@@ -42,10 +44,25 @@ const selection = {
 type Row = Prisma.NotificationGetPayload<{ select: typeof selection }>;
 
 /** The badge, feed, and read mutations use the same current authorization. */
-function visibleNotifications(actor: Actor): Prisma.NotificationWhereInput {
+export function visibleNotifications(
+  actor: Actor,
+): Prisma.NotificationWhereInput {
   return {
     userId: actor.id,
     OR: [
+      ...(can(actor, "admin.manage")
+        ? [
+            {
+              type: "JOB_FAILURE_SUMMARY",
+              dedupeKey: { startsWith: failureSummaryNotificationKeyPrefix },
+              taskId: null,
+              projectId: null,
+              actorId: null,
+              emailedAt: null,
+              pushedAt: null,
+            },
+          ]
+        : []),
       {
         type: "DAILY_DIGEST",
         dedupeKey: { startsWith: dailyDigestNotificationKeyPrefix },
@@ -143,6 +160,17 @@ function notificationDto(
       kind: "dailyDigest",
       href: dailyDigestNotificationHref,
     };
+  if (row.type === "JOB_FAILURE_SUMMARY") {
+    const metadata = failureSummaryDataSchema.safeParse(row.data);
+    return metadata.success
+      ? {
+          ...details,
+          ...metadata.data,
+          kind: "jobFailureSummary",
+          href: "/settings/admin",
+        }
+      : null;
+  }
   if (!row.task) return null;
   const type = typeSchema.parse(row.type);
   const metadata = metadataSchema.safeParse(row.data).data;

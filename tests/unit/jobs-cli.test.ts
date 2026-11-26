@@ -63,4 +63,14 @@ describe("one-shot scheduler CLI failure boundary", () => {
     expect(result.stdout).toBe("");
     expect(result.stderr.includes("unit-private-host")).toBe(false);
   });
+
+  test("refuses simulated rules on a database outside the isolated test naming convention", () => {
+    const result = invoke(
+      ["--now=2026-10-28T10:00:00+03:00"],
+      "postgresql://unit-private-host.invalid/production",
+    );
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr.includes("unit-private-host")).toBe(false);
+  });
 });

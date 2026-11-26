@@ -169,6 +169,7 @@ describe("daily digest scheduling", () => {
         projectId: null,
         actorId: null,
         emailedAt: null,
+        pushHeldAt: null,
         pushedAt: null,
         readAt: null,
         data: {},
@@ -373,7 +374,7 @@ describe("daily digest scheduling", () => {
     { delegate: "task", operation: "findMany" },
     { delegate: "notification", operation: "createMany" },
   ] as const)(
-    "retries after a failed $delegate $operation without leaving an incomplete claim",
+    "records and retries a failed $delegate $operation",
     async ({ delegate, operation }) => {
       await configure(actors.owner);
       await dueTask();
@@ -398,13 +399,21 @@ describe("daily digest scheduling", () => {
       await expect(
         runDailyDigest({ ...schedulerDatabase, ...fault }, clock),
       ).resolves.toMatchObject({ notified: 0, failed: 1 });
-      expect(await readRun()).toBeNull();
+      expect(await readRun()).toMatchObject({
+        ok: false,
+        startedAt: instant,
+        finishedAt: instant,
+      });
       expect(await notices()).toEqual([]);
 
       await expect(
         runDailyDigest(schedulerDatabase, clock),
       ).resolves.toMatchObject({ notified: 1, failed: 0 });
-      expect(await readRun()).toMatchObject({ ok: true, finishedAt: instant });
+      expect(await readRun()).toMatchObject({
+        ok: true,
+        finishedAt: instant,
+        details: { state: "notified", recoveredFromFailure: true },
+      });
       expect((await notices()).map(({ dedupeKey }) => dedupeKey)).toEqual([
         runKey(),
       ]);

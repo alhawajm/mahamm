@@ -316,6 +316,7 @@
     "due": "التسليم {date}",
     "teamMember": "أحد الزملاء",
     "dailyDigestReady": "ملخّصك اليومي جاهز.",
+    "jobFailureSummary": "الأعمال المجدولة في {date}: عدد مرات التعذّر {runs}، وعدد أنواع الأعمال المتأثرة {jobs}. افتح إعدادات الإدارة.",
     "activity": {
       "requestReceived": "طلب جديد من <person></person> بشأن <task></task>.",
       "requestReassigned": "أعاد <person></person> إسناد طلب <task></task> إليك.",
@@ -471,6 +472,8 @@
     "rollovers": "مهام مرحّلة هذا الأسبوع ({number})",
     "more": "{count, plural, =1 {ومهمة أخرى} =2 {ومهمتان أخريان} few {و{number} مهام أخرى} other {و{number} مهمة أخرى}}",
     "testSubject": "رسالة تجريبية من مهام",
+    "failureSubject": "أعمال مجدولة تحتاج إلى متابعة",
+    "failureBody": "في {date}، تعذّرت أعمال مجدولة. عدد مرات التعذّر {runs}، وعدد أنواع الأعمال المتأثرة {jobs}. افتح إعدادات الإدارة للمتابعة.",
     "testTitle": "تمّ إرسال البريد بنجاح",
     "testBody": "يمكن لمهام إرسال التحديثات إلى بريدك في Outlook.",
     "openApp": "فتح مهام"
