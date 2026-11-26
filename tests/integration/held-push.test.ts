@@ -385,10 +385,11 @@ test("a lost claim response with a durable JobRun needs no second failure record
   const transport = vi.fn<HeldPushTransport>().mockResolvedValue("delivered");
   const scheduler = scopedDatabase();
   // Preserve the callback overload used by the job and fail only after commit.
-  const $transaction = (async (
-    ...args: Parameters<typeof scheduler.$transaction>
-  ) => {
-    await scheduler.$transaction(...args);
+  const $transaction = (async <T>(
+    work: (transaction: Prisma.TransactionClient) => Promise<T>,
+    options?: Parameters<typeof scheduler.$transaction>[1],
+  ): Promise<T> => {
+    await scheduler.$transaction(work, options);
     throw new Error("lost claim response");
   }) as typeof scheduler.$transaction;
 
