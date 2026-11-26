@@ -107,6 +107,7 @@ Every product or technical decision that shapes the build. When something change
 | D-88 | 2026-11-25 | **Give each person an All my tasks view.** | Pilot feedback identified future tasks that were hard to find from My Day. List accepted work owned by the signed-in person across all dates, grouped by stage, with due dates and the latest visible Task Detail comment. Closed tasks are available in a disclosure. | Active |
 | D-89 | 2026-11-26 | **Continue after the Phase 1 release and collect staff feedback as it comes in.** | The owner waived the two-week wait and approved using an isolated, seeded copy of the app for realistic workflow checks. The My Day startup budget remains a follow-up. | Active |
 | D-90 | 2026-11-26 | **Equal quiet-hour start and end times disable the time window on workdays. Show yesterday’s scheduler failures in Mahamm when email is unavailable.** | Weekend and holiday holds still apply. Each admin receives one count-only summary per Bahrain date. An independently configured mailer can deliver it by email. Mahamm keeps the tray entry if email is unavailable or acceptance is uncertain. | Active |
+| D-91 | 2026-11-26 | **Refresh Capture’s authorized project lookup after a project is created, edited, archived or restored.** | The seeded English and Arabic walkthroughs found that Capture could still use the old project list after navigation. Wait for the fresh lookup before completing the project action and keep the current capture draft. | Active |
 
 ## Open questions (current defaults in brackets)
 

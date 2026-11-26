@@ -19,6 +19,7 @@ import {
   captureContextDtoSchema,
   type CaptureContextDto,
 } from "../../lib/capture-context";
+import { captureContextKey } from "../../lib/capture-context-key";
 import {
   chooseCaptureReference,
   createCaptureDraft,
@@ -68,7 +69,6 @@ const emptyDetails = (): CaptureDetails => ({
   checklistText: "",
   isPrivate: false,
 });
-const captureKey = (actorId: string) => ["capture-context", actorId] as const;
 
 function subscribeOnline(changed: () => void) {
   window.addEventListener("online", changed);
@@ -203,7 +203,7 @@ export function CaptureProvider({
   );
   const failedAttempts = useRef<Attempt[]>([]);
   const query = useQuery({
-    queryKey: captureKey(actorId),
+    queryKey: captureContextKey(actorId),
     enabled: online,
     refetchInterval: 60_000,
     queryFn: async ({ signal }): Promise<ContextSample> => {
@@ -224,7 +224,9 @@ export function CaptureProvider({
           ["UNAUTHENTICATED", "FORBIDDEN"].includes(error.code)
         )
           setDeniedSample({
-            sample: client.getQueryData<ContextSample>(captureKey(actorId)),
+            sample: client.getQueryData<ContextSample>(
+              captureContextKey(actorId),
+            ),
           });
         throw error;
       }
@@ -276,7 +278,7 @@ export function CaptureProvider({
     void client.invalidateQueries({ queryKey: projectBoardKey(actorId) });
     await Promise.allSettled([
       client.invalidateQueries({ queryKey: projectCacheKey(actorId) }),
-      client.invalidateQueries({ queryKey: captureKey(actorId) }),
+      client.invalidateQueries({ queryKey: captureContextKey(actorId) }),
     ]);
   }
   function undoAction(attempt: Attempt) {
@@ -309,7 +311,7 @@ export function CaptureProvider({
     // Undo needs the confirmed ID, not those GETs; leave mutations untouched.
     await Promise.allSettled([
       client.cancelQueries({ queryKey: projectCacheKey(actorId) }),
-      client.cancelQueries({ queryKey: captureKey(actorId) }),
+      client.cancelQueries({ queryKey: captureContextKey(actorId) }),
     ]);
     const release = await lockProjectCache(client);
     let snapshot: ProjectCacheSnapshot | undefined;
@@ -443,7 +445,7 @@ export function CaptureProvider({
           },
         },
       });
-      void client.invalidateQueries({ queryKey: captureKey(actorId) });
+      void client.invalidateQueries({ queryKey: captureContextKey(actorId) });
     },
     onSettled: async (_task, error, attempt, optimistic) => {
       try {
