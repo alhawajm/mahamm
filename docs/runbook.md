@@ -60,7 +60,7 @@ Inside the jobs runtime, with its private environment already configured:
 pnpm jobs:tick
 ```
 
-The process inserts one successful heartbeat `JobRun` per five-minute UTC bucket and exits. Its safe JSON result contains `job`, `runKey` and `recorded`. A retry in the same bucket returns `recorded:false` and leaves the original timestamps unchanged. A real tick also checks scheduled in-app digests and logs aggregate outcomes. Other rule jobs remain in their scheduled milestones.
+The process inserts one successful heartbeat `JobRun` per five-minute UTC bucket and exits. Its JSON result contains `job`, `runKey`, `recorded` and aggregate outcomes for the scheduled work. A retry in the same bucket returns `recorded:false` and leaves the original heartbeat timestamps intact. Digest failures are recorded and can retry. Prior-day failures appear once per active admin, using the Bahrain calendar day.
 
 For a controlled **local/test** simulation, select the isolated test database privately, then run:
 
@@ -68,7 +68,7 @@ For a controlled **local/test** simulation, select the isolated test database pr
 pnpm jobs:tick --now=2026-10-28T10:00:00+03:00
 ```
 
-An explicit offset is required. Simulated or manually inserted rows are not evidence that Railway's live schedule works. To inspect actual cadence, use a read-only database session and record metadata only:
+An explicit offset and a PostgreSQL database name ending in `_test` are required. The clock runs the same database-backed schedule. The simulation uses in-app notifications and disables external delivery. To inspect actual Railway cadence, use a read-only database session and record metadata only:
 
 ```sql
 SELECT "job", "runKey", "startedAt", "finishedAt", "ok"
@@ -98,9 +98,11 @@ Enable `AUTH_PERSONAL_INVITES=1` on the web service with its canonical HTTPS `AU
 
 ## In-app daily digest
 
-The five-minute job respects Bahrain working days, holidays, and each person's digest preferences. A qualifying recipient gets one **Daily digest** entry in the notification tray when there is work to review. It opens the live digest on My Day. An empty check records its outcome without creating a notification. Review the aggregate scheduler outcomes and `digest:in-app:{userId}:{date}` records when diagnosing reminders. `pnpm jobs:tick --now=...` records only the simulated heartbeat.
+The five-minute job respects Bahrain working days, holidays, and each person's digest preferences. A qualifying recipient gets one **Daily digest** entry in the notification tray when there is work to review. It opens the live digest on My Day. An empty check records its outcome without creating a notification. Review the aggregate scheduler outcomes and `digest:in-app:{userId}:{date}` records when diagnosing reminders. Pending phone deliveries use explicit queue markers and respect those working days and personal quiet hours. Actual phone delivery is wired in P2-05.
 
 The optional admin email test has its own Exchange sender configuration. If email is enabled separately, use a dedicated single-tenant app with an Exchange role scoped to the approved shared mailbox. Verify the allowed sender and an unrelated mailbox with `Test-ServicePrincipalAuthorization` before adding `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET`, and `MAIL_SENDER` to the web service. The daily digest works without those variables. [Microsoft Exchange application RBAC](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac)
+
+Scheduler failure summaries independently use those optional sender variables on the jobs service. Each summary contains the date and aggregate counts. When the sender is unavailable, the admin sees the summary in Mahamm. A pending or ambiguous send keeps that entry visible and prevents a duplicate email attempt.
 
 ## Encrypted backups and recovery
 

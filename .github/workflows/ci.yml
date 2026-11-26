@@ -17,7 +17,8 @@ jobs:
   quality:
     name: Quality gates
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The complete browser suites can exceed 30 minutes on shared runners.
+    timeout-minutes: 40
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       DATABASE_URL: postgresql://mahamm:mahamm-ci-local-only@127.0.0.1:5432/mahamm_test?schema=public

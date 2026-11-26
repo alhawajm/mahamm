@@ -4,8 +4,8 @@ import { loadEnvFile } from "node:process";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client.ts";
 import { tickClock } from "../src/server/jobs/arguments.ts";
-import { runDailyDigest } from "../src/server/jobs/daily-digest.ts";
-import { tick } from "../src/server/jobs/tick.ts";
+import { runJobsTick } from "../src/server/jobs/tick.ts";
+import { getMailRuntime } from "../src/server/notify/mail-runtime.ts";
 
 async function main() {
   const args = process.argv.slice(2);
@@ -17,16 +17,30 @@ async function main() {
   const url = new URL(connectionString);
   if (!["postgres:", "postgresql:"].includes(url.protocol))
     throw new Error("Jobs require a PostgreSQL connection.");
+  if (
+    args.length &&
+    (process.env.NODE_ENV === "production" ||
+      !decodeURIComponent(url.pathname.slice(1)).endsWith("_test"))
+  )
+    throw new Error(
+      "Simulation requires an isolated PostgreSQL _test database.",
+    );
   const database = new PrismaClient({
     adapter: new PrismaPg({ connectionString, connectionTimeoutMillis: 5000 }),
     log: [],
     errorFormat: "minimal",
   });
   try {
-    const heartbeat = await tick(database, clock);
-    // Historical clock probes record only a heartbeat.
-    const digest = args.length ? null : await runDailyDigest(database, clock);
-    console.log(JSON.stringify(digest ? { ...heartbeat, digest } : heartbeat));
+    const result = await runJobsTick(database, clock, {
+      mail: args.length ? null : getMailRuntime(),
+    });
+    console.log(JSON.stringify(result));
+    if (
+      result.failures.length ||
+      result.digest?.failed ||
+      result.heldPush?.failed
+    )
+      process.exitCode = 1;
   } finally {
     await database.$disconnect();
   }

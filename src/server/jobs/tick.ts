@@ -1,5 +1,13 @@
-import type { Prisma } from "../../generated/prisma/client";
-import type { Clock } from "../../lib/clock";
+import type { Prisma, PrismaClient } from "../../generated/prisma/client";
+import { fixedClock, type Clock } from "../../lib/clock";
+import type { MailRuntime } from "../notify/mail-runtime";
+import { taskInstant } from "../services/task-transaction";
+import { runDailyDigest } from "./daily-digest";
+import { deliverFailureSummaryEmails } from "./failure-email";
+import { failureSummaryJob, runFailureSummary } from "./failure-summary";
+import { deliverHeldPush, type HeldPushTransport } from "./held-push";
+import { recordJobFailure } from "./job-failure";
+import { readJobSchedule } from "./schedule";
 
 export type JobsDatabase = Pick<Prisma.TransactionClient, "jobRun">;
 export interface TickResult {
@@ -10,7 +18,7 @@ export interface TickResult {
 
 const intervalMilliseconds = 5 * 60 * 1000;
 
-/** P0-08 runs only the real scheduler heartbeat; rule jobs arrive separately. */
+/** Record the five-minute heartbeat even when no rule job is due. */
 export async function tick(
   database: JobsDatabase,
   clock: Clock,
@@ -37,4 +45,59 @@ export async function tick(
     skipDuplicates: true,
   });
   return { job: "heartbeat", runKey, recorded: result.count === 1 };
+}
+
+type SchedulerDatabase = Pick<
+  PrismaClient,
+  "$transaction" | "holiday" | "setting" | "user" | "notification" | "jobRun"
+>;
+
+export async function runJobsTick(
+  database: SchedulerDatabase,
+  clock: Clock,
+  { push, mail }: { push?: HeldPushTransport; mail?: MailRuntime | null } = {},
+) {
+  const now = taskInstant(clock);
+  const snapshot = fixedClock(now);
+  const heartbeat = await tick(database, snapshot);
+  const failures: string[] = [];
+  async function noteFailure(job: string) {
+    await recordJobFailure(database, job, `${job}:${heartbeat.runKey}`, now);
+    failures.push(job);
+  }
+  async function run<T>(job: string, operation: () => Promise<T>) {
+    try {
+      return await operation();
+    } catch {
+      await noteFailure(job);
+      return null;
+    }
+  }
+
+  const day = await run("schedule", () => readJobSchedule(database, snapshot));
+  const digest =
+    day && (await run("digest", () => runDailyDigest(database, snapshot, day)));
+  const heldPush =
+    day &&
+    (await run("deliverHeldPush", () =>
+      deliverHeldPush(database, { ...day, transport: push }),
+    ));
+  if (heldPush?.unrecordedFailures) await noteFailure("deliverHeldPush");
+  const failureSummary = await run(failureSummaryJob, () =>
+    runFailureSummary(database, snapshot),
+  );
+  const failureEmail =
+    mail && failureSummary
+      ? await run(failureSummaryJob, () =>
+          deliverFailureSummaryEmails(database, failureSummary.date, now, mail),
+        )
+      : null;
+  return {
+    ...heartbeat,
+    digest,
+    heldPush,
+    failureSummary,
+    failureEmail,
+    failures,
+  };
 }

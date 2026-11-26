@@ -1,4 +1,5 @@
 import { createTranslator } from "next-intl";
+import type { z } from "zod";
 
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
@@ -9,6 +10,7 @@ import type {
   DigestSection,
 } from "../../lib/digest";
 import { mailSignInPath } from "../../lib/mail-links";
+import type { failureSummaryDataSchema } from "../../lib/notifications";
 import type { Locale } from "../../lib/preferences";
 import { calendarDateToStorage } from "../../lib/time";
 
@@ -234,6 +236,42 @@ export function renderTestEmail({
       locale,
       brandName,
       heading,
+      [`<p style="margin:0;">${escapeHtml(body)}</p>`],
+      { label, href: origin.href },
+    ),
+  };
+}
+
+export function renderFailureSummaryEmail({
+  locale,
+  appOrigin,
+  date,
+  failedRuns,
+  affectedJobs,
+}: EmailOptions & z.infer<typeof failureSummaryDataSchema>): RenderedEmail {
+  const origin = applicationOrigin(appOrigin);
+  const { t, brandName } = copyFor(locale);
+  const subject = t("failureSubject");
+  const number = new Intl.NumberFormat(locale, { numberingSystem: "latn" });
+  const formattedDate = new Intl.DateTimeFormat(locale, {
+    calendar: "gregory",
+    numberingSystem: "latn",
+    timeZone: "UTC",
+    dateStyle: "long",
+  }).format(calendarDateToStorage(date));
+  const body = t("failureBody", {
+    date: formattedDate,
+    runs: locale === "ar" ? number.format(failedRuns) : failedRuns,
+    jobs: locale === "ar" ? number.format(affectedJobs) : affectedJobs,
+  });
+  const label = t("openApp");
+  return {
+    subject,
+    text: [brandName, subject, body, `${label}\n${origin.href}`].join("\n\n"),
+    html: emailFrame(
+      locale,
+      brandName,
+      subject,
       [`<p style="margin:0;">${escapeHtml(body)}</p>`],
       { label, href: origin.href },
     ),

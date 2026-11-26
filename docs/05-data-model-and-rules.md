@@ -464,7 +464,7 @@ Channels: **in-app** for task notifications and the daily digest, **push** for t
 
 Rules:
 - **Never notify the actor about their own action.**
-- **Quiet hours, weekends and holidays:** push is held and delivered at `quiet.end` on the next working day. The digest reminder appears only on Bahrain working days.
+- **Quiet hours, weekends and holidays:** push is held until `quiet.end` on the next eligible Bahrain working day. Equal start and end times remove the quiet window on working days. The digest reminder appears only on Bahrain working days.
 - **One digest a day, max.** If a user would get more than 5 pushes in an hour, extra pushes collapse into one "You have 6 updates" push.
 - **Dedupe** via `Notification.dedupeKey` (unique). Jobs can retry safely.
 - **In-app history (D-77).** Task actions persist their notices in the same transaction as the change. An explicit mention takes the place of the general comment notice for that person. Unblock notices use the recipients recorded for the corresponding block and check current access again. Notice metadata carries event identifiers, dates and outcomes. Titles come from the currently visible task, and comments and reasons are read at their source.

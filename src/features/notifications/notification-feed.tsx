@@ -1,7 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { BellOff, CalendarDays } from "lucide-react";
+import { BellOff, CalendarDays, CircleAlert } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -68,7 +68,11 @@ function NotificationItem({
   const people = useTranslations("Projects");
   const format = useFormatter();
   const locale = useLocale();
-  const task = item.kind === "dailyDigest" ? null : item;
+  const summary = item.kind === "jobFailureSummary" ? item : null;
+  const task =
+    item.kind === "dailyDigest" || item.kind === "jobFailureSummary"
+      ? null
+      : item;
   const actor = task?.actor;
   const name =
     actor === "FORMER_MEMBER"
@@ -96,7 +100,13 @@ function NotificationItem({
           className={task ? styles.avatar : styles.digestIcon}
           aria-hidden="true"
         >
-          {task ? <Avatar name={name} /> : <CalendarDays size={16} />}
+          {task ? (
+            <Avatar name={name} />
+          ) : summary ? (
+            <CircleAlert size={16} />
+          ) : (
+            <CalendarDays size={16} />
+          )}
         </span>
         <div>
           <p className={styles.sentence}>
@@ -109,7 +119,17 @@ function NotificationItem({
                     </strong>
                   ),
                 })
-              : t("dailyDigestReady")}
+              : summary
+                ? t("jobFailureSummary", {
+                    date: format.dateTime(calendarDateToStorage(summary.date), {
+                      dateStyle: "medium",
+                      timeZone: "UTC",
+                      numberingSystem: "latn",
+                    }),
+                    runs: String(summary.failedRuns),
+                    jobs: String(summary.affectedJobs),
+                  })
+                : t("dailyDigestReady")}
           </p>
           <div className={styles.meta}>
             <time dateTime={item.createdAt} dir="auto">
