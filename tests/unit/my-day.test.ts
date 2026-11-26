@@ -4,6 +4,7 @@ import { GET } from "../../src/app/api/my-day/route";
 import { systemClock } from "../../src/lib/clock";
 import {
   groupMyDay,
+  myDayDecisionRulesHeader,
   myDayDtoSchema,
   myDaySections,
   type MyDay,
@@ -252,6 +253,27 @@ describe("My Day HTTP boundary", () => {
       {},
       { id: self.id },
       systemClock,
+      false,
+    );
+  });
+
+  test("offers decision rules only to clients that opt in", async () => {
+    const currentDay = {
+      ...day([row("owned")]),
+      decisionRules: { rolloverCount: 3, overdueWorkingDays: 5 },
+    };
+    route.service.mockResolvedValue(currentDay);
+    const response = await GET(
+      new Request("http://localhost/api/my-day", {
+        headers: { [myDayDecisionRulesHeader]: "1" },
+      }),
+    );
+    expect(await response.json()).toEqual(currentDay);
+    expect(route.service).toHaveBeenCalledWith(
+      {},
+      { id: self.id },
+      systemClock,
+      true,
     );
   });
 

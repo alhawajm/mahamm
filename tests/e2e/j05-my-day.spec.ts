@@ -8,12 +8,14 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { createTranslator } from "next-intl";
 import ar from "../../messages/ar.json" with { type: "json" };
 import en from "../../messages/en.json" with { type: "json" };
 import { seedDatabase } from "../../prisma/seed";
 import { SEED_IDS, SEED_REFERENCE_ISO } from "../../prisma/seed-data";
 import type { Prisma, User } from "../../src/generated/prisma/client";
 import { fixedClock, systemClock } from "../../src/lib/clock";
+import { myDayDecisionRulesHeader, myDayDtoSchema } from "../../src/lib/my-day";
 import { taskDtoSchema } from "../../src/lib/tasks";
 import {
   addCalendarDays,
@@ -319,6 +321,20 @@ test.describe("J5 My Day", () => {
           throw new Error("Could not warm the isolated J5 routes.");
         });
       expect(statuses).toEqual([200, 200, 200, 404, 404, 404, 404, 404, 400]);
+      const [legacyDay, currentDay] = await Promise.all([
+        context.request.get(endpoint),
+        context.request.get(endpoint, {
+          headers: { [myDayDecisionRulesHeader]: "1" },
+        }),
+      ]);
+      const legacySchema = myDayDtoSchema.omit({ decisionRules: true });
+      expect(legacySchema.safeParse(await legacyDay.json()).success).toBe(true);
+      expect(
+        myDayDtoSchema.parse(await currentDay.json()).decisionRules,
+      ).toEqual({
+        rolloverCount: 3,
+        overdueWorkingDays: 5,
+      });
       const warmPage = await context.newPage();
       await freezeDay(warmPage, "sara");
       await openDay(warmPage);
@@ -1099,6 +1115,7 @@ test.describe("J5 My Day", () => {
       const done = await task("Deliver the final report", "layla", fixedToday, {
         status: "DONE",
         completedAt: instant,
+        rolloverCount: 3,
       });
       await page.unroute(`**${endpoint}`);
       await freezeDay(page, "layla", true);
@@ -1115,6 +1132,11 @@ test.describe("J5 My Day", () => {
       await disclosure.press("Enter");
       await expect(disclosure).toHaveAttribute("aria-expanded", "true");
       await expect(row(doneSection, done.id)).toBeVisible();
+      await expect(
+        row(doneSection, done.id).getByText(messages.MyDay.needsDecision, {
+          exact: true,
+        }),
+      ).toHaveCount(0);
     });
 
     for (const theme of ["LIGHT", "DARK"] as const) {
@@ -1270,7 +1292,7 @@ test.describe("J5 My Day", () => {
                 persona,
                 "2026-10-26",
                 {
-                  rolloverCount: 2,
+                  rolloverCount: 3,
                   isBlocked: true,
                   blockedReason: "Waiting on venue confirmation",
                   blockedSince: instant,
@@ -1341,6 +1363,16 @@ test.describe("J5 My Day", () => {
             row(section(page, "review"), SEED_IDS.tasks.review),
           ).toBeVisible();
           await expect(row(section(page, "overdue"), overdue.id)).toBeVisible();
+          const rolloverRow = row(section(page, "overdue"), overdue.id);
+          const translate = createTranslator({ locale, messages });
+          await expect(
+            rolloverRow.getByTitle(translate("MyDay.rollover", { count: 3 })),
+          ).toBeVisible();
+          await expect(
+            rolloverRow.getByText(messages.MyDay.needsDecision, {
+              exact: true,
+            }),
+          ).toBeVisible();
           const todayRows = section(page, "today").locator("li[data-task-id]");
           await expect(todayRows.first()).toHaveAttribute(
             "data-task-id",

@@ -516,7 +516,9 @@ One entry point: `pnpm jobs:tick` (Railway cron `*/5 * * * *`). Each job checks 
 | `recurrence` (Phase 2) | 00:10 daily | `recur:{date}` | Creates due recurring tasks |
 | `cleanup` | 03:00 daily | `cleanup:{date}` | Expire dead push subscriptions (410 Gone), prune old JobRuns (90 days) |
 
-Overdue requires that the effective deadline has passed before calculating working days late. The three morning jobs checkpoint their successful run together with any notices and appended activity. These notices appear in Mahamm. Phone delivery starts with P2-05.
+Overdue requires that the effective deadline has passed before calculating working days late. The morning jobs checkpoint their successful run together with any notices and appended activity. These notices appear in Mahamm. Phone delivery starts with P2-05.
+
+The rollover window starts at 00:05 Bahrain time on Friday and runs through that Friday. The preceding calendar Thursday anchors the week, including holiday weeks. The count increment, system Activity `{count, weekEnd}`, and successful checkpoint commit together. A private task carries its counter and activity in the owner's authorized views. Scheduler totals and the Sunday digest count shared work.
 
 **Activity types** (append-only): `CREATED`, `UPDATED`, `DELETED`, `ACCEPTED`, `DECLINED`, `MERGED`, `STATUS_CHANGED`, `BLOCKED`, `UNBLOCKED`, `DUE_CHANGED`, `OWNER_CHANGED`, `PLANNED`, `ROLLED_OVER`, `ESCALATED`, `STALE_NUDGED`, `COMMENTED`, `CHECKLIST_CHANGED`, `DECIDED_IN_REVIEW`, `REOPENED`, `DROPPED`, `PRIVACY_CHANGED`, `PROJECT_CREATED`, `PROJECT_UPDATED`, `PROJECT_ARCHIVED`, `PROJECT_RESTORED`, `PROJECT_DELETED`.
 
@@ -536,7 +538,7 @@ All metrics exclude private tasks unless the viewer is the owner, and exclude PE
 | **Days late** | `workingDaysBetween(dueDate, today)` |
 | **Due this week** | open, ACCEPTED, `dueDate` within current work week |
 | **Stale** | IN_PROGRESS and `workingDaysBetween(lastActivityAt, today) ≥ stale.nudgeOwnerAfterWD` |
-| **Needs decision** | open and (`rolloverCount ≥ rollover.decisionThreshold` or overdue ≥ `overdue.escalateAfterWD`) |
+| **Needs decision** | accepted and open, with either `rolloverCount ≥ rollover.decisionThreshold` or a passed effective deadline and `workingDaysBetween(dueDate, today) ≥ overdue.escalateAfterWD` |
 | **Done this week** | `completedAt` within current work week |
 | **On-time rate (4 weeks)** | tasks completed in last 4 work weeks with `completedAt ≤ effective deadline` ÷ all completed in that period (deadline = due date as it was at completion) |
 | **Avg start→done** | mean working days from `startedAt` to `completedAt`, last 30 days |

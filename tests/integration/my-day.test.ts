@@ -29,6 +29,23 @@ beforeEach(async () => {
 afterEach(fixtures.cleanup);
 afterAll(fixtures.dispose);
 
+test("returns configured decision rules and keeps the previous My Day response shape available", async () => {
+  await fixtures.withSetting("rollover.decisionThreshold", 6, () =>
+    fixtures.withSetting("overdue.escalateAfterWD", -1, async () => {
+      const day = await getMyDay(database, actors.owner, clock);
+      expect(day.decisionRules).toEqual({
+        rolloverCount: 6,
+        overdueWorkingDays: 5,
+      });
+
+      const legacy = await getMyDay(database, actors.owner, clock, false);
+      const legacySchema = myDayDtoSchema.omit({ decisionRules: true });
+      expect(legacySchema.safeParse(legacy).success).toBe(true);
+      expect(legacySchema.safeParse(day).success).toBe(false);
+    }),
+  );
+});
+
 test("returns selected visible accepted work once with checklist progress and server capabilities", async () => {
   const project = await fixtureProject();
   const own = await fixtureTask({

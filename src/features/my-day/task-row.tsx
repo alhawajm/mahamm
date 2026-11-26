@@ -1,11 +1,17 @@
 "use client";
 
-import { CalendarDays, ClipboardCheck, Ellipsis, Folder } from "lucide-react";
+import {
+  CalendarDays,
+  ClipboardCheck,
+  Ellipsis,
+  Flag,
+  Folder,
+  RefreshCw,
+} from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import * as DropdownMenu from "radix-ui/dropdown-menu";
 import { useDirection } from "radix-ui/direction";
-import { DirectionalIcon } from "../../components/directional-icon";
 import {
   TaskRow,
   type Status,
@@ -13,6 +19,7 @@ import {
 } from "../../components/ui/content";
 import { Button } from "../../components/ui/controls";
 import type { MyDay, MyDaySection, MyDayTask } from "../../lib/my-day";
+import { acceptedTaskNeedsDecision } from "../../lib/needs-decision";
 import {
   addCalendarDays,
   calendarDateToStorage,
@@ -229,6 +236,7 @@ export function DayTaskRow({
   const actions = taskCommands(task);
   const waiting = section === "waiting";
   const plannedToday = section === "overdue" && task.plannedDate === day.today;
+  const needsDecision = acceptedTaskNeedsDecision(task, day);
   const targets = actions.flatMap((action) => {
     const value = targetStatus[action];
     return value ? [value] : [];
@@ -297,12 +305,21 @@ export function DayTaskRow({
           <RelativeDue day={day} task={task} />
           {plannedToday && <span>{plan("plannedToday")}</span>}
           {task.rolloverCount > 0 && (
-            <span title={t("rollover", { count: task.rolloverCount })}>
-              <DirectionalIcon size={14} name="redo" />
-              <bdi>{task.rolloverCount}</bdi>
+            <span
+              className={styles.rollover}
+              title={t("rollover", { count: task.rolloverCount })}
+            >
+              <RefreshCw size={14} aria-hidden="true" />
+              <bdi aria-hidden="true">{task.rolloverCount}</bdi>
               <span className="sr-only">
                 {t("rollover", { count: task.rolloverCount })}
               </span>
+            </span>
+          )}
+          {needsDecision && (
+            <span className={styles.rollover}>
+              <Flag size={14} aria-hidden="true" />
+              {t("needsDecision")}
             </span>
           )}
           {task.checklist.total > 0 && (

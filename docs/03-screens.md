@@ -72,6 +72,7 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
   7. **Waiting on others** — tasks I requested from others, with their status (collapsed by default)
   8. **Done today** — collapsed, count only ("4 done today ✓")
 - **Task row content:** status icon (tap to cycle To Do → In Progress → Done; long-press/right-click for all statuses) · title · chips: project, due (relative: "Today", "Thu", "2d late"), rollover ↻n, blocked, priority icon · owner avatar (only when not me) · checklist progress "3/7".
+- **Needs decision:** show the label in the task row details when open work reaches the configured rollover or overdue threshold. See `05` §9.
 - **Opening a task:** the title opens Task Detail and preserves the list behind the desktop panel. Phones show a full-screen task view. The task URL works directly on either size.
 - **Desktop:** two columns at ≥ 1280 px: main list (start) and a narrow "This week at a glance" column (end): mini calendar strip Sun–Thu with dots per day and the full date and count for screen readers, plus an inbox preview (3 items).
 - **States:** empty → "Nothing on your plate. Add a task or check the Inbox."; all done → "All done for today. Nice work." with a small illustration; loading → skeleton rows (never spinners).

@@ -878,6 +878,7 @@
     "workingOn": "Working on",
     "blocked": "Blocked",
     "rollover": "Rolled over {count, plural, one {# time} other {# times}}",
+    "needsDecision": "Needs decision",
     "checklist": "{done} of {total} checklist items done",
     "checklistShort": "{done}/{total}",
     "late": "{days}d late",

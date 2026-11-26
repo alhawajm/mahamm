@@ -167,6 +167,9 @@
 .due[data-today]:not([data-overdue]) {
   color: var(--color-text);
 }
+.rollover {
+  color: var(--color-warning);
+}
 .project {
   min-inline-size: 0;
   max-inline-size: 100%;
