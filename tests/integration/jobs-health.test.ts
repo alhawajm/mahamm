@@ -44,6 +44,8 @@ const clock = fixedClock(instant);
 const runKey = "heartbeat:2026-10-28T07:00:00.000Z";
 const nextKey = "heartbeat:2026-10-28T07:05:00.000Z";
 const fixtureKeys = [runKey, nextKey];
+const cliDate = "2026-10-31";
+const cliRunKey = `heartbeat:${cliDate}T07:00:00.000Z`;
 const cwd = mkdtempSync(join(tmpdir(), "mahamm-jobs-cli-integration-"));
 const loader = pathToFileURL(
   createRequire(import.meta.url).resolve("tsx"),
@@ -61,10 +63,10 @@ afterAll(async () => {
   rmdirSync(cwd);
 });
 
-async function isolatedHeartbeats(work: () => Promise<void>) {
+async function isolatedHeartbeats(keys: string[], work: () => Promise<void>) {
   // Concurrent independent clients must commit to exercise the actual unique key.
-  // Refuse pre-existing rows; cleanup matches only these two exact fixture keys.
-  if (await database.jobRun.count({ where: { runKey: { in: fixtureKeys } } }))
+  // Refuse pre-existing rows; cleanup matches only the exact fixture keys.
+  if (await database.jobRun.count({ where: { runKey: { in: keys } } }))
     throw new Error(
       "Scheduler fixture keys already exist; refusing to overwrite them.",
     );
@@ -72,7 +74,7 @@ async function isolatedHeartbeats(work: () => Promise<void>) {
     await work();
   } finally {
     await database.jobRun.deleteMany({
-      where: { job: "heartbeat", runKey: { in: fixtureKeys } },
+      where: { job: "heartbeat", runKey: { in: keys } },
     });
   }
 }
@@ -82,7 +84,7 @@ describe("real PostgreSQL scheduler and health", () => {
     expect(await getHealth(healthDatabase)).toEqual({ status: "ok" });
   });
   test("overlapping ticks create exactly one successful heartbeat and preserve it on retry", async () => {
-    await isolatedHeartbeats(async () => {
+    await isolatedHeartbeats(fixtureKeys, async () => {
       const results = await Promise.all(
         Array.from({ length: 8 }, () => tick(database, clock)),
       );
@@ -116,11 +118,13 @@ describe("real PostgreSQL scheduler and health", () => {
     });
   });
   test("the executable CLI commits once, reports a duplicate, and exits both times", async () => {
-    await isolatedHeartbeats(async () => {
+    // The CLI test uses a weekend, outside the working-day browser fixtures.
+    await isolatedHeartbeats([cliRunKey], async () => {
+      const notices = await database.notification.count();
       for (const recorded of [true, false]) {
         const result = spawnSync(
           process.execPath,
-          ["--import", loader, script, "--now=2026-10-28T10:00:00+03:00"],
+          ["--import", loader, script, `--now=${cliDate}T10:00:00+03:00`],
           {
             cwd,
             encoding: "utf8",
@@ -147,13 +151,16 @@ describe("real PostgreSQL scheduler and health", () => {
         }
         expect(payload).toMatchObject({
           job: "heartbeat",
-          runKey,
+          runKey: cliRunKey,
           recorded,
-          digest: { date: "2026-10-28", failed: 0 },
+          digest: { date: cliDate, workingDay: false, notified: 0, failed: 0 },
           failures: [],
         });
       }
-      expect(await database.jobRun.count({ where: { runKey } })).toBe(1);
+      expect(
+        await database.jobRun.count({ where: { runKey: cliRunKey } }),
+      ).toBe(1);
+      expect(await database.notification.count()).toBe(notices);
     });
   }, 15_000);
 });
