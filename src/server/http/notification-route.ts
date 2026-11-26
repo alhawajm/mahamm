@@ -1,4 +1,5 @@
 import { notificationActorHeader } from "../../lib/notifications";
+import { reminderDetailsHeader } from "../../lib/reminders";
 import { getActor } from "../auth/auth";
 import { TaskError } from "../services/task-transaction";
 
@@ -10,4 +11,10 @@ export async function notificationActor(request: Request) {
   if (expected !== null && expected !== actor.id)
     throw new TaskError("FORBIDDEN");
   return actor;
+}
+
+export function notificationVisibility(request: Request) {
+  return {
+    includeScheduled: request.headers.get(reminderDetailsHeader) === "1",
+  };
 }

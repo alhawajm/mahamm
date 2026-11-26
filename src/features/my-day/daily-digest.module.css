@@ -87,13 +87,28 @@
   list-style: none;
 }
 
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+}
+
 .group a {
   display: flex;
   align-items: center;
+  flex: 1 1 9rem;
+  min-inline-size: 0;
   min-block-size: var(--touch-min);
   padding-block: var(--space-1);
   border-radius: var(--radius-sm);
   color: var(--color-primary);
+  overflow-wrap: anywhere;
+}
+
+.wait {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
   overflow-wrap: anywhere;
 }
 

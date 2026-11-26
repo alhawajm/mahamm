@@ -333,6 +333,9 @@
       "reviewResult": "<person></person> reviewed <task></task>.",
       "reviewApproved": "<person></person> approved <task></task>.",
       "reviewReturned": "<person></person> returned <task></task> with changes.",
+      "overdueRequester": "The task you requested, <task></task>, missed its due date.",
+      "escalated": "<task></task> was flagged for follow-up after its due date passed.",
+      "requestNoResponse": "Your request for <task></task> was waiting for a decision.",
       "taskDone": "<person></person> completed <task></task>.",
       "mentioned": "<person></person> mentioned you on <task></task>.",
       "comment": "<person></person> commented on <task></task>."
@@ -838,6 +841,7 @@
     "unavailable": "Your digest couldn’t load.",
     "retry": "Try again",
     "more": "{count, plural, one {{number} more task} other {{number} more tasks}}",
+    "waiting": "{count, plural, =0 {Waiting today} one {Waiting for {number} workday} other {Waiting for {number} workdays}}",
     "sections": {
       "requests": "New requests",
       "review": "Waiting for your review",

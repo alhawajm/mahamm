@@ -15,6 +15,7 @@ import {
   digestContentSchema,
 } from "../../lib/digest";
 import { myDayKey } from "../../lib/my-day-key";
+import { reminderDetailsHeader } from "../../lib/reminders";
 import { taskApiError } from "./data";
 import styles from "./daily-digest.module.css";
 
@@ -38,7 +39,10 @@ function DigestContent({ actorId }: { actorId: string }) {
     retry: false,
     queryFn: async ({ signal }) => {
       const response = await fetch("/api/my-day/digest", {
-        headers: { [dailyDigestActorHeader]: actorId },
+        headers: {
+          [dailyDigestActorHeader]: actorId,
+          [reminderDetailsHeader]: "1",
+        },
         cache: "no-store",
         signal,
       });
@@ -71,20 +75,35 @@ function DigestContent({ actorId }: { actorId: string }) {
             </h3>
             {items.length > 0 && (
               <ul>
-                {items.map(({ id, title }) => (
-                  <li key={id}>
-                    <Link
-                      prefetch={false}
-                      href={
-                        kind === "requests"
-                          ? `/inbox?tab=received&task=${encodeURIComponent(id)}`
-                          : `/tasks/${encodeURIComponent(id)}`
-                      }
-                    >
-                      <bdi dir="auto">{title}</bdi>
-                    </Link>
-                  </li>
-                ))}
+                {items.map(({ id, title, waitingWorkingDays }) => {
+                  const encodedId = encodeURIComponent(id);
+                  const waitId = `digest-wait-${encodedId}`;
+                  return (
+                    <li key={id} className={styles.row}>
+                      <Link
+                        prefetch={false}
+                        aria-describedby={
+                          waitingWorkingDays === undefined ? undefined : waitId
+                        }
+                        href={
+                          kind === "requests"
+                            ? `/inbox?tab=received&task=${encodedId}`
+                            : `/tasks/${encodedId}`
+                        }
+                      >
+                        <bdi dir="auto">{title}</bdi>
+                      </Link>
+                      {waitingWorkingDays !== undefined && (
+                        <span id={waitId} className={styles.wait}>
+                          {t("waiting", {
+                            count: waitingWorkingDays,
+                            number: String(waitingWorkingDays),
+                          })}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>

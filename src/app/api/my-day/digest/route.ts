@@ -2,6 +2,7 @@ import {
   dailyDigestActorHeader,
   digestContentSchema,
 } from "../../../../lib/digest";
+import { reminderDetailsHeader } from "../../../../lib/reminders";
 import { getActor } from "../../../../server/auth/auth";
 import { taskJson, taskRoute } from "../../../../server/http/task-route";
 import { requestClock } from "../../../../server/request-clock";
@@ -19,10 +20,22 @@ export async function GET(request: Request) {
     if (request.headers.get(dailyDigestActorHeader) !== actor.id)
       throw new TaskError("FORBIDDEN");
     const { db } = await import("../../../../server/db");
-    return taskJson(
-      digestContentSchema.parse(
-        await getDigestContent(db, actor, requestClock(request.headers)),
-      ),
+    const content = await getDigestContent(
+      db,
+      actor,
+      requestClock(request.headers),
     );
+    // Older open tabs decode a strict row shape until their next page load.
+    const response =
+      request.headers.get(reminderDetailsHeader) === "1"
+        ? content
+        : {
+            ...content,
+            sections: content.sections.map(({ items, ...section }) => ({
+              ...section,
+              items: items.map(({ id, title }) => ({ id, title })),
+            })),
+          };
+    return taskJson(digestContentSchema.parse(response));
   });
 }

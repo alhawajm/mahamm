@@ -18,6 +18,7 @@ import {
   notificationFeedSchema,
   notificationUnreadSchema,
 } from "../../src/lib/notifications";
+import { reminderDetailsHeader } from "../../src/lib/reminders";
 import { taskDtoSchema } from "../../src/lib/tasks";
 import {
   addCalendarDays,
@@ -103,7 +104,9 @@ async function readCount(
 
 async function unread(request: APIRequestContext) {
   return readCount(
-    await request.get(unreadPath, { headers: requestHeaders() }),
+    await request.get(unreadPath, {
+      headers: { ...requestHeaders(), [reminderDetailsHeader]: "1" },
+    }),
   );
 }
 
@@ -121,6 +124,7 @@ async function navigateHome(page: Page, timeout = 30_000) {
   expect(badgeResponse.request().headers()[notificationActorHeader]).toBe(
     recipientId,
   );
+  expect(badgeResponse.request().headers()[reminderDetailsHeader]).toBe("1");
   return readCount(badgeResponse);
 }
 
@@ -287,8 +291,185 @@ test.describe("P1-10 in-app notifications", () => {
     expect((await fixtureNotice(pending.id)).readAt).toBeNull();
   });
 
+  test("an open older tab can page and clear its tray without hiding new reminders", async ({
+    page,
+    request,
+  }) => {
+    await signInTaskPersona(page.request, recipient);
+    const task = await createFixture(
+      request,
+      "Confirm the delivery date",
+      "receipt",
+    );
+    const receipt = await fixtureNotice(task.id);
+    const reminder = await database.notification.create({
+      data: {
+        type: "OVERDUE_REQUESTER",
+        taskId: task.id,
+        userId: recipientId,
+        dedupeKey: `test:compat-overdue:${task.id}`,
+        data: { dueDate: addCalendarDays(today, -3) },
+        createdAt: instant,
+      },
+    });
+    await database.notification.createMany({
+      data: Array.from({ length: 30 }, (_, index) => ({
+        type: "COMMENT",
+        taskId: task.id,
+        userId: recipientId,
+        dedupeKey: `test:compat-comment:${task.id}:${index}`,
+        createdAt: beforeToday,
+      })),
+    });
+    const old = { ...requestHeaders(), [notificationActorHeader]: recipientId };
+    const current = { ...old, [reminderDetailsHeader]: "1" };
+    const getFeed = async (path: string, headers: Record<string, string>) => {
+      const response = await page.request.get(path, { headers });
+      expect(response.status()).toBe(200);
+      expect(response.headers()["cache-control"]).toContain("no-store");
+      return notificationFeedSchema.parse(await response.json());
+    };
+
+    const oldPage = await getFeed(feedPath, old);
+    if (!oldPage.nextCursor)
+      throw new Error("Expected a paginated legacy tray.");
+    const olderPage = await getFeed(
+      `${feedPath}?cursor=${encodeURIComponent(oldPage.nextCursor)}`,
+      old,
+    );
+    const legacyItems = [
+      ...Object.values(oldPage.groups).flat(),
+      ...Object.values(olderPage.groups).flat(),
+    ];
+    expect(legacyItems.map(({ id }) => id)).toContain(receipt.id);
+    expect(legacyItems.map(({ id }) => id)).not.toContain(reminder.id);
+    expect(
+      await readCount(await page.request.get(unreadPath, { headers: old })),
+    ).toBe(oldPage.unreadCount);
+    expect(await unread(page.request)).toBe(oldPage.unreadCount + 1);
+
+    const attempt = await page.request.patch(feedPath, {
+      headers: old,
+      data: { id: reminder.id },
+    });
+    expect(await readCount(attempt)).toBe(oldPage.unreadCount);
+    const clear = await page.request.patch(feedPath, {
+      headers: old,
+      data: { all: true },
+    });
+    const remaining = await readCount(clear);
+    expect(await unread(page.request)).toBe(remaining + 1);
+    expect(
+      (
+        await database.notification.findUniqueOrThrow({
+          where: { id: reminder.id },
+        })
+      ).readAt,
+    ).toBeNull();
+    const currentPage = await getFeed(feedPath, current);
+    expect(currentPage.unreadCount).toBe(remaining + 1);
+    expect(currentPage.groups.today).toContainEqual(
+      expect.objectContaining({
+        id: reminder.id,
+        kind: "overdueRequester",
+        readAt: null,
+      }),
+    );
+    const marked = await page.request.patch(feedPath, {
+      headers: current,
+      data: { id: reminder.id },
+    });
+    expect(await readCount(marked)).toBe(remaining);
+    expect(
+      (
+        await database.notification.findUniqueOrThrow({
+          where: { id: reminder.id },
+        })
+      ).readAt,
+    ).toEqual(instant);
+  });
+
   for (const locale of ["en", "ar"] as const) {
     const copy = wording(locale);
+
+    test(`${locale}: scheduled reminders use system copy and open the task or Sent Inbox`, async ({
+      page,
+      request,
+    }) => {
+      test.setTimeout(90_000);
+      const phone = locale === "ar";
+      const theme = phone ? "DARK" : "LIGHT";
+      await setSession(page, locale, theme, phone ? 375 : 1440);
+      const baseline = await unread(page.request);
+      const overdue = await createFixture(
+        request,
+        "Confirm the transport booking",
+        "receipt",
+      );
+      const response = await page.request.post("/api/tasks", {
+        headers: requestHeaders(),
+        data: {
+          title: "Confirm the guest transport list",
+          description: fixtureDescription,
+          ownerId: SEED_IDS.users[sender],
+          dueDate,
+        },
+      });
+      expect(response.status()).toBe(201);
+      const waiting = taskDtoSchema.parse(await response.json());
+      expect(waiting.acceptance).toBe("PENDING");
+      await database.notification.createMany({
+        data: [
+          {
+            type: "OVERDUE_REQUESTER",
+            taskId: overdue.id,
+            userId: recipientId,
+            dedupeKey: `test:overdue:${overdue.id}`,
+            data: { dueDate: addCalendarDays(today, -3) },
+            createdAt: instant,
+          },
+          {
+            type: "REQUEST_NO_RESPONSE",
+            taskId: waiting.id,
+            userId: recipientId,
+            dedupeKey: `test:waiting:${waiting.id}`,
+            createdAt: instant,
+          },
+        ],
+      });
+
+      await openHome(page, locale, theme, baseline + 3);
+      const panel = await openNotifications(page, locale, !phone);
+      const overdueLink = panel.getByRole("link").filter({
+        hasText: copy.activity.overdueRequester.replace(
+          "<task></task>",
+          overdue.title,
+        ),
+      });
+      const waitingHref = `/inbox?tab=sent&task=${waiting.id}`;
+      const waitingLink = panel.getByRole("link").filter({
+        hasText: copy.activity.requestNoResponse.replace(
+          "<task></task>",
+          waiting.title,
+        ),
+      });
+      await expect(overdueLink).toHaveAttribute(
+        "href",
+        `/tasks/${overdue.id}`,
+        {
+          timeout: 30_000,
+        },
+      );
+      await expect(waitingLink).toHaveAttribute("href", waitingHref);
+      await expectTouchTarget(waitingLink);
+      if (phone) await waitingLink.click();
+      else await waitingLink.press("Enter");
+      await expect(page).toHaveURL(new URL(waitingHref, fixtureOrigin).href, {
+        timeout: 30_000,
+      });
+      await expect(panel).toBeHidden();
+    });
+
     test(`${locale} desktop: the bell groups updates across Bahrain midnight and supports keyboard catch-up`, async ({
       page,
       request,

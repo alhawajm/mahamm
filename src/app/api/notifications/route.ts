@@ -4,7 +4,10 @@ import {
   notificationFeedSchema,
   notificationUnreadSchema,
 } from "../../../lib/notifications";
-import { notificationActor } from "../../../server/http/notification-route";
+import {
+  notificationActor,
+  notificationVisibility,
+} from "../../../server/http/notification-route";
 import {
   readTaskJson,
   requireTaskOrigin,
@@ -40,6 +43,7 @@ export async function GET(request: Request) {
           actor,
           requestClock(request.headers),
           cursor?.data,
+          notificationVisibility(request),
         ),
       ),
     );
@@ -63,6 +67,7 @@ export async function PATCH(request: Request) {
           actor,
           input.data,
           requestClock(request.headers),
+          notificationVisibility(request),
         ),
       ),
     );

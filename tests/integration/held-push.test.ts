@@ -8,7 +8,7 @@ import {
   vi,
 } from "vitest";
 import type { Prisma } from "../../src/generated/prisma/client";
-import { deadlineInstant } from "../../src/lib/time";
+import { calendarDateToStorage, deadlineInstant } from "../../src/lib/time";
 import {
   deliverHeldPush,
   type HeldPushTransport,
@@ -87,6 +87,94 @@ afterEach(async () => {
   await fixtures.cleanup();
 });
 afterAll(fixtures.dispose);
+
+test("send held overdue reminders only while the recorded deadline is still overdue", async () => {
+  const deadline = "2026-10-26";
+  const overdue = await fixtureTask({
+    dueDate: calendarDateToStorage(deadline),
+  });
+  const completed = await fixtureTask({
+    status: "DONE",
+    dueDate: overdue.dueDate,
+  });
+  const moved = await fixtureTask({
+    dueDate: calendarDateToStorage("2026-10-30"),
+  });
+  const laterToday = await fixtureTask({
+    dueDate: calendarDateToStorage(date),
+    dueTime: "20:00",
+  });
+  const selfOwned = await fixtureTask({
+    dueDate: overdue.dueDate,
+    ownerId: actors.requester.id,
+  });
+  const options = {
+    userId: actors.requester.id,
+    actorId: null,
+    type: "OVERDUE_REQUESTER",
+    data: { dueDate: deadline },
+  };
+  const due = await notice(overdue.id, options);
+  const invalid = [
+    await notice(completed.id, options),
+    await notice(moved.id, options),
+    await notice(laterToday.id, { ...options, data: { dueDate: date } }),
+    await notice(selfOwned.id, options),
+    await notice(overdue.id, { ...options, data: [] }),
+    await notice(overdue.id, {
+      ...options,
+      type: "ESCALATED",
+      userId: actors.manager.id,
+    }),
+  ];
+  const transport = vi.fn<HeldPushTransport>().mockResolvedValue("delivered");
+  await expect(
+    deliverHeldPush(scopedDatabase(), { ...defaultOptions, transport }),
+  ).resolves.toMatchObject({
+    delivered: 1,
+    retired: invalid.length,
+    failed: 0,
+  });
+  expect(transport).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ notificationId: due.id }),
+  );
+});
+
+test("held request reminders stop after an answer or a new handoff", async () => {
+  const pending = await fixtureTask({ acceptance: "PENDING", dueDate: null });
+  const reassigned = await fixtureTask({
+    acceptance: "PENDING",
+    dueDate: null,
+  });
+  const answered = await fixtureTask();
+  await database.activity.create({
+    data: {
+      taskId: reassigned.id,
+      type: "OWNER_CHANGED",
+      data: { action: "REASSIGN" },
+      createdAt: deadlineInstant(date, "09:30"),
+    },
+  });
+  const options = {
+    userId: actors.requester.id,
+    actorId: null,
+    type: "REQUEST_NO_RESPONSE",
+  };
+  const eligible = await notice(pending.id, options);
+  await notice(reassigned.id, options);
+  await notice(answered.id, options);
+  const transport = vi.fn<HeldPushTransport>().mockResolvedValue("delivered");
+  await expect(
+    deliverHeldPush(scopedDatabase(), { ...defaultOptions, transport }),
+  ).resolves.toMatchObject({
+    delivered: 1,
+    retired: 2,
+    failed: 0,
+  });
+  expect(transport).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ notificationId: eligible.id }),
+  );
+});
 
 test("concurrent and repeated ticks send one explicitly held notification", async () => {
   const task = await fixtureTask();

@@ -11,6 +11,7 @@ import {
   taskTransaction,
   type TaskDatabase,
 } from "../services/task-transaction";
+import { morningReminderJobs } from "./morning-reminders";
 
 export const failureSummaryJob = "failureSummary";
 
@@ -42,7 +43,7 @@ export async function runFailureSummary(
           { ok: false, finishedAt: null, startedAt: period },
           { job: "deliverHeldPush", ok: null, startedAt: period },
           {
-            job: "digest",
+            job: { in: ["digest", ...morningReminderJobs] },
             ok: true,
             startedAt: period,
             details: { path: ["recoveredFromFailure"], equals: true },

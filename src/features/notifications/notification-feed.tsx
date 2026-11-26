@@ -1,7 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { BellOff, CalendarDays, CircleAlert } from "lucide-react";
+import { Bell, BellOff, CalendarDays, CircleAlert } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -74,6 +74,7 @@ function NotificationItem({
       ? null
       : item;
   const actor = task?.actor;
+  const personAvatar = task && actor !== null;
   const name =
     actor === "FORMER_MEMBER"
       ? people("formerMember")
@@ -97,13 +98,15 @@ function NotificationItem({
         data-unread={!item.readAt}
       >
         <span
-          className={task ? styles.avatar : styles.digestIcon}
+          className={personAvatar ? styles.avatar : styles.digestIcon}
           aria-hidden="true"
         >
-          {task ? (
+          {personAvatar ? (
             <Avatar name={name} />
           ) : summary ? (
             <CircleAlert size={16} />
+          ) : task ? (
+            <Bell size={16} />
           ) : (
             <CalendarDays size={16} />
           )}

@@ -28,14 +28,22 @@ export const digestContentSchema = z.strictObject({
       kind: z.enum(sectionOrder),
       count: z.number().int().positive(),
       items: z.array(
-        z.strictObject({ id: taskIdentifierSchema, title: z.string() }),
+        z.strictObject({
+          id: taskIdentifierSchema,
+          title: z.string(),
+          waitingWorkingDays: z.number().int().nonnegative().optional(),
+        }),
       ),
     }),
   ),
   remainingCount: z.number().int().nonnegative(),
 });
 
-export type DigestItem = { id: string; title: string };
+export type DigestItem = {
+  id: string;
+  title: string;
+  waitingWorkingDays?: number;
+};
 export type DigestSection = {
   kind: DigestSectionKind;
   count: number;
@@ -90,6 +98,7 @@ export function buildDigestContent(
   recipientId: string,
   now: Date,
   rolledOver: ReadonlySet<string>,
+  pendingWaits?: ReadonlyMap<string, number>,
 ): DigestContent {
   const date = todayInBusinessTz(now);
   const sunday = calendarWeekday(date) === 0;
@@ -143,7 +152,15 @@ export function buildDigestContent(
       if (seen.has(id)) continue;
       seen.add(id);
       if (listed >= rowLimit) continue;
-      items.push({ id, title });
+      const waitingWorkingDays =
+        kind === "requests" || kind === "review"
+          ? pendingWaits?.get(id)
+          : undefined;
+      items.push(
+        waitingWorkingDays === undefined
+          ? { id, title }
+          : { id, title, waitingWorkingDays },
+      );
       listed++;
     }
     sections.push({ kind, count: group.length, items });

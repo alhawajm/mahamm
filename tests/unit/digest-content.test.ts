@@ -1,5 +1,12 @@
+import { createTranslator } from "next-intl";
 import { expect, test } from "vitest";
-import { buildDigestContent, type DigestCandidate } from "../../src/lib/digest";
+import ar from "../../messages/ar.json";
+import en from "../../messages/en.json";
+import {
+  buildDigestContent,
+  digestContentSchema,
+  type DigestCandidate,
+} from "../../src/lib/digest";
 import { calendarDateToStorage } from "../../src/lib/time";
 
 const now = new Date("2026-10-28T07:00:00.000Z");
@@ -105,6 +112,53 @@ test("sorts requests with Chairman first and deadline work with urgency as a tie
     ["requests", ["old-chairman", "latest", "old-usual"]],
     ["today", ["nearer", "important", "normal", "older", "tie-a", "tie-b"]],
   ]);
+});
+
+test("marks only existing request and review rows and keeps fresh work visible", () => {
+  const content = buildDigestContent(
+    [
+      candidate("fresh", { acceptance: "PENDING" }),
+      candidate("waiting", { acceptance: "PENDING" }),
+      candidate("review", { status: "IN_REVIEW", reviewerId: recipient }),
+      candidate("overdue", { dueTime: "09:59" }),
+    ],
+    recipient,
+    now,
+    new Set(),
+    new Map([
+      ["waiting", 2],
+      ["review", 0],
+      ["overdue", 3],
+    ]),
+  );
+  expect(digestContentSchema.parse(content).sections).toEqual([
+    {
+      kind: "requests",
+      count: 2,
+      items: [
+        { id: "waiting", title: "waiting", waitingWorkingDays: 2 },
+        { id: "fresh", title: "fresh" },
+      ],
+    },
+    {
+      kind: "review",
+      count: 1,
+      items: [{ id: "review", title: "review", waitingWorkingDays: 0 }],
+    },
+    {
+      kind: "overdue",
+      count: 1,
+      items: [{ id: "overdue", title: "overdue" }],
+    },
+  ]);
+});
+
+test("localizes an explicitly configured same-day wait", () => {
+  const formatEn = createTranslator({ locale: "en", messages: en.DailyDigest });
+  const formatAr = createTranslator({ locale: "ar", messages: ar.DailyDigest });
+  const values = { count: 0, number: "0" };
+  expect(formatEn("waiting", values)).toBe("Waiting today");
+  expect(formatAr("waiting", values)).toBe("قيد الانتظار اليوم");
 });
 
 test("caps rows across sections and counts omitted tasks only once", () => {

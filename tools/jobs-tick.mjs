@@ -1,11 +1,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadEnvFile } from "node:process";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../src/generated/prisma/client.ts";
 import { tickClock } from "../src/server/jobs/arguments.ts";
-import { runJobsTick } from "../src/server/jobs/tick.ts";
-import { getMailRuntime } from "../src/server/notify/mail-runtime.ts";
 
 async function main() {
   const args = process.argv.slice(2);
@@ -25,6 +21,13 @@ async function main() {
     throw new Error(
       "Simulation requires an isolated PostgreSQL _test database.",
     );
+  const [{ PrismaPg }, { PrismaClient }, { runJobsTick }, { getMailRuntime }] =
+    await Promise.all([
+      import("@prisma/adapter-pg"),
+      import("../src/generated/prisma/client.ts"),
+      import("../src/server/jobs/tick.ts"),
+      import("../src/server/notify/mail-runtime.ts"),
+    ]);
   const database = new PrismaClient({
     adapter: new PrismaPg({ connectionString, connectionTimeoutMillis: 5000 }),
     log: [],

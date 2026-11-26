@@ -7,6 +7,11 @@ import { deliverFailureSummaryEmails } from "./failure-email";
 import { failureSummaryJob, runFailureSummary } from "./failure-summary";
 import { deliverHeldPush, type HeldPushTransport } from "./held-push";
 import { recordJobFailure } from "./job-failure";
+import {
+  morningReminderJobs,
+  morningReminderKey,
+  runMorningReminder,
+} from "./morning-reminders";
 import { readJobSchedule } from "./schedule";
 
 export type JobsDatabase = Pick<Prisma.TransactionClient, "jobRun">;
@@ -61,20 +66,38 @@ export async function runJobsTick(
   const snapshot = fixedClock(now);
   const heartbeat = await tick(database, snapshot);
   const failures: string[] = [];
-  async function noteFailure(job: string) {
-    await recordJobFailure(database, job, `${job}:${heartbeat.runKey}`, now);
+  async function noteFailure(
+    job: string,
+    runKey = `${job}:${heartbeat.runKey}`,
+  ) {
+    await recordJobFailure(database, job, runKey, now);
     failures.push(job);
   }
-  async function run<T>(job: string, operation: () => Promise<T>) {
+  async function run<T>(
+    job: string,
+    operation: () => Promise<T>,
+    runKey?: string,
+  ) {
     try {
       return await operation();
     } catch {
-      await noteFailure(job);
+      await noteFailure(job, runKey);
       return null;
     }
   }
 
   const day = await run("schedule", () => readJobSchedule(database, snapshot));
+  const reminders = [];
+  if (day) {
+    for (const job of morningReminderJobs) {
+      const result = await run(
+        job,
+        () => runMorningReminder(database, job, day, { queuePush: !!push }),
+        morningReminderKey(job, day.date),
+      );
+      if (result) reminders.push({ job, ...result });
+    }
+  }
   const digest =
     day && (await run("digest", () => runDailyDigest(database, snapshot, day)));
   const heldPush =
@@ -94,6 +117,7 @@ export async function runJobsTick(
       : null;
   return {
     ...heartbeat,
+    reminders,
     digest,
     heldPush,
     failureSummary,
