@@ -105,7 +105,7 @@ async function readCount(
 async function unread(request: APIRequestContext) {
   return readCount(
     await request.get(unreadPath, {
-      headers: { ...requestHeaders(), [reminderDetailsHeader]: "1" },
+      headers: { ...requestHeaders(), [reminderDetailsHeader]: "2" },
     }),
   );
 }
@@ -124,7 +124,7 @@ async function navigateHome(page: Page, timeout = 30_000) {
   expect(badgeResponse.request().headers()[notificationActorHeader]).toBe(
     recipientId,
   );
-  expect(badgeResponse.request().headers()[reminderDetailsHeader]).toBe("1");
+  expect(badgeResponse.request().headers()[reminderDetailsHeader]).toBe("2");
   return readCount(badgeResponse);
 }
 
@@ -291,7 +291,7 @@ test.describe("P1-10 in-app notifications", () => {
     expect((await fixtureNotice(pending.id)).readAt).toBeNull();
   });
 
-  test("an open older tab can page and clear its tray without hiding new reminders", async ({
+  test("older tabs can page and clear the reminder kinds they understand", async ({
     page,
     request,
   }) => {
@@ -312,6 +312,16 @@ test.describe("P1-10 in-app notifications", () => {
         createdAt: instant,
       },
     });
+    const stale = await database.notification.create({
+      data: {
+        type: "STALE_REQUESTER",
+        taskId: task.id,
+        userId: recipientId,
+        dedupeKey: `test:compat-stale:${task.id}`,
+        data: { lastActivityAt: beforeToday.toISOString() },
+        createdAt: instant,
+      },
+    });
     await database.notification.createMany({
       data: Array.from({ length: 30 }, (_, index) => ({
         type: "COMMENT",
@@ -322,7 +332,8 @@ test.describe("P1-10 in-app notifications", () => {
       })),
     });
     const old = { ...requestHeaders(), [notificationActorHeader]: recipientId };
-    const current = { ...old, [reminderDetailsHeader]: "1" };
+    const previous = { ...old, [reminderDetailsHeader]: "1" };
+    const current = { ...old, [reminderDetailsHeader]: "2" };
     const getFeed = async (path: string, headers: Record<string, string>) => {
       const response = await page.request.get(path, { headers });
       expect(response.status()).toBe(200);
@@ -343,10 +354,11 @@ test.describe("P1-10 in-app notifications", () => {
     ];
     expect(legacyItems.map(({ id }) => id)).toContain(receipt.id);
     expect(legacyItems.map(({ id }) => id)).not.toContain(reminder.id);
+    expect(legacyItems.map(({ id }) => id)).not.toContain(stale.id);
     expect(
       await readCount(await page.request.get(unreadPath, { headers: old })),
     ).toBe(oldPage.unreadCount);
-    expect(await unread(page.request)).toBe(oldPage.unreadCount + 1);
+    expect(await unread(page.request)).toBe(oldPage.unreadCount + 2);
 
     const attempt = await page.request.patch(feedPath, {
       headers: old,
@@ -358,7 +370,7 @@ test.describe("P1-10 in-app notifications", () => {
       data: { all: true },
     });
     const remaining = await readCount(clear);
-    expect(await unread(page.request)).toBe(remaining + 1);
+    expect(await unread(page.request)).toBe(remaining + 2);
     expect(
       (
         await database.notification.findUniqueOrThrow({
@@ -366,24 +378,49 @@ test.describe("P1-10 in-app notifications", () => {
         })
       ).readAt,
     ).toBeNull();
-    const currentPage = await getFeed(feedPath, current);
-    expect(currentPage.unreadCount).toBe(remaining + 1);
-    expect(currentPage.groups.today).toContainEqual(
+    const previousPage = await getFeed(feedPath, previous);
+    expect(previousPage.unreadCount).toBe(remaining + 1);
+    expect(previousPage.groups.today).toContainEqual(
       expect.objectContaining({
         id: reminder.id,
         kind: "overdueRequester",
         readAt: null,
       }),
     );
+    expect(previousPage.groups.today.map(({ id }) => id)).not.toContain(
+      stale.id,
+    );
+    expect(
+      await readCount(
+        await page.request.get(unreadPath, { headers: previous }),
+      ),
+    ).toBe(remaining + 1);
+    expect(
+      await readCount(
+        await page.request.patch(feedPath, {
+          headers: previous,
+          data: { all: true },
+        }),
+      ),
+    ).toBe(remaining);
+    const currentPage = await getFeed(feedPath, current);
+    expect(currentPage.unreadCount).toBe(remaining + 1);
+    expect(currentPage.groups.today).toContainEqual(
+      expect.objectContaining({
+        id: stale.id,
+        kind: "staleRequester",
+        readAt: null,
+      }),
+    );
     const marked = await page.request.patch(feedPath, {
       headers: current,
-      data: { id: reminder.id },
+      data: { id: stale.id },
     });
     expect(await readCount(marked)).toBe(remaining);
     expect(
       (
         await database.notification.findUniqueOrThrow({
-          where: { id: reminder.id },
+          where: { id: stale.id },
         })
       ).readAt,
     ).toEqual(instant);
@@ -429,6 +466,14 @@ test.describe("P1-10 in-app notifications", () => {
             createdAt: instant,
           },
           {
+            type: "STALE_REQUESTER",
+            taskId: overdue.id,
+            userId: recipientId,
+            dedupeKey: `test:stale:${overdue.id}`,
+            data: { lastActivityAt: beforeToday.toISOString() },
+            createdAt: instant,
+          },
+          {
             type: "REQUEST_NO_RESPONSE",
             taskId: waiting.id,
             userId: recipientId,
@@ -438,7 +483,7 @@ test.describe("P1-10 in-app notifications", () => {
         ],
       });
 
-      await openHome(page, locale, theme, baseline + 3);
+      await openHome(page, locale, theme, baseline + 4);
       const panel = await openNotifications(page, locale, !phone);
       const overdueLink = panel.getByRole("link").filter({
         hasText: copy.activity.overdueRequester.replace(
@@ -460,6 +505,13 @@ test.describe("P1-10 in-app notifications", () => {
           timeout: 30_000,
         },
       );
+      const staleLink = panel.getByRole("link").filter({
+        hasText: copy.activity.staleRequester.replace(
+          "<task></task>",
+          overdue.title,
+        ),
+      });
+      await expect(staleLink).toHaveAttribute("href", `/tasks/${overdue.id}`);
       await expect(waitingLink).toHaveAttribute("href", waitingHref);
       await expectTouchTarget(waitingLink);
       if (phone) await waitingLink.click();

@@ -65,6 +65,7 @@ export default defineRailway(() => {
       DIRECT_URL: database.env.DATABASE_URL,
       AUTH_URL: origin,
       AUTH_SECRET: preserve(),
+      PUSH_ACTION_SECRET: preserve(),
       AUTH_MICROSOFT_ENTRA_ID_ID: preserve(),
       AUTH_MICROSOFT_ENTRA_ID_SECRET: preserve(),
       AUTH_MICROSOFT_ENTRA_ID_ISSUER: preserve(),

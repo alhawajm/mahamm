@@ -45,18 +45,22 @@ const selection = {
   },
 } satisfies Prisma.NotificationSelect;
 type Row = Prisma.NotificationGetPayload<{ select: typeof selection }>;
-type NotificationVisibility = { includeScheduled?: boolean };
+type NotificationVisibility = { reminderVersion?: 0 | 1 | 2 };
 
 /** The badge, feed, and read mutations use the same current authorization. */
 export function visibleNotifications(
   actor: Actor,
-  { includeScheduled = true }: NotificationVisibility = {},
+  { reminderVersion = 2 }: NotificationVisibility = {},
 ): Prisma.NotificationWhereInput {
+  const hiddenTypes =
+    reminderVersion === 0
+      ? [...scheduledTaskNotificationTypes]
+      : reminderVersion === 1
+        ? ["STALE_REQUESTER"]
+        : [];
   return {
     userId: actor.id,
-    ...(includeScheduled
-      ? {}
-      : { type: { notIn: [...scheduledTaskNotificationTypes] } }),
+    ...(hiddenTypes.length ? { type: { notIn: hiddenTypes } } : {}),
     OR: [
       ...(can(actor, "admin.manage")
         ? [
@@ -117,7 +121,7 @@ export function visibleNotifications(
                 task: { is: { requesterId: actor.id } },
               },
               {
-                type: "OVERDUE_REQUESTER",
+                type: { in: ["OVERDUE_REQUESTER", "STALE_REQUESTER"] },
                 task: { is: { acceptance: "ACCEPTED", requesterId: actor.id } },
               },
               ...(can(actor, "overview.read")
@@ -157,6 +161,7 @@ const activityKinds = {
   OVERDUE_REQUESTER: "overdueRequester",
   ESCALATED: "escalated",
   REQUEST_NO_RESPONSE: "requestNoResponse",
+  STALE_REQUESTER: "staleRequester",
   TASK_DONE: "taskDone",
   MENTIONED: "mentioned",
   COMMENT: "comment",

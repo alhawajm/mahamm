@@ -346,6 +346,83 @@ test("scheduled task notices never expose private work or stale recipient access
   ).toBe(hidden.length + 1);
 });
 
+test("current clients get requester stale history without exposing private tasks or owner nudges", async () => {
+  const shared = await fixtureTask({ status: "IN_PROGRESS" });
+  const privateTask = await fixtureTask({
+    isPrivate: true,
+    ownerId: actors.requester.id,
+    requesterId: actors.requester.id,
+    creatorId: actors.requester.id,
+    status: "IN_PROGRESS",
+  });
+  const stale = await notice(shared.id, {
+    type: "STALE_REQUESTER",
+    actorId: null,
+    data: { lastActivityAt: shared.lastActivityAt.toISOString() },
+  });
+  const [overdue] = await Promise.all([
+    notice(shared.id, { type: "OVERDUE_REQUESTER", actorId: null }),
+    notice(shared.id, {
+      type: "STALE_REQUESTER",
+      actorId: null,
+      userId: actors.manager.id,
+    }),
+    notice(privateTask.id, { type: "STALE_REQUESTER", actorId: null }),
+    notice(privateTask.id, { type: "STALE_NUDGE", actorId: null }),
+  ]);
+
+  const options = { reminderVersion: 1 } as const;
+  const previous = await getNotifications(
+    database,
+    actors.requester,
+    clock,
+    undefined,
+    options,
+  );
+  expect(previous.groups.today.map(({ id }) => id)).toEqual([overdue.id]);
+  await expect(
+    getUnreadNotifications(database, actors.requester, options),
+  ).resolves.toEqual({ unreadCount: 1 });
+  await expect(
+    markNotificationsRead(
+      database,
+      actors.requester,
+      { all: true },
+      clock,
+      options,
+    ),
+  ).resolves.toEqual({ unreadCount: 0 });
+  await expect(
+    getUnreadNotifications(database, actors.requester),
+  ).resolves.toEqual({ unreadCount: 1 });
+  await expect(
+    getUnreadNotifications(database, actors.manager),
+  ).resolves.toEqual({ unreadCount: 0 });
+
+  await database.task.update({
+    where: { id: shared.id },
+    data: { status: "DONE", lastActivityAt: instant, completedAt: instant },
+  });
+  const current = notificationFeedSchema.parse(
+    await getNotifications(database, actors.requester, clock),
+  );
+  expect(current.groups.today).toHaveLength(2);
+  expect(current.groups.today).toContainEqual({
+    id: stale.id,
+    kind: "staleRequester",
+    actor: null,
+    taskTitle: shared.title,
+    href: `/tasks/${shared.id}`,
+    dueDate: null,
+    declineReason: null,
+    readAt: null,
+    createdAt: instant.toISOString(),
+  });
+  await expect(
+    markNotificationsRead(database, actors.requester, { id: stale.id }, clock),
+  ).resolves.toEqual({ unreadCount: 0 });
+});
+
 test("foreign and missing IDs have the same result, read is idempotent, and deactivation revokes the feed", async () => {
   const task = await fixtureTask();
   const item = await notice(task.id);

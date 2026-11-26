@@ -49,6 +49,7 @@ export const scheduledTaskNotificationTypes = [
   "OVERDUE_REQUESTER",
   "ESCALATED",
   "REQUEST_NO_RESPONSE",
+  "STALE_REQUESTER",
 ] as const;
 
 export const taskNotificationTypes = [

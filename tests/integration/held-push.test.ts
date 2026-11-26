@@ -176,6 +176,65 @@ test("held request reminders stop after an answer or a new handoff", async () =>
   );
 });
 
+test("held stale nudges only deliver for the current period to the active owner", async () => {
+  const task = await fixtureTask({ status: "IN_PROGRESS" });
+  const privateTask = await fixtureTask({
+    status: "IN_PROGRESS",
+    isPrivate: true,
+    creatorId: actors.owner.id,
+    requesterId: actors.owner.id,
+  });
+  const updated = await fixtureTask({ status: "IN_PROGRESS" });
+  const closed = await fixtureTask({ status: "DONE", completedAt: instant });
+  const inactive = await fixtureTask({
+    status: "IN_PROGRESS",
+    ownerId: actors.outsider.id,
+  });
+  await database.user.update({
+    where: { id: actors.outsider.id },
+    data: { active: false },
+  });
+  const makeNudge = (
+    target: typeof task,
+    overrides: Partial<Prisma.NotificationUncheckedCreateInput> = {},
+  ) =>
+    notice(target.id, {
+      type: "STALE_NUDGE",
+      actorId: null,
+      data: { lastActivityAt: target.lastActivityAt.toISOString() },
+      ...overrides,
+    });
+  const [shared, personal, ...retired] = await Promise.all([
+    makeNudge(task),
+    makeNudge(privateTask),
+    makeNudge(privateTask, { userId: actors.manager.id }),
+    makeNudge(task, { userId: actors.requester.id }),
+    makeNudge(task, { userId: actors.requester.id, type: "STALE_REQUESTER" }),
+    makeNudge(task, { actorId: actors.creator.id }),
+    makeNudge(updated),
+    makeNudge(closed),
+    makeNudge(inactive, { userId: actors.outsider.id }),
+  ]);
+  const transport = vi.fn<HeldPushTransport>().mockResolvedValue("delivered");
+  const scheduler = scopedDatabase(() =>
+    database.task.update({
+      where: { id: updated.id },
+      data: { lastActivityAt: instant },
+    }),
+  );
+  await expect(
+    deliverHeldPush(scheduler, { ...defaultOptions, transport }),
+  ).resolves.toEqual({
+    delivered: 2,
+    retired: retired.length,
+    failed: 0,
+    unrecordedFailures: 0,
+  });
+  expect(
+    new Set(transport.mock.calls.map(([{ notificationId }]) => notificationId)),
+  ).toEqual(new Set([shared.id, personal.id]));
+});
+
 test("concurrent and repeated ticks send one explicitly held notification", async () => {
   const task = await fixtureTask();
   const held = await notice(task.id);

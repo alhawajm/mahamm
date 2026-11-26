@@ -1,6 +1,8 @@
 import type { Prisma } from "../../generated/prisma/client";
 import { canDeliverHeldPush, isTimeOfDay } from "../../lib/quiet-hours";
+import { matchesStalePeriod } from "../../lib/stale";
 import { calendarDateFromStorage, deadlineInstant } from "../../lib/time";
+import { can } from "../auth/permissions";
 import { taskNotificationTypes } from "../notify";
 import { visibleNotifications } from "../services/notifications";
 import {
@@ -67,7 +69,7 @@ async function reminderStillApplies(
   now: Date,
 ) {
   const { task, taskId, type, data, createdAt } = notice;
-  if (type === "ESCALATED") return false;
+  if (type === "ESCALATED" || type === "STALE_REQUESTER") return false;
   if (type === "REQUEST_NO_RESPONSE") {
     return (
       !!taskId &&
@@ -138,10 +140,14 @@ async function claimHeldPush(
         createdAt: true,
         task: {
           select: {
+            id: true,
             acceptance: true,
             status: true,
             ownerId: true,
+            creatorId: true,
             requesterId: true,
+            isPrivate: true,
+            lastActivityAt: true,
             dueDate: true,
             dueTime: true,
           },
@@ -167,15 +173,18 @@ async function claimHeldPush(
       user.active &&
       notice.actorId !== user.id &&
       !isPushDisabled(user.notificationPrefs, notice.type) &&
-      !!(await transaction.notification.findFirst({
-        where: {
-          id: notificationId,
-          type: { in: [...taskNotificationTypes] },
-          AND: [visibleNotifications(user)],
-        },
-        select: { id: true },
-      })) &&
-      (await reminderStillApplies(transaction, notice, now));
+      (notice.type === "STALE_NUDGE"
+        ? notice.actorId === null &&
+          can(user, "task.read", notice.task ?? undefined) &&
+          matchesStalePeriod(notice.task, user.id, notice.data)
+        : !!(await transaction.notification.findFirst({
+            where: {
+              id: notificationId,
+              type: { in: [...taskNotificationTypes] },
+              AND: [visibleNotifications(user)],
+            },
+            select: { id: true },
+          })) && (await reminderStillApplies(transaction, notice, now)));
     if (eligible) {
       const quietStart = isTimeOfDay(user.quietStart)
         ? user.quietStart

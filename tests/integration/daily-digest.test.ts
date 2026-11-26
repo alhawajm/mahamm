@@ -174,6 +174,7 @@ describe("daily digest scheduling", () => {
         actorId: null,
         emailedAt: null,
         pushHeldAt: null,
+        pushActionUsedAt: null,
         pushedAt: null,
         readAt: null,
         data: {},

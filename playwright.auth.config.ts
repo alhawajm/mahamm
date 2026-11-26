@@ -25,6 +25,9 @@ if (!["postgres:", "postgresql:"].includes(testDatabase.protocol)) {
 }
 
 const baseURL = "http://localhost:3104";
+// The fixture and its workers share a disposable signing key.
+process.env.MAHAMM_TEST_PUSH_ACTION_SECRET ??= randomBytes(32).toString("hex");
+const pushActionSecret = process.env.MAHAMM_TEST_PUSH_ACTION_SECRET;
 
 export default defineConfig({
   testDir: "./tests",
@@ -65,6 +68,7 @@ export default defineConfig({
       AUTH_TEST_MODE: "1",
       AUTH_PERSONAL_INVITES: "1",
       AUTH_SECRET: randomBytes(32).toString("hex"),
+      PUSH_ACTION_SECRET: pushActionSecret,
       DATABASE_URL: databaseUrl,
       DIRECT_URL: databaseUrl,
       // This suite must never initialize real Microsoft/Graph sign-in.
