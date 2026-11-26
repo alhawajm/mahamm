@@ -5,6 +5,8 @@ import {
   workingDaysBetween,
 } from "./time";
 
+export const reminderDetailsHeader = "x-mahamm-reminder-details";
+
 export function handoffWorkingDays(
   createdAt: Date,
   handoffDate: string | undefined,

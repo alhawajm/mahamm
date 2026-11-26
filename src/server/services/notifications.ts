@@ -45,13 +45,18 @@ const selection = {
   },
 } satisfies Prisma.NotificationSelect;
 type Row = Prisma.NotificationGetPayload<{ select: typeof selection }>;
+type NotificationVisibility = { includeScheduled?: boolean };
 
 /** The badge, feed, and read mutations use the same current authorization. */
 export function visibleNotifications(
   actor: Actor,
+  { includeScheduled = true }: NotificationVisibility = {},
 ): Prisma.NotificationWhereInput {
   return {
     userId: actor.id,
+    ...(includeScheduled
+      ? {}
+      : { type: { notIn: [...scheduledTaskNotificationTypes] } }),
     OR: [
       ...(can(actor, "admin.manage")
         ? [
@@ -251,11 +256,12 @@ export async function getNotifications(
   actor: Actor | null,
   clock: Clock,
   cursor?: NotificationCursor,
+  visibility?: NotificationVisibility,
 ): Promise<NotificationFeed> {
   const today = todayInBusinessTz(taskInstant(clock));
   return taskTransaction(database, async (transaction) => {
     const current = await taskActor(transaction, actor);
-    const visible = visibleNotifications(current);
+    const visible = visibleNotifications(current, visibility);
     const instant = cursor ? new Date(cursor.createdAt) : null;
     const page =
       cursor && instant
@@ -319,12 +325,13 @@ export async function getNotifications(
 export async function getUnreadNotifications(
   database: TaskDatabase,
   actor: Actor | null,
+  visibility?: NotificationVisibility,
 ) {
   return taskTransaction(database, async (transaction) => {
     const current = await taskActor(transaction, actor);
     return {
       unreadCount: await transaction.notification.count({
-        where: { ...visibleNotifications(current), readAt: null },
+        where: { ...visibleNotifications(current, visibility), readAt: null },
       }),
     };
   });
@@ -335,11 +342,15 @@ export async function markNotificationsRead(
   actor: Actor | null,
   input: MarkNotificationsRead,
   clock: Clock,
+  visibility?: NotificationVisibility,
 ) {
   const now = taskInstant(clock);
   return taskTransaction(database, async (transaction) => {
     const current = await taskActor(transaction, actor);
-    const unread = { ...visibleNotifications(current), readAt: null };
+    const unread = {
+      ...visibleNotifications(current, visibility),
+      readAt: null,
+    };
     await transaction.notification.updateMany({
       where: {
         ...unread,

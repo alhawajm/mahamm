@@ -15,6 +15,7 @@ import {
   digestContentSchema,
 } from "../../lib/digest";
 import { myDayKey } from "../../lib/my-day-key";
+import { reminderDetailsHeader } from "../../lib/reminders";
 import { taskApiError } from "./data";
 import styles from "./daily-digest.module.css";
 
@@ -38,7 +39,10 @@ function DigestContent({ actorId }: { actorId: string }) {
     retry: false,
     queryFn: async ({ signal }) => {
       const response = await fetch("/api/my-day/digest", {
-        headers: { [dailyDigestActorHeader]: actorId },
+        headers: {
+          [dailyDigestActorHeader]: actorId,
+          [reminderDetailsHeader]: "1",
+        },
         cache: "no-store",
         signal,
       });

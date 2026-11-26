@@ -1,5 +1,8 @@
 import { notificationUnreadSchema } from "../../../../lib/notifications";
-import { notificationActor } from "../../../../server/http/notification-route";
+import {
+  notificationActor,
+  notificationVisibility,
+} from "../../../../server/http/notification-route";
 import { taskJson, taskRoute } from "../../../../server/http/task-route";
 import { getUnreadNotifications } from "../../../../server/services/notifications";
 import { TaskError } from "../../../../server/services/task-transaction";
@@ -12,7 +15,13 @@ export async function GET(request: Request) {
     if (new URL(request.url).search) throw new TaskError("INVALID_INPUT");
     const { db } = await import("../../../../server/db");
     return taskJson(
-      notificationUnreadSchema.parse(await getUnreadNotifications(db, actor)),
+      notificationUnreadSchema.parse(
+        await getUnreadNotifications(
+          db,
+          actor,
+          notificationVisibility(request),
+        ),
+      ),
     );
   });
 }

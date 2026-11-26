@@ -11,6 +11,7 @@ import {
   dailyDigestNotificationHref,
   dailyDigestNotificationKeyPrefix,
 } from "../../src/lib/notifications";
+import { reminderDetailsHeader } from "../../src/lib/reminders";
 import {
   addCalendarDays,
   calendarDateToStorage,
@@ -243,6 +244,7 @@ test.describe("P1-11 in-app daily digest", () => {
         expect(response.request().headers()[dailyDigestActorHeader]).toBe(
           recipientId,
         );
+        expect(response.request().headers()[reminderDetailsHeader]).toBe("1");
         const content = digestContentSchema.parse(await response.json());
         expect(content.date).toBe(today);
         expect(
@@ -256,6 +258,21 @@ test.describe("P1-11 in-app daily digest", () => {
         expect(
           content.sections.find((section) => section.kind === "review")?.items,
         ).toContainEqual({ ...waitingReview, waitingWorkingDays: 1 });
+        if (locale === "en") {
+          const legacy = await page.request.get(digestPath, {
+            headers: digestHeaders,
+          });
+          expect(legacy.status()).toBe(200);
+          expect(legacy.headers()["cache-control"]).toContain("no-store");
+          const rows = digestContentSchema
+            .parse(await legacy.json())
+            .sections.flatMap(({ items }) => items);
+          expect(rows).toContainEqual(waitingRequest);
+          expect(rows).toContainEqual(waitingReview);
+          expect(rows.every((row) => !("waitingWorkingDays" in row))).toBe(
+            true,
+          );
+        }
         expect(
           content.sections.find((section) => section.kind === "today")?.items,
         ).toContainEqual(accepted);

@@ -19,6 +19,7 @@ import type {
   NotificationFeed,
   NotificationFeedItem,
 } from "../../lib/notifications";
+import { reminderDetailsHeader } from "../../lib/reminders";
 
 export const notificationFeedKey = (actorId: string) =>
   ["notifications", actorId, "feed"] as const;
@@ -37,7 +38,10 @@ export async function readNotification(
   const response = await fetch(path, {
     signal,
     cache: "no-store",
-    headers: { [notificationActorHeader]: actorId },
+    headers: {
+      [notificationActorHeader]: actorId,
+      [reminderDetailsHeader]: "1",
+    },
   });
   if (!response.ok) throw new Error("Notification read failed.");
   return response.json() as Promise<unknown>;
@@ -70,6 +74,7 @@ export function useMarkNotificationsRead(actorId: string) {
         headers: {
           "Content-Type": "application/json",
           [notificationActorHeader]: actorId,
+          [reminderDetailsHeader]: "1",
         },
         body: JSON.stringify(input),
         cache: "no-store",
