@@ -188,6 +188,164 @@ test("feed and badge share current private-task, deleted-task and recipient scop
   ).toBe(3);
 });
 
+test("scheduled reminders keep their original deadline and open the requester's task or Sent Inbox", async () => {
+  const overdue = await fixtureTask({
+    title: "A shared overdue task",
+    status: "DONE",
+  });
+  const request = await fixtureTask({
+    title: "A request awaiting a decision",
+    acceptance: "PENDING",
+    dueDate: null,
+  });
+  const originalDue = "2026-10-21";
+  const [late, waiting] = await Promise.all([
+    notice(overdue.id, {
+      type: "OVERDUE_REQUESTER",
+      actorId: null,
+      data: { dueDate: originalDue },
+    }),
+    notice(request.id, {
+      type: "REQUEST_NO_RESPONSE",
+      actorId: null,
+      data: {},
+    }),
+  ]);
+  const items = [
+    expect.objectContaining({
+      id: late.id,
+      kind: "overdueRequester",
+      actor: null,
+      taskTitle: overdue.title,
+      dueDate: originalDue,
+      href: `/tasks/${overdue.id}`,
+    }),
+    expect.objectContaining({
+      id: waiting.id,
+      kind: "requestNoResponse",
+      actor: null,
+      taskTitle: request.title,
+      dueDate: null,
+      href: `/inbox?tab=sent&task=${request.id}`,
+    }),
+  ];
+  const first = notificationFeedSchema.parse(
+    await getNotifications(database, actors.requester, clock),
+  );
+  expect(first.groups.today).toHaveLength(2);
+  expect(first.groups.today).toEqual(expect.arrayContaining(items));
+  expect(first.unreadCount).toBe(2);
+  await database.task.update({
+    where: { id: request.id },
+    data: { acceptance: "ACCEPTED", dueDate: overdue.dueDate },
+  });
+  expect(
+    (await getNotifications(database, actors.requester, clock)).groups.today,
+  ).toEqual(expect.arrayContaining(items));
+  await expect(
+    markNotificationsRead(
+      database,
+      actors.requester,
+      { id: waiting.id },
+      clock,
+    ),
+  ).resolves.toEqual({ unreadCount: 1 });
+  await expect(
+    markNotificationsRead(database, actors.requester, { all: true }, clock),
+  ).resolves.toEqual({ unreadCount: 0 });
+});
+
+test("scheduled task notices never expose private work or stale recipient access", async () => {
+  const shared = await fixtureTask();
+  const privateTask = await fixtureTask({
+    isPrivate: true,
+    creatorId: actors.manager.id,
+    requesterId: actors.manager.id,
+    ownerId: actors.manager.id,
+  });
+  const removed = await fixtureTask();
+  const date = "2026-10-21";
+  const [management, ...hidden] = await Promise.all([
+    notice(shared.id, {
+      type: "ESCALATED",
+      actorId: null,
+      userId: actors.manager.id,
+      data: { dueDate: date },
+    }),
+    notice(shared.id, { type: "ESCALATED", actorId: null }),
+    notice(shared.id, {
+      type: "OVERDUE_REQUESTER",
+      actorId: null,
+      userId: actors.manager.id,
+    }),
+    notice(shared.id, {
+      type: "REQUEST_NO_RESPONSE",
+      actorId: null,
+      userId: actors.manager.id,
+    }),
+    notice(privateTask.id, {
+      type: "ESCALATED",
+      actorId: null,
+      userId: actors.manager.id,
+    }),
+    notice(privateTask.id, {
+      type: "OVERDUE_REQUESTER",
+      actorId: null,
+      userId: actors.manager.id,
+    }),
+    notice(privateTask.id, {
+      type: "REQUEST_NO_RESPONSE",
+      actorId: null,
+      userId: actors.manager.id,
+    }),
+    notice(removed.id, { type: "OVERDUE_REQUESTER", actorId: null }),
+    notice(shared.id, { type: "OVERDUE_REQUESTER" }),
+  ]);
+  await database.task.delete({ where: { id: removed.id } });
+  const feed = notificationFeedSchema.parse(
+    await getNotifications(database, actors.manager, clock),
+  );
+  expect(feed.groups.today).toEqual([
+    expect.objectContaining({
+      id: management.id,
+      kind: "escalated",
+      actor: null,
+      dueDate: date,
+      href: `/tasks/${shared.id}`,
+    }),
+  ]);
+  expect(feed.unreadCount).toBe(1);
+  await expect(
+    getUnreadNotifications(database, actors.manager),
+  ).resolves.toEqual({ unreadCount: 1 });
+  await expect(
+    getUnreadNotifications(database, actors.requester),
+  ).resolves.toEqual({ unreadCount: 0 });
+  await database.user.update({
+    where: { id: actors.manager.id },
+    data: { role: "MEMBER" },
+  });
+  expect(
+    (await getNotifications(database, actors.manager, clock)).groups.today,
+  ).toEqual([]);
+  await expect(
+    getUnreadNotifications(database, actors.manager),
+  ).resolves.toEqual({ unreadCount: 0 });
+  for (const recipient of [actors.manager, actors.requester]) {
+    await expect(
+      markNotificationsRead(database, recipient, { all: true }, clock),
+    ).resolves.toEqual({ unreadCount: 0 });
+  }
+  expect(
+    await database.notification.count({
+      where: {
+        id: { in: [management, ...hidden].map(({ id }) => id) },
+        readAt: null,
+      },
+    }),
+  ).toBe(hidden.length + 1);
+});
+
 test("foreign and missing IDs have the same result, read is idempotent, and deactivation revokes the feed", async () => {
   const task = await fixtureTask();
   const item = await notice(task.id);

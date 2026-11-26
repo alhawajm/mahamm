@@ -99,7 +99,7 @@ Method used: journeys are mapped per persona and per goal, step by step, with th
 | 3c | **Merge**: picks an existing task it duplicates | Inbox | Requester becomes a helper on the existing task and is notified. |
 | 3d | **Ask**: writes a question; request stays pending | Inbox | Requester notified; reply shows on the card. |
 
-**Rules:** pending requests older than **1 working day** remind the receiver; older than **2 working days** notify the requester ("Sara hasn't responded yet"). Requests from the `executive` role show a **"From Chairman"** marker and sort to the top (they still use the inbox; see decision D-07).
+**Rules:** at **1 working day**, the receiver sees the wait on the existing My Day digest row. At **2 working days**, the requester receives an Inbox-linked notice if the request is still pending. These are the default thresholds. Reassigning the request restarts the clock (D-92). Requests from the `executive` role show a **"From Chairman"** marker and sort to the top (they still use the inbox; see decision D-07).
 
 ---
 

@@ -16,7 +16,10 @@ import {
 import { taskDateSchema } from "../../lib/tasks";
 import { todayInBusinessTz } from "../../lib/time";
 import { can, visibleTasksWhere, type Actor } from "../auth/permissions";
-import { taskNotificationTypes } from "../notify";
+import {
+  scheduledTaskNotificationTypes,
+  taskNotificationTypes,
+} from "../notify";
 import {
   taskActor,
   taskInstant,
@@ -91,8 +94,36 @@ export function visibleNotifications(
           },
           { type: "REQUEST_ANSWERED", task: { is: { requesterId: actor.id } } },
           {
-            type: { notIn: ["REQUEST_RECEIVED", "REQUEST_ANSWERED"] },
+            type: {
+              notIn: [
+                "REQUEST_RECEIVED",
+                "REQUEST_ANSWERED",
+                ...scheduledTaskNotificationTypes,
+              ],
+            },
             task: { is: { acceptance: "ACCEPTED" } },
+          },
+          {
+            actorId: null,
+            task: { is: { isPrivate: false } },
+            OR: [
+              {
+                type: "REQUEST_NO_RESPONSE",
+                task: { is: { requesterId: actor.id } },
+              },
+              {
+                type: "OVERDUE_REQUESTER",
+                task: { is: { acceptance: "ACCEPTED", requesterId: actor.id } },
+              },
+              ...(can(actor, "overview.read")
+                ? [
+                    {
+                      type: "ESCALATED",
+                      task: { is: { acceptance: "ACCEPTED" as const } },
+                    },
+                  ]
+                : []),
+            ],
           },
         ],
       },
@@ -118,6 +149,9 @@ const activityKinds = {
   BLOCKED: "blocked",
   UNBLOCKED: "unblocked",
   REVIEW_REQUESTED: "reviewRequested",
+  OVERDUE_REQUESTER: "overdueRequester",
+  ESCALATED: "escalated",
+  REQUEST_NO_RESPONSE: "requestNoResponse",
   TASK_DONE: "taskDone",
   MENTIONED: "mentioned",
   COMMENT: "comment",
@@ -184,7 +218,7 @@ function notificationDto(
     visibleMergeTargets.has(task.duplicateOfId)
   ) {
     href = `/tasks/${encodeURIComponent(task.duplicateOfId)}`;
-  } else if (task.acceptance !== "ACCEPTED") {
+  } else if (kind === "requestNoResponse" || task.acceptance !== "ACCEPTED") {
     const tab = type === "REQUEST_RECEIVED" ? "received" : "sent";
     href = `/inbox?tab=${tab}&task=${id}`;
   }
@@ -201,7 +235,10 @@ function notificationDto(
     taskTitle: task.title,
     href,
     dueDate:
-      kind === "requestAccepted" || kind === "verbalReceipt"
+      kind === "requestAccepted" ||
+      kind === "verbalReceipt" ||
+      kind === "overdueRequester" ||
+      kind === "escalated"
         ? (metadata?.dueDate ?? null)
         : null,
     declineReason:

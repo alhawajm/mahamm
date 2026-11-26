@@ -11,7 +11,12 @@ import {
   dailyDigestNotificationHref,
   dailyDigestNotificationKeyPrefix,
 } from "../../src/lib/notifications";
-import { calendarDateToStorage, todayInBusinessTz } from "../../src/lib/time";
+import {
+  addCalendarDays,
+  calendarDateToStorage,
+  deadlineInstant,
+  todayInBusinessTz,
+} from "../../src/lib/time";
 import {
   browserTaskDatabase,
   fixtureOrigin,
@@ -25,6 +30,7 @@ const senderId = SEED_IDS.users.layla;
 const digestPath = "/api/my-day/digest";
 const instant = new Date(SEED_REFERENCE_ISO);
 const today = todayInBusinessTz(instant);
+const previousWorkday = deadlineInstant(addCalendarDays(today, -1), "10:00");
 const clockHeader = { "x-mahamm-test-now": SEED_REFERENCE_ISO };
 const digestHeaders = { ...clockHeader, [dailyDigestActorHeader]: recipientId };
 const ownedTask = {
@@ -103,51 +109,92 @@ test.describe("P1-11 in-app daily digest", () => {
         where: { id: recipientId },
         select: { locale: true, theme: true, updatedAt: true },
       });
-      const { pending, accepted, personal, changingVisibility, notice } =
-        await database.$transaction(async (transaction) => {
-          await transaction.user.update({
-            where: { id: recipientId },
-            data: { locale, theme },
-          });
-          const pending = await transaction.task.create({
-            data: {
-              title: "Confirm the workshop schedule",
-              acceptance: "PENDING",
-              ownerId: recipientId,
-              creatorId: senderId,
-              requesterId: senderId,
-              createdAt: instant,
-              lastActivityAt: instant,
-            },
-            select: { id: true, title: true },
-          });
-          const accepted = await transaction.task.create({
-            data: { ...ownedTask, title: "Share the agenda" },
-            select: { id: true, title: true },
-          });
-          const personal = await transaction.task.create({
-            data: {
-              ...ownedTask,
-              title: "Personal digest test task",
-              isPrivate: true,
-            },
-            select: { id: true, title: true },
-          });
-          const changingVisibility = await transaction.task.create({
-            data: { ...ownedTask, title: "Review the planning notes" },
-            select: { id: true, title: true },
-          });
-          const notice = await transaction.notification.create({
-            data: {
-              type: "DAILY_DIGEST",
-              userId: recipientId,
-              dedupeKey: `${dailyDigestNotificationKeyPrefix}${recipientId}:${today}`,
-              createdAt: instant,
-            },
-            select: { id: true },
-          });
-          return { pending, accepted, personal, changingVisibility, notice };
+      const {
+        pending,
+        waitingRequest,
+        waitingReview,
+        accepted,
+        personal,
+        changingVisibility,
+        notice,
+      } = await database.$transaction(async (transaction) => {
+        await transaction.user.update({
+          where: { id: recipientId },
+          data: { locale, theme },
         });
+        const pending = await transaction.task.create({
+          data: {
+            title: "Confirm the workshop schedule",
+            acceptance: "PENDING",
+            ownerId: recipientId,
+            creatorId: senderId,
+            requesterId: senderId,
+            createdAt: instant,
+            lastActivityAt: instant,
+          },
+          select: { id: true, title: true },
+        });
+        const waitingRequest = await transaction.task.create({
+          data: {
+            acceptance: "PENDING",
+            title: "Confirm the venue booking",
+            ownerId: recipientId,
+            creatorId: senderId,
+            requesterId: senderId,
+            createdAt: previousWorkday,
+            lastActivityAt: previousWorkday,
+          },
+          select: { id: true, title: true },
+        });
+        const waitingReview = await transaction.task.create({
+          data: {
+            ...ownedTask,
+            title: "Review the venue checklist",
+            ownerId: senderId,
+            creatorId: senderId,
+            requesterId: senderId,
+            reviewerId: recipientId,
+            status: "IN_REVIEW",
+            createdAt: previousWorkday,
+            lastActivityAt: previousWorkday,
+          },
+          select: { id: true, title: true },
+        });
+        const accepted = await transaction.task.create({
+          data: { ...ownedTask, title: "Share the agenda" },
+          select: { id: true, title: true },
+        });
+        const personal = await transaction.task.create({
+          data: {
+            ...ownedTask,
+            title: "Personal digest test task",
+            isPrivate: true,
+          },
+          select: { id: true, title: true },
+        });
+        const changingVisibility = await transaction.task.create({
+          data: { ...ownedTask, title: "Review the planning notes" },
+          select: { id: true, title: true },
+        });
+        const notice = await transaction.notification.create({
+          data: {
+            type: "DAILY_DIGEST",
+            userId: recipientId,
+            dedupeKey: `${dailyDigestNotificationKeyPrefix}${recipientId}:${today}`,
+            createdAt: instant,
+          },
+          select: { id: true },
+        });
+        return {
+          pending,
+          waitingRequest,
+          waitingReview,
+          accepted,
+          personal,
+          changingVisibility,
+          notice,
+        };
+      });
 
       try {
         await signInTaskPersona(page.request, recipient);
@@ -203,6 +250,13 @@ test.describe("P1-11 in-app daily digest", () => {
             ?.items,
         ).toContainEqual(pending);
         expect(
+          content.sections.find((section) => section.kind === "requests")
+            ?.items,
+        ).toContainEqual({ ...waitingRequest, waitingWorkingDays: 1 });
+        expect(
+          content.sections.find((section) => section.kind === "review")?.items,
+        ).toContainEqual({ ...waitingReview, waitingWorkingDays: 1 });
+        expect(
           content.sections.find((section) => section.kind === "today")?.items,
         ).toContainEqual(accepted);
         expect(
@@ -223,6 +277,16 @@ test.describe("P1-11 in-app daily digest", () => {
         const taskPath = `/tasks/${encodeURIComponent(accepted.id)}`;
         await expect(toggle).toHaveAttribute("aria-expanded", "true");
         await expect(pendingLink).toHaveAttribute("href", inboxPath);
+        await expect(pendingLink).not.toHaveAttribute("aria-describedby", /.+/);
+        const waitingLabel =
+          locale === "ar"
+            ? "قيد الانتظار منذ يوم عمل"
+            : "Waiting for 1 workday";
+        for (const { title } of [waitingRequest, waitingReview]) {
+          const link = digest.getByRole("link", { name: title, exact: true });
+          await expect(link).toHaveCount(1);
+          await expect(link).toHaveAccessibleDescription(waitingLabel);
+        }
         await expect(acceptedLink).toHaveAttribute("href", taskPath);
         await expect(
           digest.getByText(personal.title, { exact: true }),
@@ -345,6 +409,8 @@ test.describe("P1-11 in-app daily digest", () => {
               id: {
                 in: [
                   pending.id,
+                  waitingRequest.id,
+                  waitingReview.id,
                   accepted.id,
                   personal.id,
                   changingVisibility.id,

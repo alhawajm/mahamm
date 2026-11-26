@@ -1,5 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
 import { canDeliverHeldPush, isTimeOfDay } from "../../lib/quiet-hours";
+import { calendarDateFromStorage, deadlineInstant } from "../../lib/time";
 import { taskNotificationTypes } from "../notify";
 import { visibleNotifications } from "../services/notifications";
 import {
@@ -47,6 +48,63 @@ function heldPushRunKey(notificationId: string) {
   return `heldPush:${notificationId}`;
 }
 
+async function reminderStillApplies(
+  transaction: Prisma.TransactionClient,
+  notice: {
+    type: string;
+    taskId: string | null;
+    createdAt: Date;
+    data: Prisma.JsonValue;
+    task: {
+      acceptance: string;
+      status: string;
+      ownerId: string;
+      requesterId: string;
+      dueDate: Date | null;
+      dueTime: string | null;
+    } | null;
+  },
+  now: Date,
+) {
+  const { task, taskId, type, data, createdAt } = notice;
+  if (type === "ESCALATED") return false;
+  if (type === "REQUEST_NO_RESPONSE") {
+    return (
+      !!taskId &&
+      task?.acceptance === "PENDING" &&
+      task.status === "TODO" &&
+      !(await transaction.activity.findFirst({
+        where: {
+          taskId,
+          type: "OWNER_CHANGED",
+          data: { path: ["action"], equals: "REASSIGN" },
+          createdAt: { gt: createdAt, lte: now },
+        },
+        select: { id: true },
+      }))
+    );
+  }
+  if (type === "OVERDUE_REQUESTER") {
+    if (
+      task?.acceptance !== "ACCEPTED" ||
+      task.status === "DONE" ||
+      task.status === "DROPPED" ||
+      task.ownerId === task.requesterId ||
+      !task.dueDate
+    )
+      return false;
+    const dueDate = calendarDateFromStorage(task.dueDate);
+    return (
+      !!data &&
+      typeof data === "object" &&
+      !Array.isArray(data) &&
+      data.dueDate === dueDate &&
+      deadlineInstant(dueDate, task.dueTime) < now
+    );
+  }
+  return true;
+}
+
 async function hasHeldPushRun(
   database: HeldPushDatabase,
   notificationId: string,
@@ -75,6 +133,19 @@ async function claimHeldPush(
         pushedAt: true,
         readAt: true,
         type: true,
+        data: true,
+        taskId: true,
+        createdAt: true,
+        task: {
+          select: {
+            acceptance: true,
+            status: true,
+            ownerId: true,
+            requesterId: true,
+            dueDate: true,
+            dueTime: true,
+          },
+        },
         user: {
           select: {
             id: true,
@@ -96,14 +167,15 @@ async function claimHeldPush(
       user.active &&
       notice.actorId !== user.id &&
       !isPushDisabled(user.notificationPrefs, notice.type) &&
-      (await transaction.notification.findFirst({
+      !!(await transaction.notification.findFirst({
         where: {
           id: notificationId,
           type: { in: [...taskNotificationTypes] },
           AND: [visibleNotifications(user)],
         },
         select: { id: true },
-      }));
+      })) &&
+      (await reminderStillApplies(transaction, notice, now));
     if (eligible) {
       const quietStart = isTimeOfDay(user.quietStart)
         ? user.quietStart

@@ -333,6 +333,9 @@
       "reviewResult": "راجع <person></person> مهمة <task></task>.",
       "reviewApproved": "وافق <person></person> على <task></task>.",
       "reviewReturned": "أعاد <person></person> مهمة <task></task> للتعديل.",
+      "overdueRequester": "تجاوزت مهمة <task></task> التي طلبتها موعد التسليم.",
+      "escalated": "سُجّلت مهمة <task></task> للمتابعة بعد تجاوز موعد التسليم.",
+      "requestNoResponse": "كان طلبك بشأن <task></task> بانتظار قرار.",
       "taskDone": "أكمل <person></person> مهمة <task></task>.",
       "mentioned": "أشار إليك <person></person> في <task></task>.",
       "comment": "تعليق من <person></person> على <task></task>."
@@ -838,6 +841,7 @@
     "unavailable": "تعذّر تحميل ملخص اليوم.",
     "retry": "حاول مرة أخرى",
     "more": "{count, plural, one {ومهمة أخرى} two {ومهمتان أخريان} few {و{number} مهام أخرى} other {و{number} مهمة أخرى}}",
+    "waiting": "{count, plural, =0 {قيد الانتظار اليوم} one {قيد الانتظار منذ يوم عمل} two {قيد الانتظار منذ يومَي عمل} few {قيد الانتظار منذ {number} أيام عمل} other {قيد الانتظار منذ {number} يوم عمل}}",
     "sections": {
       "requests": "طلبات جديدة",
       "review": "بانتظار مراجعتك",

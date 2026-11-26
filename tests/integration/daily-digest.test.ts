@@ -112,7 +112,11 @@ afterAll(fixtures.dispose);
 describe("daily digest scheduling", () => {
   test("overlapping and repeated ticks post one generic notice without contacting a mail provider", async () => {
     await configure(actors.owner);
-    await dueTask();
+    await fixtureTask({
+      acceptance: "PENDING",
+      dueDate: null,
+      createdAt: deadlineInstant("2026-10-26", "10:00"),
+    });
     await fixtureTask({
       isPrivate: true,
       title: "Synthetic private digest item",

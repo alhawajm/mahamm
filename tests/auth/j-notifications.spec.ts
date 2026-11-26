@@ -289,6 +289,79 @@ test.describe("P1-10 in-app notifications", () => {
 
   for (const locale of ["en", "ar"] as const) {
     const copy = wording(locale);
+
+    test(`${locale}: scheduled reminders use system copy and open the task or Sent Inbox`, async ({
+      page,
+      request,
+    }) => {
+      test.setTimeout(90_000);
+      const phone = locale === "ar";
+      const theme = phone ? "DARK" : "LIGHT";
+      await setSession(page, locale, theme, phone ? 375 : 1440);
+      const baseline = await unread(page.request);
+      const overdue = await createFixture(
+        request,
+        "Confirm the transport booking",
+        "receipt",
+      );
+      const response = await page.request.post("/api/tasks", {
+        headers: requestHeaders(),
+        data: {
+          title: "Confirm the guest transport list",
+          description: fixtureDescription,
+          ownerId: SEED_IDS.users[sender],
+          dueDate,
+        },
+      });
+      expect(response.status()).toBe(201);
+      const waiting = taskDtoSchema.parse(await response.json());
+      expect(waiting.acceptance).toBe("PENDING");
+      await database.notification.createMany({
+        data: [
+          {
+            type: "OVERDUE_REQUESTER",
+            taskId: overdue.id,
+            userId: recipientId,
+            dedupeKey: `test:overdue:${overdue.id}`,
+            data: { dueDate: addCalendarDays(today, -3) },
+            createdAt: instant,
+          },
+          {
+            type: "REQUEST_NO_RESPONSE",
+            taskId: waiting.id,
+            userId: recipientId,
+            dedupeKey: `test:waiting:${waiting.id}`,
+            createdAt: instant,
+          },
+        ],
+      });
+
+      await openHome(page, locale, theme, baseline + 3);
+      const panel = await openNotifications(page, locale, !phone);
+      const overdueLink = panel.getByRole("link").filter({
+        hasText: copy.activity.overdueRequester.replace(
+          "<task></task>",
+          overdue.title,
+        ),
+      });
+      const waitingHref = `/inbox?tab=sent&task=${waiting.id}`;
+      const waitingLink = panel.getByRole("link").filter({
+        hasText: copy.activity.requestNoResponse.replace(
+          "<task></task>",
+          waiting.title,
+        ),
+      });
+      await expect(overdueLink).toHaveAttribute("href", `/tasks/${overdue.id}`);
+      await expect(waitingLink).toHaveAttribute("href", waitingHref);
+      await expectTouchTarget(waitingLink);
+      if (phone) await waitingLink.click();
+      else await waitingLink.press("Enter");
+      await expect(page).toHaveURL(new URL(waitingHref, fixtureOrigin).href, {
+        timeout: 30_000,
+      });
+      await expect(panel).toBeHidden();
+    });
+
     test(`${locale} desktop: the bell groups updates across Bahrain midnight and supports keyboard catch-up`, async ({
       page,
       request,

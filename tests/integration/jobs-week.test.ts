@@ -2,6 +2,10 @@ import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
 import type { Prisma } from "../../src/generated/prisma/client";
 import { calendarDateToStorage, deadlineInstant } from "../../src/lib/time";
 import { tickClock } from "../../src/server/jobs/arguments";
+import {
+  morningReminderJobs,
+  morningReminderKey,
+} from "../../src/server/jobs/morning-reminders";
 import { runJobsTick } from "../../src/server/jobs/tick";
 import { taskFixtures } from "../helpers/task-fixtures";
 
@@ -19,15 +23,20 @@ const heartbeatKeys = days.map(
 const scheduleFailureKey = `schedule:${heartbeatKeys[3]}`;
 const heldFailureKey = `deliverHeldPush:${heartbeatKeys[3]}`;
 const digestPrefix = `digest:in-app:${prefix}`;
+const workingDays = [days[0], days[2], days[3], days[4]];
+const reminderKeys = workingDays.flatMap((date) =>
+  morningReminderJobs.map((job) => morningReminderKey(job, date)),
+);
+const fixedKeys = [
+  ...heartbeatKeys,
+  ...reminderKeys,
+  scheduleFailureKey,
+  heldFailureKey,
+];
 let ownsWeek = false;
 
-const fixtureSchedule = {
-  ...fixtures.wrappedTransactions((transaction) => transaction),
-  jobRun: database.jobRun,
-  notification: database.notification,
-  holiday: database.holiday,
-  setting: database.setting,
-  user: new Proxy(database.user, {
+function scopePerson(user: Prisma.TransactionClient["user"]) {
+  return new Proxy(user, {
     get(target, property, receiver) {
       if (property === "findMany")
         return (args: Prisma.UserFindManyArgs) =>
@@ -37,10 +46,47 @@ const fixtureSchedule = {
           });
       return Reflect.get(target, property, receiver);
     },
-  }),
+  });
+}
+
+function scopeTasks(transaction: Prisma.TransactionClient) {
+  const user = scopePerson(transaction.user);
+  const task = new Proxy(transaction.task, {
+    get(target, property, receiver) {
+      if (property === "findMany")
+        return (args: Prisma.TaskFindManyArgs) =>
+          target.findMany({
+            ...args,
+            where: { AND: [args.where ?? {}, { id: { startsWith: prefix } }] },
+          });
+      return Reflect.get(target, property, receiver);
+    },
+  });
+  return new Proxy(transaction, {
+    get(target, property, receiver) {
+      if (property === "user") return user;
+      if (property === "task") return task;
+      return Reflect.get(target, property, receiver);
+    },
+  });
+}
+
+const fixtureSchedule = {
+  ...fixtures.wrappedTransactions(scopeTasks),
+  jobRun: database.jobRun,
+  notification: database.notification,
+  holiday: database.holiday,
+  setting: database.setting,
+  user: scopePerson(database.user),
 };
 
 beforeAll(fixtures.connect, 30_000);
+async function claimWeek() {
+  if (await database.jobRun.count({ where: { runKey: { in: fixedKeys } } }))
+    throw new Error("The simulated week already has scheduler records.");
+  ownsWeek = true;
+}
+
 afterEach(async () => {
   if (ownsWeek) {
     await database.jobRun.deleteMany({
@@ -48,7 +94,7 @@ afterEach(async () => {
         OR: [
           {
             runKey: {
-              in: [...heartbeatKeys, scheduleFailureKey, heldFailureKey],
+              in: fixedKeys,
             },
           },
           { runKey: { startsWith: digestPrefix } },
@@ -56,15 +102,14 @@ afterEach(async () => {
       },
     });
     await database.holiday.deleteMany({ where: holiday });
+    ownsWeek = false;
   }
   await fixtures.cleanup();
 });
 afterAll(fixtures.dispose);
 
-test("replaying a simulated Bahrain week creates the expected heartbeat and digest runs once", async () => {
-  if (await database.jobRun.count({ where: { runKey: { in: heartbeatKeys } } }))
-    throw new Error("The simulated week already has scheduler records.");
-  ownsWeek = true;
+test("replaying a simulated Bahrain week creates the expected heartbeat, digest and reminder runs once", async () => {
+  await claimWeek();
   const actors = await fixtures.createActors();
   await database.user.updateMany({
     where: { id: { startsWith: prefix } },
@@ -80,9 +125,6 @@ test("replaying a simulated Bahrain week creates the expected heartbeat and dige
     createdAt: deadlineInstant(days[0], "06:00"),
   });
 
-  const workingDays = days.filter((day) =>
-    ["25", "27", "28", "29"].includes(day.slice(-2)),
-  );
   for (const day of days) {
     const simulation = tickClock([`--now=${day}T10:00:00+03:00`]);
     const workingDay = workingDays.includes(day);
@@ -90,6 +132,9 @@ test("replaying a simulated Bahrain week creates the expected heartbeat and dige
       runJobsTick(fixtureSchedule, simulation),
     ).resolves.toMatchObject({
       recorded: true,
+      reminders: workingDay
+        ? morningReminderJobs.map((job) => ({ job, recorded: true }))
+        : [],
       digest: {
         date: day,
         workingDay,
@@ -102,6 +147,9 @@ test("replaying a simulated Bahrain week creates the expected heartbeat and dige
       runJobsTick(fixtureSchedule, simulation),
     ).resolves.toMatchObject({
       recorded: false,
+      reminders: workingDay
+        ? morningReminderJobs.map((job) => ({ job, recorded: false }))
+        : [],
       digest: { date: day, notified: 0, failed: 0 },
       failures: [],
     });
@@ -110,7 +158,7 @@ test("replaying a simulated Bahrain week creates the expected heartbeat and dige
   const runs = await database.jobRun.findMany({
     where: {
       OR: [
-        { runKey: { in: heartbeatKeys } },
+        { runKey: { in: [...heartbeatKeys, ...reminderKeys] } },
         { runKey: { startsWith: digestPrefix } },
       ],
     },
@@ -119,10 +167,15 @@ test("replaying a simulated Bahrain week creates the expected heartbeat and dige
   const digestKeys = workingDays.map(
     (day) => `digest:in-app:${actors.owner.id}:${day}`,
   );
-  expect(runs).toHaveLength(heartbeatKeys.length + digestKeys.length);
+  expect(runs).toHaveLength(
+    heartbeatKeys.length + digestKeys.length + reminderKeys.length,
+  );
   expect(runs).toEqual(
     expect.arrayContaining(
-      [...heartbeatKeys, ...digestKeys].map((runKey) => ({ runKey, ok: true })),
+      [...heartbeatKeys, ...digestKeys, ...reminderKeys].map((runKey) => ({
+        runKey,
+        ok: true,
+      })),
     ),
   );
   const notifications = await database.notification.findMany({
@@ -135,7 +188,7 @@ test("replaying a simulated Bahrain week creates the expected heartbeat and dige
 });
 
 test("a failed schedule lookup records one failure without suppressing failure reporting", async () => {
-  ownsWeek = true;
+  await claimWeek();
   const brokenSchedule = new Proxy(database.setting, {
     get(target, property, receiver) {
       if (property === "findMany")
@@ -177,7 +230,7 @@ test("a failed schedule lookup records one failure without suppressing failure r
 });
 
 test("held-push claim failure is recorded once and the notice remains queued", async () => {
-  ownsWeek = true;
+  await claimWeek();
   const actors = await fixtures.createActors();
   const task = await fixtures.fixtureTask({ ownerId: actors.owner.id });
   const clock = tickClock(["--now=2026-10-28T10:00:00+03:00"]);
@@ -194,7 +247,7 @@ test("held-push claim failure is recorded once and the notice remains queued", a
   });
   const fault = fixtures.wrappedTransactions(
     (transaction) =>
-      new Proxy(transaction, {
+      new Proxy(scopeTasks(transaction), {
         get(target, property, receiver) {
           if (property !== "notification")
             return Reflect.get(target, property, receiver);
@@ -225,4 +278,62 @@ test("held-push claim failure is recorded once and the notice remains queued", a
   await expect(
     database.notification.findUnique({ where: { id: queued.id } }),
   ).resolves.toMatchObject({ pushHeldAt: clock.now(), pushedAt: null });
+});
+
+test("one failed morning rule is checkpointed, then retried without rerunning the other rules", async () => {
+  await claimWeek();
+  const date = days[3];
+  const runKey = morningReminderKey("overdue", date);
+  const broken = fixtures.wrappedTransactions(
+    (transaction) =>
+      new Proxy(scopeTasks(transaction), {
+        get(target, property, receiver) {
+          if (property !== "jobRun")
+            return Reflect.get(target, property, receiver);
+          return new Proxy(target.jobRun, {
+            get(model, field, modelReceiver) {
+              if (field === "findUnique")
+                return (args: Prisma.JobRunFindUniqueArgs) => {
+                  if (args.where.runKey === runKey)
+                    throw new Error("Synthetic rule failure");
+                  return model.findUnique(args);
+                };
+              return Reflect.get(model, field, modelReceiver);
+            },
+          });
+        },
+      }),
+  );
+  const clock = tickClock([`--now=${date}T10:00:00+03:00`]);
+  await expect(
+    runJobsTick({ ...fixtureSchedule, ...broken }, clock),
+  ).resolves.toMatchObject({
+    reminders: [
+      { job: "inbox", recorded: true },
+      { job: "review", recorded: true },
+    ],
+    failures: ["overdue"],
+  });
+  await expect(
+    database.jobRun.findUnique({ where: { runKey } }),
+  ).resolves.toMatchObject({ ok: false });
+  await expect(runJobsTick(fixtureSchedule, clock)).resolves.toMatchObject({
+    reminders: [
+      { job: "overdue", recorded: true },
+      { job: "inbox", recorded: false },
+      { job: "review", recorded: false },
+    ],
+    failures: [],
+  });
+  await expect(
+    database.jobRun.findUnique({ where: { runKey } }),
+  ).resolves.toMatchObject({
+    ok: true,
+    details: { recoveredFromFailure: true },
+  });
+  const tomorrow = tickClock([`--now=${days[4]}T10:00:00+03:00`]);
+  await expect(runJobsTick(fixtureSchedule, tomorrow)).resolves.toMatchObject({
+    failureSummary: { date, failedRuns: 1, affectedJobs: 1 },
+    failures: [],
+  });
 });

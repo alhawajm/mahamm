@@ -444,7 +444,7 @@ Channels: **in-app** for task notifications and the daily digest, **push** for t
 | `REQUEST_ANSWERED` | Accepted / declined / merged / question | requester | in-app, push | `ans:{taskId}:{acceptance}:{n}` |
 | `DIRECT_ASSIGNED` | Accepted task assigned directly or handed to a new owner | new owner | in-app | once per assignment event and recipient |
 | `VERBAL_REQUEST_RECEIPT` | A person captures accepted work for themselves on behalf of someone else | requester | in-app, push | once per task and requester |
-| `REQUEST_WAITING` | PENDING ≥ `inbox.remindReceiverAfterWD` | owner | in digest | daily |
+| `REQUEST_WAITING` | PENDING ≥ `inbox.remindReceiverAfterWD` since creation or latest reassignment | owner | wait shown on the existing digest row | daily |
 | `REQUEST_NO_RESPONSE` | PENDING ≥ `inbox.notifyRequesterAfterWD` | requester | in-app, push | once per task |
 | `DAILY_DIGEST` | recipient's `digestTime` on working days, only when there is something to show | each eligible user | in-app | `digest:in-app:{userId}:{date}` |
 | `DUE_SOON` | 1 h before `dueTime` | owner | push | once |
@@ -453,7 +453,7 @@ Channels: **in-app** for task notifications and the daily digest, **push** for t
 | `BLOCKED` | Task flagged blocked | requester, @mentioned in reason, project owner | in-app, push | per block event |
 | `UNBLOCKED` | Unblocked | those notified of the block | in-app | per event |
 | `REVIEW_REQUESTED` | Sent for review | reviewer | in-app, push | per event |
-| `REVIEW_WAITING` | In Review ≥ `review.remindReviewerAfterWD` | reviewer | in digest | daily |
+| `REVIEW_WAITING` | In Review ≥ `review.remindReviewerAfterWD` since most recent submission for review | reviewer | wait shown on the existing digest row | daily |
 | `REVIEW_RESULT` | Approved / returned | owner | in-app, push | per event |
 | `TASK_DONE` | Done, requester ≠ owner | requester | in-app (push off by default) | per event |
 | `MENTIONED` | @mention in comment | mentioned user | in-app, push | per comment |
@@ -477,6 +477,8 @@ My Day shows a live digest in the user's language and direction. It includes non
 
 Use the current recipient's Inbox and task permissions. Digest counts and items cover shared work only. A person sees their own private tasks in the usual My Day sections. List a task once in the first applicable digest section. Sunday's rollover count includes currently open work that rolled over since Friday, even when its title already appears earlier.
 
+D-92: Pending requests and reviews still appear as soon as they arrive. At the configured working-day threshold, their existing row shows the wait. The clock restarts on request reassignment or a new submission for review. Edits and comments leave it intact. Use the creation date when the relevant audit event is absent. The requester's no-response notice uses the same request clock and is deduplicated once per task.
+
 At the configured time on a Bahrain working day, the scheduler checks once per eligible recipient and date. An empty digest creates no notification. The check and its generic recipient-only notification commit together. The notification stores no task details and opens a fresh digest on My Day. A failed check can retry. The live digest can show new work at any time, even with reminders turned off.
 
 ### 7.2 Weekly summary email (template-generated, no AI)
@@ -498,15 +500,17 @@ One entry point: `pnpm jobs:tick` (Railway cron `*/5 * * * *`). Each job checks 
 |---|---|---|---|
 | `digest` | each tick; per enabled user when local time ≥ their `digestTime` on a working day | `digest:in-app:{userId}:{date}` | Adds one in-app reminder if the live digest is nonempty |
 | `deliverHeldPush` | each tick after `quiet.end` on working days | per notification | Sends held pushes |
-| `overdue` | 07:00 working days | `overdue:{date}` | Requester notifications, escalations |
+| `overdue` | 07:00 working days | `overdue:{date}` | Requester notifications and management escalations on shared, accepted, open tasks. Append one escalation event per task and due date. |
 | `stale` | 07:00 working days | `stale:{date}` | Stale nudges |
 | `inbox` | 07:00 working days | `inbox:{date}` | Waiting/no-response notifications |
-| `review` | 07:00 working days | `reviewwait:{date}` | Reviewer reminders |
+| `review` | 07:00 working days | `reviewwait:{date}` | Check review waits. The single digest reminder leads to the current wait on the review row. |
 | `dueSoon` | each tick | `duesoon:{taskId}:{dueDate}` | 1-hour warnings |
 | `rollover` | Friday 00:05 (after the work week ends) | `rollover:{thursdayDate}` | For each ACCEPTED open task with `dueDate ≤ that Thursday`: `rolloverCount += 1`, Activity `ROLLED_OVER` |
 | `weeklySummary` | after review completed, or Sunday 12:00 | `summary:{weekStart}` | Sends summary email |
 | `recurrence` (Phase 2) | 00:10 daily | `recur:{date}` | Creates due recurring tasks |
 | `cleanup` | 03:00 daily | `cleanup:{date}` | Expire dead push subscriptions (410 Gone), prune old JobRuns (90 days) |
+
+Overdue requires that the effective deadline has passed before calculating working days late. The three morning jobs checkpoint their successful run together with any notices and appended activity. These notices appear in Mahamm. Phone delivery starts with P2-05.
 
 **Activity types** (append-only): `CREATED`, `UPDATED`, `DELETED`, `ACCEPTED`, `DECLINED`, `MERGED`, `STATUS_CHANGED`, `BLOCKED`, `UNBLOCKED`, `DUE_CHANGED`, `OWNER_CHANGED`, `PLANNED`, `ROLLED_OVER`, `ESCALATED`, `STALE_NUDGED`, `COMMENTED`, `CHECKLIST_CHANGED`, `DECIDED_IN_REVIEW`, `REOPENED`, `DROPPED`, `PRIVACY_CHANGED`, `PROJECT_CREATED`, `PROJECT_UPDATED`, `PROJECT_ARCHIVED`, `PROJECT_RESTORED`, `PROJECT_DELETED`.
 

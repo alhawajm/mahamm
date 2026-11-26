@@ -1,6 +1,7 @@
 import type { Prisma } from "../../generated/prisma/client";
 import type { Clock } from "../../lib/clock";
 import { buildDigestContent, type DigestContent } from "../../lib/digest";
+import { handoffWorkingDays } from "../../lib/reminders";
 import {
   addCalendarDays,
   calendarDateToStorage,
@@ -10,6 +11,7 @@ import {
 } from "../../lib/time";
 import { visibleTasksWhere, type Actor } from "../auth/permissions";
 import { receivingRequestsWhere } from "./inbox";
+import { readHandoffDates, readReminderContext } from "./reminder-context";
 import {
   taskActor,
   taskInstant,
@@ -97,5 +99,41 @@ export async function readDigestContent(
     },
     select,
   });
-  return buildDigestContent(candidates, current.id, now, rolledOver);
+  const pending = candidates.filter((task) => task.acceptance === "PENDING");
+  const review = candidates.filter(
+    (task) =>
+      task.acceptance === "ACCEPTED" &&
+      task.status === "IN_REVIEW" &&
+      task.reviewerId === current.id,
+  );
+  const waits = new Map<string, number>();
+  if (pending.length || review.length) {
+    const { thresholds, holidays } = await readReminderContext(
+      transaction,
+      today,
+    );
+    const handoffs = await readHandoffDates(
+      transaction,
+      {
+        pending: pending.map(({ id }) => id),
+        review: review.map(({ id }) => id),
+      },
+      now,
+    );
+    for (const [tasks, threshold] of [
+      [pending, thresholds.inboxReceiver],
+      [review, thresholds.review],
+    ] as const) {
+      for (const { id, createdAt } of tasks) {
+        const wait = handoffWorkingDays(
+          createdAt,
+          handoffs.get(id),
+          today,
+          holidays,
+        );
+        if (wait >= threshold) waits.set(id, wait);
+      }
+    }
+  }
+  return buildDigestContent(candidates, current.id, now, rolledOver, waits);
 }

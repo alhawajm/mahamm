@@ -31,7 +31,7 @@ type NotificationData = {
   COMMENT: { commentId: string };
 };
 
-export const taskNotificationTypes = [
+const taskActivityNotificationTypes = [
   "REQUEST_RECEIVED",
   "REQUEST_ANSWERED",
   "DIRECT_ASSIGNED",
@@ -45,14 +45,25 @@ export const taskNotificationTypes = [
   "COMMENT",
 ] as const satisfies readonly (keyof NotificationData)[];
 
+export const scheduledTaskNotificationTypes = [
+  "OVERDUE_REQUESTER",
+  "ESCALATED",
+  "REQUEST_NO_RESPONSE",
+] as const;
+
+export const taskNotificationTypes = [
+  ...taskActivityNotificationTypes,
+  ...scheduledTaskNotificationTypes,
+] as const;
+
 type Notice = {
-  [Type in (typeof taskNotificationTypes)[number]]: {
+  [Type in (typeof taskActivityNotificationTypes)[number]]: {
     type: Type;
     data: NotificationData[Type];
     recipientIds: readonly string[];
     key: readonly (number | string)[];
   };
-}[(typeof taskNotificationTypes)[number]];
+}[(typeof taskActivityNotificationTypes)[number]];
 
 export type TaskNotificationEvent =
   | { type: "REQUEST_RECEIVED"; requestCycle: number }
