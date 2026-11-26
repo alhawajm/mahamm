@@ -138,11 +138,16 @@ describe("previous-calendar-day scheduler failure summary", () => {
         details: { recoveredFromFailure: true },
       }),
       occurrence({ ok: true, details: { recoveredFromFailure: true } }),
+      occurrence({
+        job: "cleanup",
+        ok: true,
+        details: { recoveredFromFailure: true },
+      }),
       occurrence({ job: failureSummaryJob }),
     ]);
     expect(await runFailureSummary(schedulerDatabase, clock)).toEqual({
       date: previousDay,
-      failedRuns: 5,
+      failedRuns: 6,
       affectedJobs: 4,
       notified: 1,
     });
@@ -155,7 +160,7 @@ describe("previous-calendar-day scheduler failure summary", () => {
       taskId: null,
       actorId: null,
       projectId: null,
-      data: { date: previousDay, failedRuns: 5, affectedJobs: 4 },
+      data: { date: previousDay, failedRuns: 6, affectedJobs: 4 },
     });
     expect(JSON.stringify(notices)).not.toContain("private fixture");
     expect(JSON.stringify(notices)).not.toContain("inbox");

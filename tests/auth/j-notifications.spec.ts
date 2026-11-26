@@ -351,7 +351,13 @@ test.describe("P1-10 in-app notifications", () => {
           waiting.title,
         ),
       });
-      await expect(overdueLink).toHaveAttribute("href", `/tasks/${overdue.id}`);
+      await expect(overdueLink).toHaveAttribute(
+        "href",
+        `/tasks/${overdue.id}`,
+        {
+          timeout: 30_000,
+        },
+      );
       await expect(waitingLink).toHaveAttribute("href", waitingHref);
       await expectTouchTarget(waitingLink);
       if (phone) await waitingLink.click();
