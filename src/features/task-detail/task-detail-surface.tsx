@@ -21,11 +21,13 @@ export function TaskDetailSurface({
   taskId,
   overlay,
   initialData,
+  blockIntent = false,
 }: {
   actorId: string;
   taskId: string;
   overlay: boolean;
   initialData?: TaskDetailDto;
+  blockIntent?: boolean;
 }) {
   const router = useRouter();
   const t = useTranslations("TaskDetail");
@@ -68,6 +70,7 @@ export function TaskDetailSurface({
           titleId={titleId}
           online={online}
           pending={pending}
+          blockIntent={blockIntent}
           onPatch={async (patch) => {
             const result = await run({ kind: "PATCH", patch });
             return result === "wipLimit" ? "couldNotSave" : result;

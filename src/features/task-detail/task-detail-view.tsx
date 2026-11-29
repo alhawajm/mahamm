@@ -59,6 +59,7 @@ type Dialog = FormCommand | "WIP" | "properties" | "privacy" | "delete";
 
 export type TaskDetailViewProps = {
   detail: TaskDetailDto;
+  blockIntent?: boolean;
   titleId?: string;
   online: boolean;
   pending: boolean;
@@ -271,6 +272,7 @@ function WorkflowButton({
 
 export function TaskDetailView({
   detail,
+  blockIntent = false,
   titleId,
   online,
   pending,
@@ -288,7 +290,6 @@ export function TaskDetailView({
   const { enabled: shortcutsEnabled } = useShortcutPreference();
   const { task, owner, permissions, closedBy } = detail;
   const [editing, setEditing] = useState<"title" | "description" | null>(null);
-  const [dialog, setDialog] = useState<Dialog | null>(null);
   const titleEdit = useRef<HTMLButtonElement>(null);
   const descriptionEdit = useRef<HTMLButtonElement>(null);
   const submitting = useRef(false);
@@ -301,6 +302,11 @@ export function TaskDetailView({
     canSchedule: false,
     canHandOver: false,
   });
+  const [dialog, setDialog] = useState<Dialog | null>(
+    blockIntent && owner.id === detail.actor.id && actions.includes("BLOCK")
+      ? "BLOCK"
+      : null,
+  );
   const primary = nextWorkflowAction(actions, task.isBlocked);
   const closed = task.status === "DONE" || task.status === "DROPPED";
   const mentionPeople = task.isPrivate

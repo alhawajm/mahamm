@@ -19,7 +19,7 @@ export default async function WelcomePage({
   if (onboardedAt) redirect(destination);
   return (
     <EntrySurface>
-      <Welcome destination={destination} />
+      <Welcome destination={destination} actorId={actor.id} />
     </EntrySurface>
   );
 }

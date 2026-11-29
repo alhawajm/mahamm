@@ -36,7 +36,7 @@ export async function runFailureSummary(
     lt: deadlineInstant(today, "00:00"),
   };
   return taskTransaction(database, async (transaction) => {
-    const failures = await transaction.jobRun.findMany({
+    const runs = await transaction.jobRun.findMany({
       where: {
         job: { not: failureSummaryJob },
         OR: [
@@ -51,8 +51,16 @@ export async function runFailureSummary(
           },
         ],
       },
-      select: { job: true },
+      select: { job: true, details: true },
     });
+    const failures = runs.filter(
+      ({ job, details }) =>
+        job !== "deliverHeldPush" ||
+        typeof details !== "object" ||
+        details === null ||
+        Array.isArray(details) ||
+        details.private !== true,
+    );
     const result = {
       date,
       failedRuns: failures.length,

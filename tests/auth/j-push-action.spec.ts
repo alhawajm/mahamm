@@ -4,6 +4,8 @@ import {
   type APIResponse,
   type APIRequestContext,
 } from "@playwright/test";
+import ar from "../../messages/ar.json" with { type: "json" };
+import en from "../../messages/en.json" with { type: "json" };
 import { seedDatabase } from "../../prisma/seed";
 import { SEED_IDS, SEED_REFERENCE_ISO } from "../../prisma/seed-data";
 import { fixedClock } from "../../src/lib/clock";
@@ -12,6 +14,7 @@ import { issuePushActionToken } from "../../src/server/notify/push-action-token"
 import {
   browserTaskDatabase,
   fixtureOrigin,
+  signInTaskPersona,
 } from "../helpers/task-detail-browser";
 
 const database = browserTaskDatabase("P2-03 signed push actions");
@@ -115,6 +118,50 @@ async function expectError(
   expect(response.headers()["cache-control"]).toContain("no-store");
   expect(response.headers()["set-cookie"]).toBeUndefined();
   expect(await response.json()).toMatchObject({ error: { code } });
+}
+
+for (const locale of ["en", "ar"] as const) {
+  test(`${locale}: the real worker registers and opens the owner's Blocked reason`, async ({
+    page,
+  }) => {
+    const persona = locale === "ar" ? "huda" : "ali";
+    const copy = (locale === "ar" ? ar : en).MyDay;
+    const userId = SEED_IDS.users[persona];
+    const task = await database.task.create({
+      data: {
+        title: "Synthetic push reason task",
+        acceptance: "ACCEPTED",
+        status: "IN_PROGRESS",
+        dueDate: calendarDateToStorage("2026-10-29"),
+        ownerId: userId,
+        creatorId: userId,
+        requesterId: userId,
+      },
+    });
+    taskIds.add(task.id);
+    await signInTaskPersona(page.request, persona);
+    const response = await page.goto(`/tasks/${task.id}?intent=block`);
+    expect(response?.headers()["content-security-policy"]).toContain(
+      "worker-src 'self'",
+    );
+    await expect(
+      page.getByRole("dialog", { name: copy.action.BLOCK }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("textbox", { name: copy.dialogs.reason }),
+    ).toBeFocused();
+    const script = await page.evaluate(async () => {
+      await navigator.serviceWorker.register("/sw.js");
+      return (await navigator.serviceWorker.ready).active?.scriptURL;
+    });
+    expect(script).toBe(`${fixtureOrigin}/sw.js`);
+    expect(
+      await database.task.findUnique({
+        where: { id: task.id },
+        select: { isBlocked: true },
+      }),
+    ).toEqual({ isBlocked: false });
+  });
 }
 
 test("Still on it accepts a same-origin signed POST without creating or requiring a session", async ({

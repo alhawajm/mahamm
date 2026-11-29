@@ -470,6 +470,9 @@ Rules:
 - **In-app history (D-77).** Task actions persist their notices in the same transaction as the change. An explicit mention takes the place of the general comment notice for that person. Unblock notices use the recipients recorded for the corresponding block and check current access again. Notice metadata carries event identifiers, dates and outcomes. Titles come from the currently visible task, and comments and reasons are read at their source.
 - The feed, unread badge and read actions all apply current task visibility and recipient scope. Deleted tasks and tasks that have become private to another person leave the feed and count. Staff open pending requests in Inbox, answers in their sent requests or Task Detail, and other updates in Task Detail.
 - Push payload never contains private task details on the lock screen if the task is private ("You have an update on a private task").
+- Only an active recipient with a registered device can receive push. Mahamm rechecks current access before delivery. New devices receive updates created since their registration. Signing out disconnects notifications on that device. Removing a registration invalidates signed actions issued to it.
+- The scheduler checks timed deadlines every five minutes and queues one reminder per owner and deadline within the final hour. It drops a held reminder once that deadline passes or the assignment or deadline changes.
+- The sixth shared push within an hour is a same-recipient summary. Further shared pushes in that window stay in Mahamm. Private push notices never contribute to shared delivery totals or administrator failure counts.
 
 ### 7.1 Daily digest in Mahamm
 
@@ -485,7 +488,7 @@ At the configured time on a Bahrain working day, the scheduler checks once per e
 
 The morning check measures the current period of accepted In Progress work from its last activity using the Bahrain working calendar. At the owner threshold, queue a push when the phone transport is available. At the requester threshold, record an in-app notice for shared work. Each is deduplicated per task, recipient and activity period. Appending the nudge audit preserves the activity clock so the requester threshold can still be reached. Nudges about private work go only to the owner with generic lock-screen text.
 
-Still on it refreshes the task's activity date and records the owner’s action. Blocked requires a reason and follows the ordinary block lifecycle. Done follows the normal completion rules. A valid token can be used once while the active owner and the recorded work period still match.
+Still on it refreshes the task's activity date and records the owner’s action. Done follows the normal completion rules. A valid token can be used once while the active owner and the recorded work period still match. A Blocked action opens the task's reason form. When the browser limits notification actions, the notification itself opens Task Detail, where the owner can enter a reason.
 
 ### 7.2 Weekly summary email (template-generated, no AI)
 Subject: "Week of 25 Oct · 31 done · 4 late · 1 blocked"

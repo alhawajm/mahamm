@@ -10,6 +10,7 @@ const claimsSchema = z.strictObject({
   notificationId: taskIdentifierSchema,
   taskId: taskIdentifierSchema,
   userId: taskIdentifierSchema,
+  deviceId: taskIdentifierSchema.optional(),
   lastActivityAt: z.iso.datetime(),
   action: z.enum(["STILL_ON_IT", "BLOCK", "DONE"]),
 });

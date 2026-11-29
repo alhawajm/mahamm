@@ -105,6 +105,39 @@ async function rejectUnchanged(
   expect(await claimTime(notice)).toEqual(claimedAt);
 }
 
+test("a signed phone action requires its active subscription and cannot move to another account or device", async () => {
+  const task = await staleTask();
+  const notice = await nudge(task);
+  const addDevice = (userId: string, label: string) =>
+    database.pushSubscription.create({
+      data: {
+        userId,
+        endpoint: `https://fcm.googleapis.com/wp/${userId}-${label}`,
+        p256dh: "local-fixture-public-key",
+        auth: "local-fixture-auth",
+      },
+    });
+  const [original, other, spare] = await Promise.all([
+    addDevice(actors.owner.id, "original"),
+    addDevice(actors.requester.id, "other"),
+    addDevice(actors.owner.id, "spare"),
+  ]);
+  const byOther = token(task, notice, "DONE", clock, { deviceId: other.id });
+  const removed = token(task, notice, "DONE", clock, { deviceId: original.id });
+  await database.pushSubscription.delete({ where: { id: original.id } });
+  for (const candidate of [byOther, removed]) {
+    await rejectUnchanged(
+      task,
+      notice,
+      () => applyPushAction(database, candidate, secret, clock),
+      "FORBIDDEN",
+    );
+  }
+  const active = token(task, notice, "DONE", clock, { deviceId: spare.id });
+  await applyPushAction(database, active, secret, clock);
+  expect(await claimTime(notice)).toEqual(instant);
+});
+
 test("Still on it resets this stale period once and a later period can be acknowledged", async () => {
   const task = await staleTask();
   const notice = await nudge(task);

@@ -66,6 +66,9 @@ export default defineRailway(() => {
       AUTH_URL: origin,
       AUTH_SECRET: preserve(),
       PUSH_ACTION_SECRET: preserve(),
+      VAPID_PUBLIC_KEY: preserve(),
+      VAPID_PRIVATE_KEY: preserve(),
+      VAPID_SUBJECT: preserve(),
       AUTH_MICROSOFT_ENTRA_ID_ID: preserve(),
       AUTH_MICROSOFT_ENTRA_ID_SECRET: preserve(),
       AUTH_MICROSOFT_ENTRA_ID_ISSUER: preserve(),
@@ -95,6 +98,10 @@ export default defineRailway(() => {
       NODE_ENV: "production",
       DATABASE_URL: database.env.DATABASE_URL,
       AUTH_URL: origin,
+      PUSH_ACTION_SECRET: web.env.PUSH_ACTION_SECRET,
+      VAPID_PUBLIC_KEY: web.env.VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: web.env.VAPID_PRIVATE_KEY,
+      VAPID_SUBJECT: web.env.VAPID_SUBJECT,
     },
   });
   const backups = service("backups", {
