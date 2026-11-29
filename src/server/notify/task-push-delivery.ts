@@ -61,8 +61,7 @@ function taskPayload(
   notificationId: string,
   notice: RecipientNotice & { task: NonNullable<RecipientNotice["task"]> },
   sharedTitle: string,
-  now: Date,
-  actionSecret: string | null,
+  includeActions: boolean,
 ): PushNoticePayload {
   const { user, task, type } = notice;
   const lang = user.locale;
@@ -88,28 +87,14 @@ function taskPayload(
     title,
     body,
     lang,
+    recipientId: user.id,
     href: targetForNotice(type, task),
     tag: `notice-${notificationId}`,
   };
-  if (isStale && actionSecret) {
-    const labels = { STILL_ON_IT: t("stillOnIt"), DONE: t("done") };
-    const claims = {
-      notificationId,
-      taskId: task.id,
-      userId: user.id,
-      lastActivityAt: task.lastActivityAt.toISOString(),
-    };
-    payload.actions = (["STILL_ON_IT", "DONE"] as const).map((action) => ({
-      action,
-      title: labels[action],
-      token: issuePushActionToken(
-        { ...claims, action },
-        actionSecret,
-        fixedClock(now),
-      ),
-    }));
+  if (isStale && includeActions) {
     payload.actions = [
-      ...payload.actions,
+      { action: "STILL_ON_IT", title: t("stillOnIt") },
+      { action: "DONE", title: t("done") },
       { action: "BLOCK", title: t("blocked") },
     ];
   }
@@ -159,8 +144,10 @@ export function createTaskPushDelivery(
           });
           return {
             devices,
+            taskClaims: null,
             payload: {
               lang: user.locale,
+              recipientId: user.id,
               title: t("testTitle"),
               body: t("multipleUpdates", { count: burstSize + 1 }),
               href: "/",
@@ -181,22 +168,47 @@ export function createTaskPushDelivery(
             .slice(0, 140) ?? "";
         return {
           devices,
+          taskClaims: {
+            taskId: task.id,
+            lastActivityAt: task.lastActivityAt.toISOString(),
+          },
           payload: taskPayload(
             notificationId,
             { ...notice, task },
             title,
-            now,
-            actionSecret,
+            actionSecret !== null,
           ),
         };
       },
       { isolationLevel: "ReadCommitted" },
     );
     if (!delivery) return "retired";
-    const payload = JSON.stringify(delivery.payload);
+    const { payload, taskClaims } = delivery;
+    const clock = fixedClock(now);
     const outcomes = await Promise.all(
       delivery.devices.map(async (device) => {
-        const outcome = await send(device, payload);
+        const actions =
+          actionSecret && taskClaims
+            ? payload.actions?.map((item) => {
+                if (item.action === "BLOCK") return item;
+                const token = issuePushActionToken(
+                  {
+                    ...taskClaims,
+                    userId,
+                    notificationId,
+                    deviceId: device.id,
+                    action: item.action,
+                  },
+                  actionSecret,
+                  clock,
+                );
+                return { ...item, token };
+              })
+            : undefined;
+        const outcome = await send(
+          device,
+          JSON.stringify({ ...payload, actions }),
+        );
         await recordPushDeviceResult(database, device, outcome, now);
         return outcome;
       }),

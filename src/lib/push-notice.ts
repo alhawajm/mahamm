@@ -24,6 +24,7 @@ export type PushNoticePayload = {
   title: string;
   body: string;
   lang: "en" | "ar";
+  recipientId: string;
   href: string;
   tag?: string;
   actions?: ReadonlyArray<{

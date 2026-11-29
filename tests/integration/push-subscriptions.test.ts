@@ -136,6 +136,7 @@ test("test sends use only the selected personal device and throttle overlapping 
     title: expect.any(String),
     body: expect.any(String),
     lang: "ar",
+    recipientId: actors.owner.id,
     href: "/settings",
   });
   const stored = await database.pushSubscription.findUniqueOrThrow({

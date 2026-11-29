@@ -174,6 +174,7 @@ export async function sendTestPush(
     title: messages.testTitle,
     body: messages.testBody,
     lang: claim.lang,
+    recipientId: claim.device.userId,
     href: "/settings",
   });
   let outcome: WebPushResult;

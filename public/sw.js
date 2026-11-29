@@ -1,7 +1,7 @@
 /* P2-05 handles visible push only. Offline caching and capture belong to P2-06. */
 
 const actionOrder = ["STILL_ON_IT", "DONE", "BLOCK"];
-const pushActionTimeout = 5_000;
+const pushRequestTimeout = 5_000;
 
 function record(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -67,6 +67,36 @@ function taskTarget(url) {
   return /^\/tasks\/[^/]+$/u.test(url.pathname);
 }
 
+async function belongsToCurrentAccount(recipientId) {
+  if (
+    typeof recipientId !== "string" ||
+    !/^[A-Za-z0-9_-]{1,150}$/u.test(recipientId)
+  )
+    return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), pushRequestTimeout);
+  try {
+    const response = await fetch(
+      new URL("/api/push/subscription", self.location.origin).href,
+      {
+        method: "GET",
+        mode: "same-origin",
+        credentials: "same-origin",
+        redirect: "error",
+        cache: "no-store",
+        headers: { "x-mahamm-notification-actor": recipientId },
+        signal: controller.signal,
+      },
+    );
+    // An expired session can still use the signed device action.
+    return response.status === 200 || response.status === 401;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function notificationActions(value, target) {
   if (!Array.isArray(value) || !taskTarget(target)) return [];
   const maximum =
@@ -112,7 +142,8 @@ async function showPush(event) {
     typeof value.title === "string" &&
     value.title.trim() &&
     typeof value.body === "string" &&
-    ["en", "ar"].includes(value.lang);
+    ["en", "ar"].includes(value.lang) &&
+    (await belongsToCurrentAccount(value.recipientId));
   const href = valid ? target.href : new URL("/", self.location.origin).href;
   const actions = valid ? notificationActions(value.actions, target) : [];
   const options = {
@@ -122,6 +153,7 @@ async function showPush(event) {
     dir: valid && value.lang === "ar" ? "rtl" : "ltr",
     data: {
       href,
+      ...(valid ? { recipientId: value.recipientId } : {}),
       actions: actions.map(({ action, token }) => ({
         action,
         ...(token ? { token } : {}),
@@ -143,7 +175,7 @@ async function showPush(event) {
     await self.registration.showNotification(title, {
       ...options,
       actions: [],
-      data: { href, actions: [] },
+      data: { ...options.data, actions: [] },
     });
   }
 }
@@ -194,7 +226,7 @@ async function openTarget(target) {
 
 async function applyAction(token) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), pushActionTimeout);
+  const timer = setTimeout(() => controller.abort(), pushRequestTimeout);
   try {
     const response = await fetch(
       new URL("/api/push/action", self.location.origin).href,
@@ -220,7 +252,11 @@ async function applyAction(token) {
 async function notificationClick(event) {
   event.notification.close();
   const data = record(event.notification.data) ? event.notification.data : {};
-  const target = safeTarget(data.href) ?? new URL("/", self.location.origin);
+  const target = safeTarget(data.href);
+  if (!target || !(await belongsToCurrentAccount(data.recipientId))) {
+    await openTarget(new URL("/", self.location.origin));
+    return;
+  }
   const action = Array.isArray(data.actions)
     ? data.actions.find((item) => record(item) && item.action === event.action)
     : undefined;

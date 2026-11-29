@@ -8,11 +8,13 @@ const source = readFileSync(
 );
 const origin = "https://mahamm.example.invalid";
 const token = "signed-one-use-token";
+const recipientId = "actor-1";
 const basePayload = {
   title: "Mahamm reminder",
   body: "A task needs a decision",
   lang: "en",
   href: "/tasks/task-1",
+  recipientId,
 };
 type Handler = (event: unknown) => void;
 type WindowClient = {
@@ -45,7 +47,10 @@ function worker(maxActions: number | undefined = 2) {
   const openWindow = vi
     .fn<(href: string) => Promise<null>>()
     .mockResolvedValue(null);
-  const fetch = vi
+  const accountRequest = vi
+    .fn<(url: string, options: RequestInit) => Promise<{ status: number }>>()
+    .mockResolvedValue({ status: 200 });
+  const actionRequest = vi
     .fn<
       (
         url: string,
@@ -56,6 +61,8 @@ function worker(maxActions: number | undefined = 2) {
       }>
     >()
     .mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
+  const fetch = (url: string, options: RequestInit) =>
+    (options.method === "GET" ? accountRequest : actionRequest)(url, options);
   const setTimeout = vi.fn<(callback: () => void, delay: number) => number>(
     (callback) => {
       timers.push(callback);
@@ -106,7 +113,8 @@ function worker(maxActions: number | undefined = 2) {
     showNotification,
     matchAll,
     openWindow,
-    fetch,
+    accountRequest,
+    actionRequest,
     setTimeout,
     clearTimeout,
     dispatch,
@@ -148,6 +156,7 @@ describe("visible push delivery", () => {
       });
       expect(options.data).toEqual({
         href: `${origin}/tasks/task-1`,
+        recipientId,
         actions: [],
       });
     },
@@ -160,6 +169,9 @@ describe("visible push delivery", () => {
     { ...basePayload, title: "" },
     { ...basePayload, body: null },
     { ...basePayload, lang: "fr" },
+    { ...basePayload, recipientId: undefined },
+    { ...basePayload, recipientId: "actor: invalid" },
+    { ...basePayload, recipientId: "a".repeat(151) },
   ])(
     "malformed payload %j produces a visible brand-only fallback",
     async (payload) => {
@@ -172,6 +184,7 @@ describe("visible push delivery", () => {
         dir: "ltr",
         data: { href: `${origin}/`, actions: [] },
       });
+      expect(harness.accountRequest).not.toHaveBeenCalled();
     },
   );
 
@@ -234,6 +247,7 @@ describe("visible push delivery", () => {
     expect(options.actions).toBeUndefined();
     expect(options.data).toEqual({
       href: `${origin}/tasks/task-1`,
+      recipientId,
       actions: [],
     });
   });
@@ -281,8 +295,127 @@ describe("visible push delivery", () => {
     expect(options.actions).toEqual([]);
     expect(options.data).toEqual({
       href: `${origin}/tasks/task-1`,
+      recipientId,
       actions: [],
     });
+  });
+});
+
+describe("notification account isolation", () => {
+  test("uses the current session to show a test notice that opens Settings", async () => {
+    const harness = worker();
+    const options = await harness.push({
+      ...basePayload,
+      title: "Mahamm",
+      body: "Notifications are working on this device.",
+      href: "/settings",
+    });
+    expect(options.body).toBe("Notifications are working on this device.");
+    await harness.click(options.data);
+    expect(harness.accountRequest).toHaveBeenCalledTimes(2);
+    for (const [url, request] of harness.accountRequest.mock.calls) {
+      expect(url).toBe(`${origin}/api/push/subscription`);
+      expect(request).toMatchObject({
+        method: "GET",
+        mode: "same-origin",
+        credentials: "same-origin",
+        redirect: "error",
+        cache: "no-store",
+        headers: { "x-mahamm-notification-actor": recipientId },
+      });
+      expect(request.signal).toBeInstanceOf(AbortSignal);
+    }
+    expect(harness.openWindow).toHaveBeenCalledWith(`${origin}/settings`);
+    expect(harness.actionRequest).not.toHaveBeenCalled();
+  });
+
+  test.each([403, 500, "offline"])(
+    "suppresses notice details when the account check returns %s",
+    async (outcome) => {
+      const harness = worker();
+      if (typeof outcome === "number")
+        harness.accountRequest.mockResolvedValue({ status: outcome });
+      else harness.accountRequest.mockRejectedValue(new Error("Offline"));
+      const options = await harness.push({
+        ...basePayload,
+        tag: "notice-1",
+        actions: staleActions,
+      });
+      expect(harness.showNotification.mock.calls[0][0]).toBe("Mahamm · مهام");
+      expect(options.body).toBe("");
+      expect(options.actions).toBeUndefined();
+      expect(options.tag).toBeUndefined();
+      expect(options.data).toEqual({ href: `${origin}/`, actions: [] });
+    },
+  );
+
+  test("can show and apply a signed action after the recipient's session expires", async () => {
+    const harness = worker();
+    harness.accountRequest.mockResolvedValue({ status: 401 });
+    const options = await harness.push({
+      ...basePayload,
+      actions: staleActions,
+    });
+    expect(options.body).toBe(basePayload.body);
+    await harness.click(options.data, "DONE");
+    expect(harness.accountRequest).toHaveBeenCalledTimes(2);
+    expect(harness.actionRequest).toHaveBeenCalledOnce();
+    expect(harness.openWindow).not.toHaveBeenCalled();
+  });
+
+  test.each([403, "offline"])(
+    "opens My Day when an old notification's account check returns %s",
+    async (outcome) => {
+      const harness = worker();
+      const options = await harness.push({
+        ...basePayload,
+        actions: staleActions,
+      });
+      expect(options.body).toBe(basePayload.body);
+      if (typeof outcome === "number")
+        harness.accountRequest.mockResolvedValue({ status: outcome });
+      else harness.accountRequest.mockRejectedValue(new Error("Offline"));
+      const client = windowClient("/settings", true);
+      harness.matchAll.mockResolvedValue([client]);
+      await harness.click(options.data, "DONE");
+      expect(harness.accountRequest).toHaveBeenCalledTimes(2);
+      expect(harness.actionRequest).not.toHaveBeenCalled();
+      expect(client.navigate).toHaveBeenCalledWith(`${origin}/`);
+      expect(client.focus).toHaveBeenCalledOnce();
+    },
+  );
+
+  test("opens My Day for a legacy action without an account", async () => {
+    const harness = worker();
+    await harness.click(
+      { href: "/tasks/task-1", actions: [{ action: "DONE", token }] },
+      "DONE",
+    );
+    expect(harness.accountRequest).not.toHaveBeenCalled();
+    expect(harness.actionRequest).not.toHaveBeenCalled();
+    expect(harness.openWindow).toHaveBeenCalledWith(`${origin}/`);
+  });
+
+  test("an account check that times out still shows a generic notification", async () => {
+    const harness = worker();
+    harness.accountRequest.mockImplementationOnce(async (_url, options) => {
+      await new Promise<void>((_resolve, reject) =>
+        options.signal!.addEventListener("abort", () =>
+          reject(new Error("Aborted")),
+        ),
+      );
+      throw new Error("Unreachable after abort");
+    });
+    const pending = harness.push();
+    harness.timers[0]();
+    const options = await pending;
+    expect(options.body).toBe("");
+    expect(options.data).toEqual({ href: `${origin}/`, actions: [] });
+    expect(harness.setTimeout).toHaveBeenCalledWith(
+      expect.any(Function),
+      5_000,
+    );
+    expect(harness.clearTimeout).toHaveBeenCalledOnce();
   });
 });
 
@@ -302,7 +435,7 @@ describe("safe notification navigation", () => {
     "/settings/invitations",
   ])("opens an allowed internal target %s", async (href) => {
     const harness = worker();
-    await harness.click({ href });
+    await harness.click({ href, recipientId });
     expect(harness.openWindow).toHaveBeenCalledWith(new URL(href, origin).href);
   });
 
@@ -334,7 +467,7 @@ describe("safe notification navigation", () => {
     "/tasks/task-1\n",
   ])("rejects untrusted destination %s", async (href) => {
     const harness = worker();
-    await harness.click({ href });
+    await harness.click({ href, recipientId });
     expect(harness.openWindow).toHaveBeenCalledWith(`${origin}/`);
     const options = await harness.push({ ...basePayload, href });
     expect(options.data).toEqual({ href: `${origin}/`, actions: [] });
@@ -345,7 +478,7 @@ describe("safe notification navigation", () => {
     const other = windowClient("/", true);
     const exact = windowClient("/tasks/task-1");
     harness.matchAll.mockResolvedValue([other, exact]);
-    await harness.click({ href: "/tasks/task-1" });
+    await harness.click({ href: "/tasks/task-1", recipientId });
     expect(exact.focus).toHaveBeenCalledOnce();
     expect(exact.navigate).not.toHaveBeenCalled();
     expect(other.navigate).not.toHaveBeenCalled();
@@ -364,7 +497,7 @@ describe("safe notification navigation", () => {
       windowClient("/api/auth/callback/microsoft-entra-id"),
       client,
     ]);
-    await harness.click({ href: "/tasks/task-1" });
+    await harness.click({ href: "/tasks/task-1", recipientId });
     expect(client.navigate).toHaveBeenCalledWith(`${origin}/tasks/task-1`);
     expect(client.focus).toHaveBeenCalledOnce();
     expect(harness.openWindow).not.toHaveBeenCalled();
@@ -378,7 +511,7 @@ describe("safe notification navigation", () => {
       client,
       { ...windowClient(), url: "bad URL" },
     ]);
-    await harness.click({ href: "/tasks/task-1" });
+    await harness.click({ href: "/tasks/task-1", recipientId });
     harness.matchAll.mockRejectedValueOnce(new Error("Clients unavailable"));
     await harness.click(null);
     expect(harness.openWindow.mock.calls).toEqual([
@@ -394,10 +527,10 @@ describe("signed notification actions", () => {
     async (action) => {
       const harness = worker();
       await harness.click(
-        { href: "/tasks/task-1", actions: [{ action, token }] },
+        { href: "/tasks/task-1", recipientId, actions: [{ action, token }] },
         action,
       );
-      const [url, options] = harness.fetch.mock.calls[0];
+      const [url, options] = harness.actionRequest.mock.calls[0];
       expect(url).toBe(`${origin}/api/push/action`);
       expect(options).toMatchObject({
         method: "POST",
@@ -413,7 +546,7 @@ describe("signed notification actions", () => {
         expect.any(Function),
         5_000,
       );
-      expect(harness.clearTimeout).toHaveBeenCalledOnce();
+      expect(harness.clearTimeout).toHaveBeenCalledTimes(2);
       expect(harness.openWindow).not.toHaveBeenCalled();
     },
   );
@@ -425,7 +558,7 @@ describe("signed notification actions", () => {
       actions: staleActions,
     });
     await harness.click(options.data, "BLOCK");
-    expect(harness.fetch).not.toHaveBeenCalled();
+    expect(harness.actionRequest).not.toHaveBeenCalled();
     expect(harness.openWindow).toHaveBeenCalledWith(
       `${origin}/tasks/task-1?intent=block`,
     );
@@ -447,10 +580,10 @@ describe("signed notification actions", () => {
             ? "x".repeat(2_049)
             : token;
       await harness.click(
-        { href, actions: [{ action, token: supplied }] },
+        { href, recipientId, actions: [{ action, token: supplied }] },
         action,
       );
-      expect(harness.fetch).not.toHaveBeenCalled();
+      expect(harness.actionRequest).not.toHaveBeenCalled();
       expect(harness.openWindow).toHaveBeenCalledWith(`${origin}${href}`);
     },
   );
@@ -460,9 +593,9 @@ describe("signed notification actions", () => {
     async (failure) => {
       const harness = worker();
       if (failure === "network")
-        harness.fetch.mockRejectedValueOnce(new Error("Offline"));
+        harness.actionRequest.mockRejectedValueOnce(new Error("Offline"));
       else
-        harness.fetch.mockResolvedValueOnce({
+        harness.actionRequest.mockResolvedValueOnce({
           ok: failure !== "status",
           json:
             failure === "json"
@@ -472,17 +605,21 @@ describe("signed notification actions", () => {
               : async () => ({ ok: false }),
         });
       await harness.click(
-        { href: "/tasks/task-1", actions: [{ action: "DONE", token }] },
+        {
+          href: "/tasks/task-1",
+          recipientId,
+          actions: [{ action: "DONE", token }],
+        },
         "DONE",
       );
       expect(harness.openWindow).toHaveBeenCalledWith(`${origin}/tasks/task-1`);
-      expect(harness.clearTimeout).toHaveBeenCalledOnce();
+      expect(harness.clearTimeout).toHaveBeenCalledTimes(2);
     },
   );
 
   test("a bounded request abort opens the authenticated task", async () => {
     const harness = worker();
-    harness.fetch.mockImplementationOnce(async (_url, options) => {
+    harness.actionRequest.mockImplementationOnce(async (_url, options) => {
       await new Promise<void>((_resolve, reject) =>
         options.signal!.addEventListener("abort", () =>
           reject(new Error("Aborted")),
@@ -491,10 +628,17 @@ describe("signed notification actions", () => {
       throw new Error("Unreachable after abort");
     });
     const pending = harness.click(
-      { href: "/tasks/task-1", actions: [{ action: "DONE", token }] },
+      {
+        href: "/tasks/task-1",
+        recipientId,
+        actions: [{ action: "DONE", token }],
+      },
       "DONE",
     );
-    harness.timers[0]();
+    await vi.waitFor(() =>
+      expect(harness.actionRequest).toHaveBeenCalledOnce(),
+    );
+    harness.timers[1]();
     await pending;
     expect(harness.openWindow).toHaveBeenCalledWith(`${origin}/tasks/task-1`);
   });

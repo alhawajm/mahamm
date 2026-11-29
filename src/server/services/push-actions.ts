@@ -39,6 +39,14 @@ export async function applyPushAction(
   };
   await taskTransaction(database, async (transaction) => {
     const current = await taskActor(transaction, { id: claims.userId });
+    if (
+      claims.deviceId &&
+      !(await transaction.pushSubscription.findFirst({
+        where: { id: claims.deviceId, userId: current.id },
+        select: { id: true },
+      }))
+    )
+      throw new TaskError("FORBIDDEN");
     const notice = await transaction.notification.findFirst({
       where,
       select: { data: true, pushActionUsedAt: true },

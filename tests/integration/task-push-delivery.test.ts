@@ -191,6 +191,7 @@ test("sends private stale nudges only to the owner, signs supported actions, and
     const payload = JSON.parse(json) as PushNoticePayload;
     expect(payload).toMatchObject({
       lang: "ar",
+      recipientId: actors.owner.id,
       href: `/tasks/${task.id}`,
       body: expect.any(String),
     });
@@ -204,6 +205,7 @@ test("sends private stale nudges only to the owner, signs supported actions, and
         verifyPushActionToken(action.token ?? "", actionSecret, instant),
       ).toMatchObject({
         userId: actors.owner.id,
+        deviceId: destination.endpoint === dead.endpoint ? dead.id : active.id,
         taskId: task.id,
         notificationId: ownerNotice.id,
         action: action.action,
@@ -282,6 +284,7 @@ test("reserves five individual shared pushes and one localized summary across re
       title: "Mahamm",
       body: "You have 6 updates.",
       lang: "en",
+      recipientId: actors.owner.id,
       href: "/",
       tag: "shared-updates",
     },
