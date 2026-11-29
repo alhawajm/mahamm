@@ -76,11 +76,9 @@ export default async function RootLayout({
             __html: themeBootstrap + (authenticated ? phoneCaptureStartup : ""),
           }}
         />
-        <script
-          id="install-bootstrap"
-          nonce={nonce}
-          dangerouslySetInnerHTML={{ __html: installBootstrap }}
-        />
+        <script id="install-bootstrap" nonce={nonce}>
+          {installBootstrap}
+        </script>
       </head>
       <body>
         <PreferencesProvider
