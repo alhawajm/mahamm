@@ -65,6 +65,31 @@ describe("production security headers", () => {
     expect(headers.get("x-frame-options")).toBe("DENY");
   });
 
+  test("permits same-origin worker imports only on the service-worker response", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const worker = request("https://mahamm.example/sw.js").headers;
+    expect(worker.get("content-security-policy")).toContain(
+      "script-src 'self';",
+    );
+    expect(worker.get("content-security-policy")).not.toContain(
+      "'strict-dynamic'",
+    );
+    expect(
+      worker
+        .get("content-security-policy")
+        ?.split(";")
+        .find((directive) => directive.trim().startsWith("script-src")),
+    ).not.toContain("unsafe-");
+    expect(
+      request("https://mahamm.example/capture-queue.js").headers.get(
+        "content-security-policy",
+      ),
+    ).toContain("'strict-dynamic'");
+    expect(request().headers.get("content-security-policy")).toContain(
+      "'strict-dynamic'",
+    );
+  });
+
   test.each([
     ["production", "https://mahamm.example/", undefined, true],
     ["production", "http://internal:3000/", "https", true],

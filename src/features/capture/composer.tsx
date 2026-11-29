@@ -198,11 +198,13 @@ function Composer({
     )
       resolutionKinds.add(token.kind);
   const unresolved = resolutionKinds.size > 0;
+  const canClearProject =
+    capture.reviewingOffline && resolutionKinds.has("project");
+  const showQueuedStatus = surface !== "desktop" && capture.queuedCount > 0;
   const showProblem = Boolean(
     capture.problem &&
     capture.problem !== "saveFailed" &&
-    (!unresolved || capture.problem !== "unresolved") &&
-    (capture.online || capture.problem !== "offline"),
+    (!unresolved || capture.problem !== "unresolved"),
   );
   const personSuggestions = kind === "person";
   const projectSuggestions = kind === "project";
@@ -467,7 +469,7 @@ function Composer({
             hasInput ? (surface === "plan" ? "secondary" : "primary") : "ghost"
           }
           loading={capture.saving}
-          disabled={!capture.online || !capture.context}
+          disabled={!capture.context}
         >
           {t("add")}
         </Button>
@@ -480,7 +482,7 @@ function Composer({
           {t("contextLoading")}
         </p>
       )}
-      {capture.contextError && (
+      {capture.contextError && capture.online && (
         <div
           id={`capture-context-error-${surface}`}
           className={styles.contextError}
@@ -500,13 +502,43 @@ function Composer({
         </div>
       )}
       {!capture.online && (
-        <p
-          id={capture.problem === "offline" ? problemId : undefined}
-          className={styles.offline}
-          role="status"
-        >
-          {t("offline")}
+        <p className={styles.offline} role="status">
+          {t(capture.context ? "offline" : "offlineContext")}
         </p>
+      )}
+      {showQueuedStatus && (
+        <p className={styles.status} role="status">
+          {t("offlineQueued", {
+            count: capture.queuedCount,
+            number: String(capture.queuedCount),
+          })}
+        </p>
+      )}
+      {capture.reviewingOffline && (
+        <div className={styles.contextError} role="status">
+          <p>{t("offlineEditing")}</p>
+          <Button
+            variant="ghost"
+            disabled={capture.saving}
+            onClick={capture.cancelOfflineReview}
+          >
+            {t("offlineCancelReview")}
+          </Button>
+        </div>
+      )}
+      {capture.hasOfflineReview && !capture.reviewingOffline && (
+        <div className={styles.contextError} role="status">
+          <p>{t("offlineReview")}</p>
+          <Button
+            variant="ghost"
+            disabled={
+              !capture.online || !capture.context || hasInput || capture.saving
+            }
+            onClick={capture.reviewOffline}
+          >
+            {t("offlineReviewAction")}
+          </Button>
+        </div>
       )}
       {chips.length > 0 && (
         <div
@@ -606,6 +638,11 @@ function Composer({
               />
             </Field>
           ))}
+          {canClearProject && (
+            <Button variant="ghost" onClick={() => literal("project")}>
+              {t("offlineNoProject")}
+            </Button>
+          )}
         </div>
       )}
       <CaptureDetailsFields
@@ -631,7 +668,7 @@ function Composer({
           <Button
             id={`capture-retry-save-${surface}`}
             variant="secondary"
-            disabled={!capture.online || capture.saving}
+            disabled={capture.saving}
             onClick={() => {
               inputRef.current?.focus({ preventScroll: true });
               void capture.retryFailed();

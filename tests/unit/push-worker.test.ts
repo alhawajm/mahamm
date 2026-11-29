@@ -134,6 +134,7 @@ describe("visible push delivery", () => {
     expect([...worker().handlers.keys()]).toEqual([
       "push",
       "notificationclick",
+      "sync",
     ]);
   });
 

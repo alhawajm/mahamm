@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { PreferencesControls } from "../../components/preferences-controls";
@@ -9,6 +9,7 @@ import { Button } from "../../components/ui/controls";
 import { TaskRow } from "../../components/ui/content";
 import styles from "../../components/entry/entry.module.css";
 import { DeviceNotifications } from "../push/device-notifications";
+import { promptInstall, useInstallOffer } from "../pwa/install-offer";
 
 const subscribe = () => () => {};
 const clientReady = () => true;
@@ -26,6 +27,8 @@ export function Welcome({
   const t = useTranslations("Onboarding");
   const statuses = useTranslations("Ui.status");
   const ready = useSyncExternalStore(subscribe, clientReady, serverReady);
+  const canInstall = useInstallOffer();
+  const continueButton = useRef<HTMLButtonElement>(null);
   const { saving, error: preferenceError } = usePreferences();
   const router = useRouter();
   const [step, setStep] = useState(1);
@@ -163,6 +166,20 @@ export function Welcome({
               actorId={actorId}
               placement="welcome"
             />
+            {canInstall && (
+              <Button
+                variant="ghost"
+                onClick={async () => {
+                  await promptInstall();
+                  requestAnimationFrame(() => {
+                    if (document.activeElement === document.body)
+                      continueButton.current?.focus();
+                  });
+                }}
+              >
+                {t("installApp")}
+              </Button>
+            )}
           </>
         )}
       </section>
@@ -198,6 +215,7 @@ export function Welcome({
         )}
         <Button
           id="welcome-continue"
+          ref={continueButton}
           variant="primary"
           disabled={blocked}
           loading={finishing}

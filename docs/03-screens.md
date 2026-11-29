@@ -57,7 +57,7 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
 ## S02 · Welcome (first run, 3 steps)
 - **Purpose:** choose a language and appearance, then start using Mahamm. **Primary action:** Continue.
 - **Layout:** one step per screen, progress dots, Skip in the corner. The third step suggests adding one real task with a short title and a due date. Completing setup opens My Day with capture focused.
-- **Notes:** see J1. Settings has the same language, appearance and device notification options. Step 3 offers optional notification setup. On iPhone or iPad, it explains how to add and open Mahamm from the Home Screen.
+- **Notes:** see J1. Settings has the same language, appearance and device notification options. Step 3 offers optional notification setup and an Install Mahamm action when the browser can show its install prompt. On iPhone or iPad, the device instructions explain how to add and open Mahamm from the Home Screen.
 
 ## S03 · My Day (home)
 - **Purpose:** what do I do now? **Primary action:** start the next task (or plan the day if not planned).
@@ -82,7 +82,7 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
 - **Purpose:** add a task in seconds. **Primary action:** Add (Enter).
 - **Layout:** single text field with placeholder rotating examples in the current language ("Try: Prepare report @Ali Thursday"). Below the field, live **chips** for recognized parts. Secondary row (collapsed): Requested by · Description · Checklist · Private.
 - **Behavior:** see J2 and parser spec in `05-data-model-and-rules.md` §6. On a cold phone load, pressing `+` shows the button's pending state and opens the same capture sheet as soon as it can accept input. Field keeps focus after adding. `@` / `#` open autocomplete (people show avatar + current load "4 this week"). Arrow keys + Enter select.
-- **Notes:** the field accepts mixed Arabic/English text; text direction auto-detects per line (`dir="auto"`).
+- **Notes:** the field accepts mixed Arabic/English text with `dir="auto"`. Once the workspace has loaded, offline Add saves to the device and keeps focus in the same composer. A count shows tasks waiting to sync. A saved task that needs attention opens for review in the same composer.
 
 ## S05 · Inbox
 - **Purpose:** respond to requests. **Primary action:** Accept.
@@ -188,7 +188,7 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
 | Loading | Skeletons shaped like the content. Show only after 150 ms to avoid flicker. |
 | Empty | Friendly sentence + the next action button. Never a blank area. |
 | Error | Plain-language message, what to do, a Retry button. Never a stack trace or error code alone. |
-| Offline | Thin banner "You're offline. Changes will sync." Capture still works (queued). |
+| Offline | Thin banner shows connection status. Capture can save to the device once the workspace has loaded, and queued tasks show their sync status. Other screens show the actions available offline. |
 | Permission denied | "This is private" or "Only managers can see this" with a way back. |
 | Saving | Optimistic update; on failure, revert and show a toast with Retry. |
 

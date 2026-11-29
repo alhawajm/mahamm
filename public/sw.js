@@ -1,4 +1,10 @@
-/* P2-05 handles visible push only. Offline caching and capture belong to P2-06. */
+/* Visible push and actor-bound offline capture. No authenticated response caching. */
+
+try {
+  if (typeof importScripts === "function") importScripts("/capture-queue.js");
+} catch {
+  // An optional queue upgrade must not break installed-device push handlers.
+}
 
 const actionOrder = ["STILL_ON_IT", "DONE", "BLOCK"];
 const pushRequestTimeout = 5_000;
@@ -277,3 +283,16 @@ self.addEventListener("push", (event) => event.waitUntil(showPush(event)));
 self.addEventListener("notificationclick", (event) =>
   event.waitUntil(notificationClick(event)),
 );
+
+self.addEventListener("sync", (event) => {
+  const queue = self.MahammCaptureQueue;
+  if (!queue || event.tag !== queue.syncTag) return;
+  event.waitUntil(
+    queue.replay().then((result) => {
+      // Reject transient failures so supporting browsers retry later. Authentication
+      // waits for an ordinary sign-in/foreground replay instead of sending blindly.
+      if (result.paused === "transient" || result.paused === "offline")
+        throw new Error("CAPTURE_REPLAY_DEFERRED");
+    }),
+  );
+});

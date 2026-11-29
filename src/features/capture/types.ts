@@ -21,7 +21,7 @@ export type CaptureProblem =
   | "requesterUnavailable"
   | "invalidDetails"
   | "saveFailed"
-  | "offline";
+  | "offlineSaveFailed";
 
 export interface CaptureController {
   actorId: string;
@@ -35,6 +35,9 @@ export interface CaptureController {
   contextError: boolean;
   problem: CaptureProblem | null;
   hasFailedSave: boolean;
+  queuedCount: number;
+  hasOfflineReview: boolean;
+  reviewingOffline: boolean;
   saving: boolean;
   sheetOpen: boolean;
   focusVersion: number;
@@ -50,6 +53,9 @@ export interface CaptureController {
   retryFailed(): Promise<boolean>;
   discardFailed(): void;
   retryContext(): void;
+  syncOffline(): void;
+  reviewOffline(): void;
+  cancelOfflineReview(): void;
   open(): void;
   close(): void;
   setProjectScope(projectId: string | null): void;

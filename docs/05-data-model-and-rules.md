@@ -432,6 +432,12 @@ Reference: today = **Wednesday 28 Oct 2026**, users include Sara (nameAr سار�
 - **D-67 phase boundary:** P1-03 retains unsaved local draft state while the app/composer remains open and refuses offline save with a reconnect explanation. It does not queue captures, silently replay them or promise sync; durable offline queuing/replay belongs to P2-06. This scopes the version-level J2/universal-state queue wording according to the owner's existing milestone-order instruction. Saving/routing a requester or Inbox task does not claim delivery through later notification milestones.
 - P1-03a supplies the context/create/pure-state foundation; P1-03b supplies the real one-input desktop/phone composer, cache reconciliation, focus and J2/Undo checks. The five-second UI Undo uses the acknowledged task ID and existing authorized deletion API; it does not change the creator deletion window or audit retention.
 
+### 6.8 Offline capture
+
+- Store the prepared task and the original capture instant in a device queue scoped by account. Persist the original draft separately for correction. A replay uses the saved due date and selected IDs. Parsing relative dates again would move deadlines when a task syncs later.
+- `POST /api/tasks` accepts a Capture ID, original instant and expected account together. The authenticated actor must still match. The server records the receipt, task, checklist, activity and notices in one transaction. An identical retry reads the current authorized task or acknowledges that it is unavailable. The receipt survives task deletion. Reusing an ID with different data returns a conflict.
+- The saved capture instant is provenance. The server clock still controls creation, notifications, deadlines that the server must default, and the Undo window. A rejected person or project choice remains saved for review.
+
 ---
 
 ## 7. Notifications

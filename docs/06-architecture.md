@@ -27,7 +27,7 @@ Chosen for: a ten-person team, near-zero budget, a team building with Codex, Ara
 | Markdown | **react-markdown** + **rehype-sanitize** | Task descriptions/comments (markdown textarea, rendered safely) |
 | Push | **web-push** (VAPID) + handwritten service worker | Free phone/desktop notifications, no third-party service |
 | Optional email sender | **Microsoft Graph** `sendMail` via **@azure/msal-node** (client credentials) | Retained for an independently configured sender |
-| Offline capture queue | **idb-keyval** | Tiny IndexedDB wrapper for queued captures |
+| Offline capture queue | **IndexedDB** | Shared runtime for the capture composer and service worker |
 | Logging | **pino** | Structured logs readable in Railway |
 | Unit/integration tests | **Vitest** + Testing Library | Fast |
 | E2E | **Playwright** + **@axe-core/playwright** | Journeys in both languages; accessibility checks |
@@ -168,9 +168,9 @@ P0-02 uses Prisma **7.10.1**, its matching `@prisma/adapter-pg` and generated `p
 
 ## 8. PWA
 
-- `app/manifest.ts`: name, short name, icons (192, 512, maskable) rendered from `design/brand/raedat-app-icon.svg` (maskable version: chevron on a full purple square with safe-zone padding), `display: "standalone"`, `start_url: "/"`, theme/background colors from tokens (light values; `theme-color` meta updated per theme).
-- `public/sw.js`: push, notificationclick (focus/open the task URL), and a **capture queue**: captures made offline are stored in IndexedDB and replayed on reconnect (with the original client timestamp). No full offline mode in v1; other screens show the offline banner.
-- Install prompts: Android uses the browser install prompt (deferred until onboarding step 3); iOS shows instructions.
+- `app/manifest.ts` supplies the localized name, start URL, standalone display mode and the 192, 512 and maskable Mahamm icons generated from the brand identity. The viewport theme follows the active preference.
+- `public/sw.js` handles push and shares the IndexedDB capture queue with the app. Browsers that expose Background Sync can replay queued captures after reconnecting. The foreground app also replays on reconnect, focus and reopening online. A fresh authenticated account check precedes replay. Only the queued task input and its draft remain on the device.
+- Install prompts appear in Welcome step 3 when the browser supplies an install event. A button tap opens the native prompt. iOS shows Home Screen instructions. [Install prompt lifecycle](https://web.dev/articles/customize-install) · [Background Sync](https://wicg.github.io/background-sync/spec/)
 
 ---
 
