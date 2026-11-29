@@ -54,6 +54,10 @@
     calc(var(--space-16) + var(--space-12) + env(safe-area-inset-bottom));
   outline: none;
 }
+.main[data-presentation] {
+  max-inline-size: calc(var(--content-max) + 2 * var(--space-16));
+  padding-block-end: var(--space-6);
+}
 .skipLink {
   position: fixed;
   z-index: 100;

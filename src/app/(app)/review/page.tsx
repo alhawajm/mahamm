@@ -1,7 +1,5 @@
-import { RoutePlaceholder } from "../../../components/shell/route-placeholder";
-import { requireCompletedEntry } from "../../../server/entry-context";
+import { WeeklyReviewPage } from "../../../features/weekly-review/review-page";
 
-export default async function ReviewPage() {
-  await requireCompletedEntry();
-  return <RoutePlaceholder page="review" />;
+export default function ReviewPage() {
+  return <WeeklyReviewPage />;
 }

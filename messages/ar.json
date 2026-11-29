@@ -167,6 +167,8 @@
     "showPinned": "عرض المشاريع المثبّتة",
     "hidePinned": "إخفاء المشاريع المثبّتة",
     "review": "المراجعة",
+    "reviewToday": "المراجعة اليوم",
+    "todayBadge": "اليوم",
     "overview": "نظرة عامة",
     "settings": "الإعدادات",
     "more": "المزيد",
@@ -823,6 +825,31 @@
       "EXECUTIVE": "تنفيذي",
       "ADMIN": "مسؤول"
     }
+  },
+  "WeeklyReview": {
+    "title": "المراجعة الأسبوعية",
+    "sections": {
+      "done": "ما أُنجز الأسبوع الماضي",
+      "decisions": "مهام تحتاج إلى قرار",
+      "blocked": "المهام المتوقفة",
+      "comingUp": "أعمال قادمة",
+      "loadCheck": "توزيع العمل"
+    },
+    "progressLabel": "أقسام المراجعة",
+    "position": "القسم {current} من {total}",
+    "announcement": "{section}. القسم {current} من {total}.",
+    "navigation": "التنقل في المراجعة",
+    "previous": "السابق",
+    "next": "التالي",
+    "keyboardHint": "استخدم مفاتيح الأسهم للتنقل بين الأقسام.",
+    "loading": "جارٍ تحميل المراجعة",
+    "empty": "لا توجد عناصر للمراجعة في هذا القسم.",
+    "weekOf": "الأسبوع الذي يبدأ في {date}",
+    "present": "عرض المراجعة",
+    "exitPresentation": "الخروج من العرض",
+    "completedTotal": "{count, plural, one {أُنجزت مهمة واحدة} two {أُنجزت مهمتان} few {أُنجزت {number} مهام} other {أُنجزت {number} مهمة}}",
+    "unavailable": "تعذّر تحميل المراجعة الأسبوعية.",
+    "retry": "حاول مجددًا"
   },
   "Settings": {
     "reportProblem": "الإبلاغ عن مشكلة",

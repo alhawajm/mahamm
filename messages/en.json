@@ -167,6 +167,8 @@
     "showPinned": "Show pinned projects",
     "hidePinned": "Hide pinned projects",
     "review": "Review",
+    "reviewToday": "Review today",
+    "todayBadge": "Today",
     "overview": "Overview",
     "settings": "Settings",
     "more": "More",
@@ -823,6 +825,31 @@
       "EXECUTIVE": "Executive",
       "ADMIN": "Administrator"
     }
+  },
+  "WeeklyReview": {
+    "title": "Weekly review",
+    "sections": {
+      "done": "Done last week",
+      "decisions": "Needs a decision",
+      "blocked": "Blocked",
+      "comingUp": "Coming up",
+      "loadCheck": "Load check"
+    },
+    "progressLabel": "Review sections",
+    "position": "Section {current} of {total}",
+    "announcement": "{section}. Section {current} of {total}.",
+    "navigation": "Review navigation",
+    "previous": "Previous",
+    "next": "Next",
+    "keyboardHint": "Use the arrow keys to move between sections.",
+    "loading": "Loading review",
+    "empty": "There’s nothing to review in this section.",
+    "weekOf": "Week of {date}",
+    "present": "Present review",
+    "exitPresentation": "Exit presentation",
+    "completedTotal": "{count, plural, one {{number} task completed} other {{number} tasks completed}}",
+    "unavailable": "Couldn’t load the weekly review.",
+    "retry": "Try again"
   },
   "Settings": {
     "reportProblem": "Report a problem",

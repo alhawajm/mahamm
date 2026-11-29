@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDown, X } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as Direction from "radix-ui/direction";
 import * as Popover from "radix-ui/popover";
@@ -30,6 +31,7 @@ export interface AppShellProps {
   user: ShellUser;
   inboxCount: number;
   pinnedProjects: readonly PinnedProject[];
+  reviewToday?: boolean;
   children: ReactNode;
 }
 
@@ -134,11 +136,13 @@ export function AppShell({
   user,
   inboxCount,
   pinnedProjects,
+  reviewToday = false,
   children,
 }: AppShellProps) {
   const t = useTranslations("Shell");
   const app = useTranslations("App");
   const { preferences } = usePreferences();
+  const presenting = usePathname() === "/review/present";
   return (
     <Direction.Provider dir={preferences.locale === "ar" ? "rtl" : "ltr"}>
       <ShortcutPreferenceProvider key={actorId} actorId={actorId}>
@@ -147,30 +151,42 @@ export function AppShell({
             <a href="#main-content" className={styles.skipLink}>
               {t("skipToContent")}
             </a>
-            <ShellNavigation
-              user={user}
-              inboxCount={inboxCount}
-              pinnedProjects={pinnedProjects}
-              accountMenu={<AccountMenu actorId={actorId} user={user} />}
-            />
+            {!presenting && (
+              <ShellNavigation
+                user={user}
+                inboxCount={inboxCount}
+                pinnedProjects={pinnedProjects}
+                reviewToday={reviewToday}
+                accountMenu={<AccountMenu actorId={actorId} user={user} />}
+              />
+            )}
             <div className={styles.workspace}>
-              <ConnectivityNotice />
-              <header className={styles.topbar}>
-                <div className={styles.phoneBrand}>
-                  <BrandWordmark alt={app("brand")} />
-                </div>
-                <div className={styles.captureArea}>
-                  <DesktopCapture />
-                </div>
-                <div className={styles.topbarActions}>
-                  <WorkspaceSearch actorId={actorId} />
-                  <Notifications actorId={actorId} />
-                  <div className={styles.phoneAccount}>
-                    <AccountMenu actorId={actorId} user={user} phone />
-                  </div>
-                </div>
-              </header>
-              <main id="main-content" tabIndex={-1} className={styles.main}>
+              {!presenting && (
+                <>
+                  <ConnectivityNotice />
+                  <header className={styles.topbar}>
+                    <div className={styles.phoneBrand}>
+                      <BrandWordmark alt={app("brand")} />
+                    </div>
+                    <div className={styles.captureArea}>
+                      <DesktopCapture />
+                    </div>
+                    <div className={styles.topbarActions}>
+                      <WorkspaceSearch actorId={actorId} />
+                      <Notifications actorId={actorId} />
+                      <div className={styles.phoneAccount}>
+                        <AccountMenu actorId={actorId} user={user} phone />
+                      </div>
+                    </div>
+                  </header>
+                </>
+              )}
+              <main
+                id="main-content"
+                tabIndex={-1}
+                className={styles.main}
+                data-presentation={presenting || undefined}
+              >
                 {children}
               </main>
             </div>
