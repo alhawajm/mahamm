@@ -22,6 +22,7 @@ const heartbeatKeys = days.map(
 );
 const scheduleFailureKey = `schedule:${heartbeatKeys[3]}`;
 const heldFailureKey = `deliverHeldPush:${heartbeatKeys[3]}`;
+const pushConfigurationKey = `pushConfiguration:${heartbeatKeys[3]}`;
 const digestPrefix = `digest:in-app:${prefix}`;
 const workingDays = [days[0], days[2], days[3], days[4]];
 const reminderKeys = workingDays.flatMap((date) =>
@@ -34,6 +35,7 @@ const fixedKeys = [
   rolloverKey,
   scheduleFailureKey,
   heldFailureKey,
+  pushConfigurationKey,
 ];
 let ownsWeek = false;
 
@@ -115,6 +117,28 @@ afterEach(async () => {
   await fixtures.cleanup();
 });
 afterAll(fixtures.dispose);
+
+test("an invalid push setup records one failure without stopping the other jobs", async () => {
+  await claimWeek();
+  const date = days[3];
+  const clock = tickClock([`--now=${date}T10:00:00+03:00`]);
+  for (const recorded of [true, false]) {
+    await expect(
+      runJobsTick(fixtureSchedule, clock, { pushSetupFailed: true }),
+    ).resolves.toMatchObject({
+      recorded,
+      failures: ["pushConfiguration"],
+      digest: { date, failed: 0 },
+      heldPush: { failed: 0 },
+    });
+  }
+  expect(
+    await database.jobRun.findUnique({
+      where: { runKey: pushConfigurationKey },
+      select: { ok: true },
+    }),
+  ).toEqual({ ok: false });
+});
 
 test("replaying a simulated Bahrain week creates the expected heartbeat, digest, reminder and rollover runs once", async () => {
   await claimWeek();

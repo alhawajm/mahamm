@@ -7,6 +7,7 @@ import {
   commentNoticeRecipients,
   notificationDedupeKey,
 } from "../../lib/notification-events";
+import { supportsTaskPush } from "../../lib/push-notice";
 import { can, type Actor } from "../auth/permissions";
 
 type RequestAnswer =
@@ -267,12 +268,17 @@ export async function notify(
   if (!candidates.size) return;
   const people = await transaction.user.findMany({
     where: { id: { in: [...candidates] }, active: true },
-    select: { id: true, role: true, active: true },
+    select: {
+      id: true,
+      role: true,
+      active: true,
+      pushSubscriptions: { select: { id: true }, take: 1 },
+    },
   });
-  const eligible = new Set(
+  const eligible = new Map(
     people
       .filter((person) => can(person, "task.read", task))
-      .map(({ id }) => id),
+      .map(({ id, pushSubscriptions }) => [id, pushSubscriptions.length > 0]),
   );
   const data = notices.flatMap((notice) =>
     [...new Set(notice.recipientIds)]
@@ -289,6 +295,8 @@ export async function notify(
             ? `mention:${notice.data.commentId}:${userId}`
             : notificationDedupeKey(notice.type, notice.key, userId),
         createdAt: now,
+        pushHeldAt:
+          eligible.get(userId) && supportsTaskPush(notice.type) ? now : null,
       })),
   );
   if (data.length)

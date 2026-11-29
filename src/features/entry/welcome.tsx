@@ -1,6 +1,5 @@
 "use client";
 
-import { Plus } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -9,6 +8,7 @@ import { usePreferences } from "../../components/preferences-provider";
 import { Button } from "../../components/ui/controls";
 import { TaskRow } from "../../components/ui/content";
 import styles from "../../components/entry/entry.module.css";
+import { DeviceNotifications } from "../push/device-notifications";
 
 const subscribe = () => () => {};
 const clientReady = () => true;
@@ -16,7 +16,13 @@ const serverReady = () => false;
 type Failure =
   "invalidInput" | "unauthenticated" | "forbidden" | "conflict" | "unavailable";
 
-export function Welcome({ destination }: { destination: string }) {
+export function Welcome({
+  destination,
+  actorId,
+}: {
+  destination: string;
+  actorId: string;
+}) {
   const t = useTranslations("Onboarding");
   const statuses = useTranslations("Ui.status");
   const ready = useSyncExternalStore(subscribe, clientReady, serverReady);
@@ -150,10 +156,14 @@ export function Welcome({ destination }: { destination: string }) {
           </>
         )}
         {step === 3 && (
-          <div className={styles.firstTask}>
-            <Plus size={36} strokeWidth={1.5} aria-hidden="true" />
+          <>
             <p>{t("firstTaskDescription")}</p>
-          </div>
+            <DeviceNotifications
+              key={actorId}
+              actorId={actorId}
+              placement="welcome"
+            />
+          </>
         )}
       </section>
       {error && (

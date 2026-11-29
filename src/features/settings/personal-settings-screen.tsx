@@ -16,6 +16,7 @@ import {
   type PersonalSettingsPatch,
 } from "../../lib/personal-settings";
 import { useCapture } from "../capture/provider";
+import { DeviceNotifications } from "../push/device-notifications";
 import styles from "./settings.module.css";
 
 function NotificationSettings({
@@ -76,6 +77,11 @@ function NotificationSettings({
     <section aria-labelledby="settings-notifications">
       <Card className={styles.card}>
         <h2 id="settings-notifications">{t("notifications")}</h2>
+        <DeviceNotifications
+          key={actorId}
+          actorId={actorId}
+          placement="settings"
+        />
         <form
           aria-labelledby="settings-notifications"
           aria-busy={save.isPending}

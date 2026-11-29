@@ -1,4 +1,5 @@
 import type { Prisma } from "../../generated/prisma/client";
+import { supportsTaskPush } from "../../lib/push-notice";
 import { canDeliverHeldPush, isTimeOfDay } from "../../lib/quiet-hours";
 import { matchesStalePeriod } from "../../lib/stale";
 import { calendarDateFromStorage, deadlineInstant } from "../../lib/time";
@@ -9,6 +10,7 @@ import {
   taskTransaction,
   type TaskDatabase,
 } from "../services/task-transaction";
+import { dueSoonDeadline } from "./due-soon";
 
 export type HeldPushDatabase = TaskDatabase &
   Pick<Prisma.TransactionClient, "jobRun" | "notification">;
@@ -34,6 +36,54 @@ interface HeldPushOptions {
 }
 
 type DeliveryState = "delivered" | "retired" | "failed";
+const noticeSelection = {
+  actorId: true,
+  pushHeldAt: true,
+  pushedAt: true,
+  readAt: true,
+  type: true,
+  data: true,
+  taskId: true,
+  createdAt: true,
+  task: {
+    select: {
+      id: true,
+      acceptance: true,
+      status: true,
+      ownerId: true,
+      creatorId: true,
+      requesterId: true,
+      isPrivate: true,
+      lastActivityAt: true,
+      dueDate: true,
+      dueTime: true,
+    },
+  },
+  user: {
+    select: {
+      id: true,
+      active: true,
+      role: true,
+      locale: true,
+      notificationPrefs: true,
+      quietStart: true,
+      quietEnd: true,
+    },
+  },
+} satisfies Prisma.NotificationSelect;
+type PushNotice = Prisma.NotificationGetPayload<{
+  select: typeof noticeSelection;
+}>;
+
+export function readPushNotice(
+  database: Pick<Prisma.TransactionClient, "notification">,
+  notificationId: string,
+) {
+  return database.notification.findUnique({
+    where: { id: notificationId },
+    select: noticeSelection,
+  });
+}
 
 function isPushDisabled(prefs: Prisma.JsonValue, type: string): boolean {
   if (!prefs || typeof prefs !== "object" || Array.isArray(prefs)) return false;
@@ -69,7 +119,6 @@ async function reminderStillApplies(
   now: Date,
 ) {
   const { task, taskId, type, data, createdAt } = notice;
-  if (type === "ESCALATED" || type === "STALE_REQUESTER") return false;
   if (type === "REQUEST_NO_RESPONSE") {
     return (
       !!taskId &&
@@ -107,6 +156,57 @@ async function reminderStillApplies(
   return true;
 }
 
+/** Recheck authorization both before a durable claim and before provider send. */
+export async function canSendTaskPush(
+  transaction: Prisma.TransactionClient,
+  notificationId: string,
+  notice: PushNotice,
+  now: Date,
+) {
+  const { user, task, type } = notice;
+  if (
+    !task ||
+    !user.active ||
+    notice.readAt ||
+    notice.pushedAt ||
+    notice.actorId === user.id ||
+    !supportsTaskPush(type) ||
+    isPushDisabled(user.notificationPrefs, type) ||
+    !can(user, "task.read", task)
+  )
+    return false;
+  if (type === "STALE_NUDGE") {
+    return (
+      notice.actorId === null && matchesStalePeriod(task, user.id, notice.data)
+    );
+  }
+  if (type === "DUE_SOON") {
+    const payload = notice.data;
+    return (
+      notice.actorId === null &&
+      task.ownerId === user.id &&
+      task.acceptance === "ACCEPTED" &&
+      task.status !== "DONE" &&
+      task.status !== "DROPPED" &&
+      !!payload &&
+      typeof payload === "object" &&
+      !Array.isArray(payload) &&
+      typeof payload.deadline === "string" &&
+      dueSoonDeadline(task.dueDate, task.dueTime, now) === payload.deadline
+    );
+  }
+  return (
+    !!(await transaction.notification.findFirst({
+      where: {
+        id: notificationId,
+        type: { in: [...taskNotificationTypes] },
+        AND: [visibleNotifications(user)],
+      },
+      select: { id: true },
+    })) && (await reminderStillApplies(transaction, notice, now))
+  );
+}
+
 async function hasHeldPushRun(
   database: HeldPushDatabase,
   notificationId: string,
@@ -125,66 +225,21 @@ async function claimHeldPush(
   database: HeldPushDatabase,
   notificationId: string,
   { now, date, defaultQuietStart, defaultQuietEnd }: HeldPushOptions,
-): Promise<HeldPushDelivery | "retired" | null> {
+): Promise<{
+  delivery: HeldPushDelivery | null;
+  privateNotice: boolean;
+} | null> {
   return taskTransaction(database, async (transaction) => {
-    const notice = await transaction.notification.findUnique({
-      where: { id: notificationId },
-      select: {
-        actorId: true,
-        pushHeldAt: true,
-        pushedAt: true,
-        readAt: true,
-        type: true,
-        data: true,
-        taskId: true,
-        createdAt: true,
-        task: {
-          select: {
-            id: true,
-            acceptance: true,
-            status: true,
-            ownerId: true,
-            creatorId: true,
-            requesterId: true,
-            isPrivate: true,
-            lastActivityAt: true,
-            dueDate: true,
-            dueTime: true,
-          },
-        },
-        user: {
-          select: {
-            id: true,
-            active: true,
-            role: true,
-            notificationPrefs: true,
-            quietStart: true,
-            quietEnd: true,
-          },
-        },
-      },
-    });
+    const notice = await readPushNotice(transaction, notificationId);
     if (!notice?.pushHeldAt || notice.pushHeldAt > now) return null;
 
     const { user } = notice;
-    const eligible =
-      !notice.readAt &&
-      !notice.pushedAt &&
-      user.active &&
-      notice.actorId !== user.id &&
-      !isPushDisabled(user.notificationPrefs, notice.type) &&
-      (notice.type === "STALE_NUDGE"
-        ? notice.actorId === null &&
-          can(user, "task.read", notice.task ?? undefined) &&
-          matchesStalePeriod(notice.task, user.id, notice.data)
-        : !!(await transaction.notification.findFirst({
-            where: {
-              id: notificationId,
-              type: { in: [...taskNotificationTypes] },
-              AND: [visibleNotifications(user)],
-            },
-            select: { id: true },
-          })) && (await reminderStillApplies(transaction, notice, now)));
+    const eligible = await canSendTaskPush(
+      transaction,
+      notificationId,
+      notice,
+      now,
+    );
     if (eligible) {
       const quietStart = isTimeOfDay(user.quietStart)
         ? user.quietStart
@@ -196,14 +251,15 @@ async function claimHeldPush(
     }
 
     const runKey = heldPushRunKey(notificationId);
+    const privateNotice = notice.task?.isPrivate === true;
+    const privacy = privateNotice ? { private: true } : {};
     const claim = await transaction.jobRun.createMany({
       data: {
         job: "deliverHeldPush",
         runKey,
         startedAt: now,
-        ...(eligible
-          ? {}
-          : { finishedAt: now, ok: true, details: { state: "retired" } }),
+        details: eligible ? privacy : { ...privacy, state: "retired" },
+        ...(eligible ? {} : { finishedAt: now, ok: true }),
       },
       skipDuplicates: true,
     });
@@ -212,7 +268,10 @@ async function claimHeldPush(
       data: { pushHeldAt: null },
     });
     if (!claim.count) return null;
-    return eligible ? { notificationId, userId: user.id, runKey } : "retired";
+    return {
+      delivery: eligible ? { notificationId, userId: user.id, runKey } : null,
+      privateNotice,
+    };
   });
 }
 
@@ -221,6 +280,7 @@ async function finishHeldPush(
   { notificationId, runKey, userId }: HeldPushDelivery,
   state: DeliveryState,
   now: Date,
+  privateNotice: boolean,
 ) {
   await taskTransaction(database, async (transaction) => {
     if (state === "delivered") {
@@ -231,7 +291,11 @@ async function finishHeldPush(
     }
     await transaction.jobRun.update({
       where: { runKey },
-      data: { finishedAt: now, ok: state !== "failed", details: { state } },
+      data: {
+        finishedAt: now,
+        ok: state !== "failed",
+        details: privateNotice ? { state, private: true } : { state },
+      },
     });
   });
 }
@@ -247,36 +311,38 @@ export async function deliverHeldPush(
   const candidates = await database.notification.findMany({
     where: { pushHeldAt: { lte: now } },
     orderBy: [{ pushHeldAt: "asc" }, { id: "asc" }],
-    select: { id: true },
+    select: { id: true, task: { select: { isPrivate: true } } },
   });
-  for (const { id } of candidates) {
+  for (const { id, task } of candidates) {
     let claim;
     try {
       claim = await claimHeldPush(database, id, options);
     } catch {
+      if (task?.isPrivate) continue;
       totals.failed++;
       // A lost commit response can leave a durable run for the summary to count.
       if (!(await hasHeldPushRun(database, id))) totals.unrecordedFailures++;
       continue;
     }
     if (!claim) continue;
-    if (claim === "retired") {
-      totals.retired++;
+    const { delivery, privateNotice } = claim;
+    if (!delivery) {
+      if (!privateNotice) totals.retired++;
       continue;
     }
 
     let state: DeliveryState;
     try {
       // Send only after the durable claim commits. Never retry an ambiguous send.
-      state = await transport(claim);
+      state = await transport(delivery);
     } catch {
       state = "failed";
     }
     try {
-      await finishHeldPush(database, claim, state, now);
-      totals[state]++;
+      await finishHeldPush(database, delivery, state, now, privateNotice);
+      if (!privateNotice) totals[state]++;
     } catch {
-      totals.failed++;
+      if (!privateNotice) totals.failed++;
     }
   }
   return totals;

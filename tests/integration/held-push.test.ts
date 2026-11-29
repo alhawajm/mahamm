@@ -225,8 +225,8 @@ test("held stale nudges only deliver for the current period to the active owner"
   await expect(
     deliverHeldPush(scheduler, { ...defaultOptions, transport }),
   ).resolves.toEqual({
-    delivered: 2,
-    retired: retired.length,
+    delivered: 1,
+    retired: retired.length - 1,
     failed: 0,
     unrecordedFailures: 0,
   });
@@ -379,7 +379,7 @@ test("retires held notifications with stale recipient scope, opt-out, or no curr
   const options = { ...defaultOptions, transport };
   await expect(deliverHeldPush(scheduler, options)).resolves.toEqual({
     delivered: 0,
-    retired: retired.length,
+    retired: retired.length - 1,
     failed: 0,
     unrecordedFailures: 0,
   });
@@ -388,7 +388,7 @@ test("retires held notifications with stale recipient scope, opt-out, or no curr
     await database.jobRun.count({
       where: { ...runs, ok: true, details: { equals: { state: "retired" } } },
     }),
-  ).toBe(retired.length);
+  ).toBe(retired.length - 1);
   expect(
     await database.notification.count({
       where: {

@@ -58,7 +58,7 @@ Method used: journeys are mapped per persona and per goal, step by step, with th
 | 5 | Thinks of one real task with a short title and a due date | Welcome · step 3 of 3 | Selects **Start my day**. Setup is skippable. |
 | 6 | Lands on **My Day** with the capture bar focused or the phone add button focused | My Day | The empty state suggests adding one real task. If someone already sent a request, the Inbox badge shows it. |
 
-**Failure handling:** account not in tenant → clear message in both languages. Staff with a verified Raedat work account can issue personal-address invitation links under D-80. Phone notification setup is Phase 2 work.
+**Failure handling:** account not in tenant → clear message in both languages. Staff with a verified Raedat work account can issue personal-address invitation links under D-80. In step 3, someone can enable notifications on their device or continue to My Day. On iPhone or iPad, open Mahamm from the Home Screen before enabling them.
 
 ---
 

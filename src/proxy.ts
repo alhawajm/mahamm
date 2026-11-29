@@ -11,6 +11,7 @@ export function proxy(request: NextRequest) {
   const policy = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}`,
+    "worker-src 'self'",
     // Radix positioning/scroll locking and token-driven React styles need inline CSS.
     // Inline scripts still require the unpredictable request nonce.
     "style-src 'self' 'unsafe-inline'",

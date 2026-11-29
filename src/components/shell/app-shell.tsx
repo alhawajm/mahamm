@@ -8,6 +8,7 @@ import * as Tooltip from "radix-ui/tooltip";
 import { useState, type ReactNode } from "react";
 import { DesktopCapture } from "../../features/capture/composer";
 import { Notifications } from "../../features/notifications/notifications";
+import { disconnectDevicePush } from "../../features/push/browser";
 import { ShortcutPreferenceProvider } from "../../features/search/keyboard-preference";
 import { WorkspaceSearch } from "../../features/search/workspace-search";
 import { BrandWordmark } from "../brand-wordmark";
@@ -33,9 +34,11 @@ export interface AppShellProps {
 }
 
 function AccountMenu({
+  actorId,
   user,
   phone = false,
 }: {
+  actorId: string;
   user: ShellUser;
   phone?: boolean;
 }) {
@@ -105,6 +108,7 @@ function AccountMenu({
               setFailed(false);
               try {
                 const { signOut } = await import("next-auth/react");
+                await disconnectDevicePush(actorId).catch(() => undefined);
                 await signOut({ redirectTo: "/sign-in" });
               } catch {
                 setFailed(true);
@@ -147,7 +151,7 @@ export function AppShell({
               user={user}
               inboxCount={inboxCount}
               pinnedProjects={pinnedProjects}
-              accountMenu={<AccountMenu user={user} />}
+              accountMenu={<AccountMenu actorId={actorId} user={user} />}
             />
             <div className={styles.workspace}>
               <ConnectivityNotice />
@@ -162,7 +166,7 @@ export function AppShell({
                   <WorkspaceSearch actorId={actorId} />
                   <Notifications actorId={actorId} />
                   <div className={styles.phoneAccount}>
-                    <AccountMenu user={user} phone />
+                    <AccountMenu actorId={actorId} user={user} phone />
                   </div>
                 </div>
               </header>

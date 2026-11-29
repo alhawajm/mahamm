@@ -3,6 +3,7 @@ import { fixedClock, type Clock } from "../../lib/clock";
 import type { MailRuntime } from "../notify/mail-runtime";
 import { taskInstant } from "../services/task-transaction";
 import { runDailyDigest } from "./daily-digest";
+import { dueSoonJob, queueDueSoon } from "./due-soon";
 import { deliverFailureSummaryEmails } from "./failure-email";
 import { failureSummaryJob, runFailureSummary } from "./failure-summary";
 import { deliverHeldPush, type HeldPushTransport } from "./held-push";
@@ -65,7 +66,15 @@ type SchedulerDatabase = Pick<
 export async function runJobsTick(
   database: SchedulerDatabase,
   clock: Clock,
-  { push, mail }: { push?: HeldPushTransport; mail?: MailRuntime | null } = {},
+  {
+    push,
+    mail,
+    pushSetupFailed = false,
+  }: {
+    push?: HeldPushTransport;
+    mail?: MailRuntime | null;
+    pushSetupFailed?: boolean;
+  } = {},
 ) {
   const now = taskInstant(clock);
   const snapshot = fixedClock(now);
@@ -91,6 +100,7 @@ export async function runJobsTick(
     }
   }
 
+  if (pushSetupFailed) await noteFailure("pushConfiguration");
   const rolloverWindow = weeklyRolloverWindow(now);
   const rollover = rolloverWindow
     ? await run(
@@ -113,6 +123,7 @@ export async function runJobsTick(
   }
   const digest =
     day && (await run("digest", () => runDailyDigest(database, snapshot, day)));
+  if (day && push) await run(dueSoonJob, () => queueDueSoon(database, day));
   const heldPush =
     day &&
     (await run("deliverHeldPush", () =>

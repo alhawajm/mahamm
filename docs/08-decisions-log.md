@@ -111,6 +111,7 @@ Every product or technical decision that shapes the build. When something change
 | D-92 | 2026-11-26 | **Restart the reminder clock at the latest handoff. Show the wait on the existing digest row.** | A request reassignment or new submission for review restarts the working-day count. Fresh rows stay visible. Once the wait reaches its threshold, it appears beside that task in the same row. | Active |
 | D-93 | 2026-11-26 | **Apply signed stale-reminder actions using the existing task rules.** | Each reminder authorizes one action by the current owner for the current activity period. Blocked submissions include a reason. Mahamm commits the action and token claim together. Phone delivery and the notification interaction belong to P2-05. | Active |
 | D-94 | 2026-11-26 | **Record one rollover for each eligible task at the Bahrain workweek boundary.** | Friday ticks from 00:05 share the previous Thursday’s checkpoint, including holiday weeks. The job writes the counter, revision timestamp and audit together. The owner can see the rollover on private work. Job totals and the Sunday digest count shared work. My Day shows Needs decision using the thresholds in `05` §9. | Active |
+| D-95 | 2026-11-29 | **Enable notification delivery per device from Welcome and Settings.** | A browser tap grants permission. Signed Still on it and Done actions work where the browser displays them. Blocked uses the existing reason form. Quiet hours hold delivery, and private reminders use generic lock-screen text. | Active |
 
 ## Open questions (current defaults in brackets)
 
