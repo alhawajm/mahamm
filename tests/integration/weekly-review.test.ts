@@ -164,6 +164,64 @@ test("includes accepted blocked work in every open status, oldest block first", 
   });
 });
 
+test("lists only shared accepted open work due within the current Sunday–Thursday calendar dates", async () => {
+  const sunday = await fixtureTask({
+    title: "Sunday work",
+    dueDate: calendarDateToStorage("2026-10-25"),
+  });
+  const middle = await fixtureTask({
+    title: "Wednesday work",
+    ownerId: actors.outsider.id,
+    status: "IN_PROGRESS",
+    dueDate: calendarDateToStorage("2026-10-28"),
+  });
+  const thursday = await fixtureTask({
+    title: "Thursday work",
+    status: "IN_REVIEW",
+    isBlocked: true,
+    dueDate: calendarDateToStorage("2026-10-29"),
+  });
+  const sameDate = await fixtureTask({
+    title: "Other Thursday work",
+    dueDate: calendarDateToStorage("2026-10-29"),
+  });
+  for (const dueDate of ["2026-10-24", "2026-10-30", "2026-11-01"])
+    await fixtureTask({ dueDate: calendarDateToStorage(dueDate) });
+  await fixtureTask({ dueDate: null });
+  for (const status of ["DONE", "DROPPED"] as const)
+    await fixtureTask({ status });
+
+  const result = await readWeeklyReview(database, actors.owner, clock);
+  const rows = owned(result.dueThisWeek);
+  expect(rows.map(({ id }) => id)).toEqual([
+    sunday.id,
+    middle.id,
+    ...[thursday.id, sameDate.id].sort(),
+  ]);
+  expect(rows.map(({ dueDate }) => dueDate)).toEqual([
+    "2026-10-25",
+    "2026-10-28",
+    "2026-10-29",
+    "2026-10-29",
+  ]);
+  expect(rows.find(({ id }) => id === middle.id)).toEqual({
+    id: middle.id,
+    title: "Wednesday work",
+    dueDate: "2026-10-28",
+    owner: {
+      id: actors.outsider.id,
+      nameEn: actors.outsider.nameEn,
+      nameAr: actors.outsider.nameAr,
+      active: true,
+    },
+  });
+  expect(
+    rows.every(
+      (row) => Object.keys(row).sort().join(",") === "dueDate,id,owner,title",
+    ),
+  ).toBe(true);
+});
+
 test("private work, including the facilitator's own, and unaccepted work cannot affect any review section or event progress", async () => {
   const project = await event("2026-10-28");
   await fixtureTask({

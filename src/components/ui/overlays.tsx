@@ -7,6 +7,8 @@ import {
   createContext,
   useCallback,
   useContext,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -151,13 +153,15 @@ type ToastMessage = {
   duration?: number;
   keepOpenOnAction?: boolean;
 };
+type ToastScope = "capture";
 export interface ToastHandle {
   dismiss(): void;
   update(message: ToastMessage): void;
 }
 const ToastContext = createContext<
-  ((message: ToastMessage) => ToastHandle) | null
+  ((message: ToastMessage, scope?: ToastScope) => ToastHandle) | null
 >(null);
+const mutedToast: ToastHandle = { dismiss() {}, update() {} };
 
 const ToastHostContext = createContext<
   ((host: HTMLElement | null) => (() => void) | undefined) | null
@@ -174,14 +178,29 @@ export function ToastProvider({
   children,
   viewportLabel,
   closeLabel,
+  mutedScope,
 }: {
   children: ReactNode;
   viewportLabel: string;
   closeLabel: string;
+  mutedScope?: ToastScope;
 }) {
   const [queue, setQueue] = useState<
-    (ToastMessage & { id: number; revision: number })[]
+    (ToastMessage & { id: number; revision: number; scope?: ToastScope })[]
   >([]);
+  const [previousMutedScope, setPreviousMutedScope] = useState(mutedScope);
+  if (previousMutedScope !== mutedScope) {
+    setPreviousMutedScope(mutedScope);
+    // Discard old actions rather than restarting their Undo window on exit.
+    if (mutedScope)
+      setQueue((previous) =>
+        previous.filter(({ scope }) => scope !== mutedScope),
+      );
+  }
+  const muteRef = useRef(mutedScope);
+  useLayoutEffect(() => {
+    muteRef.current = mutedScope;
+  }, [mutedScope]);
   const sequence = useRef(0);
   const [hosts, setHosts] = useState<HTMLElement[]>([]);
   const attachHost = useCallback((host: HTMLElement | null) => {
@@ -192,7 +211,9 @@ export function ToastProvider({
   }, []);
   const viewport = useRef<HTMLOListElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
-  const current = queue[0];
+  const current = mutedScope
+    ? queue.find(({ scope }) => scope !== mutedScope)
+    : queue[0];
   const toastViewport = (
     <Toast.Viewport
       ref={viewport}
@@ -226,22 +247,29 @@ export function ToastProvider({
     [restoreFocus],
   );
   const enqueue = useCallback(
-    (message: ToastMessage): ToastHandle => {
+    (message: ToastMessage, scope?: ToastScope): ToastHandle => {
+      if (scope && scope === muteRef.current) return mutedToast;
       const id = ++sequence.current;
       if (
         document.activeElement instanceof HTMLElement &&
         !viewport.current?.contains(document.activeElement)
       )
         returnFocus.current = document.activeElement;
-      setQueue((previous) => [...previous, { ...message, id, revision: 0 }]);
+      setQueue((previous) => [
+        ...previous,
+        { ...message, id, revision: 0, scope },
+      ]);
       return {
-        dismiss: () => dismiss(id),
+        dismiss: () => {
+          if (!scope || scope !== muteRef.current) dismiss(id);
+        },
         update: (next) => {
+          if (scope && scope === muteRef.current) return;
           restoreFocus();
           setQueue((previous) =>
             previous.map((entry) =>
               entry.id === id
-                ? { ...next, id, revision: entry.revision + 1 }
+                ? { ...next, id, revision: entry.revision + 1, scope }
                 : entry,
             ),
           );
@@ -302,8 +330,10 @@ export function ToastProvider({
   );
 }
 
-export function useToast() {
+export function useToast(scope?: ToastScope) {
   const enqueue = useContext(ToastContext);
-  if (!enqueue) throw new Error("ToastProvider is required.");
-  return enqueue;
+  return useMemo(() => {
+    if (!enqueue) throw new Error("ToastProvider is required.");
+    return (message: ToastMessage) => enqueue(message, scope);
+  }, [enqueue, scope]);
 }

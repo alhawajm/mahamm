@@ -161,25 +161,23 @@ export function AppShell({
               />
             )}
             <div className={styles.workspace}>
+              <ConnectivityNotice presenting={presenting} />
               {!presenting && (
-                <>
-                  <ConnectivityNotice />
-                  <header className={styles.topbar}>
-                    <div className={styles.phoneBrand}>
-                      <BrandWordmark alt={app("brand")} />
+                <header className={styles.topbar}>
+                  <div className={styles.phoneBrand}>
+                    <BrandWordmark alt={app("brand")} />
+                  </div>
+                  <div className={styles.captureArea}>
+                    <DesktopCapture />
+                  </div>
+                  <div className={styles.topbarActions}>
+                    <WorkspaceSearch actorId={actorId} />
+                    <Notifications actorId={actorId} />
+                    <div className={styles.phoneAccount}>
+                      <AccountMenu actorId={actorId} user={user} phone />
                     </div>
-                    <div className={styles.captureArea}>
-                      <DesktopCapture />
-                    </div>
-                    <div className={styles.topbarActions}>
-                      <WorkspaceSearch actorId={actorId} />
-                      <Notifications actorId={actorId} />
-                      <div className={styles.phoneAccount}>
-                        <AccountMenu actorId={actorId} user={user} phone />
-                      </div>
-                    </div>
-                  </header>
-                </>
+                  </div>
+                </header>
               )}
               <main
                 id="main-content"

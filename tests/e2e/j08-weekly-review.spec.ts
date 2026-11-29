@@ -17,8 +17,14 @@ const { mohamed } = SEED_IDS.users;
 const visit = { locale: true, theme: true } as const;
 const eventId = `j08-event-${randomUUID()}`;
 const taskId = `j08-task-${randomUUID()}`;
+const blockedId = `j08-blocked-${randomUUID()}`;
 const eventName = "Community workshops · ورش المجتمع";
 const taskTitle = "Confirm the venue · تأكيد مكان الفعالية";
+const blockedTitle = "Venue access · الدخول إلى الموقع";
+const captureTitles = {
+  en: `j08-capture-en-${randomUUID()}`,
+  ar: `j08-capture-ar-${randomUUID()}`,
+};
 let preferences: Pick<User, keyof typeof visit> | undefined;
 
 test.beforeAll(async () => {
@@ -49,13 +55,33 @@ test.beforeAll(async () => {
       completedAt: new Date("2026-10-22T09:00:00Z"),
     },
   });
+  await database.task.create({
+    data: {
+      id: blockedId,
+      title: blockedTitle,
+      ownerId: mohamed,
+      creatorId: mohamed,
+      requesterId: mohamed,
+      dueDate: calendarDateToStorage("2026-10-28"),
+      isBlocked: true,
+      blockedReason: "The venue has not shared access details.",
+      blockedSince: new Date("2026-10-28T07:00:00Z"),
+    },
+  });
 });
 
 test.afterAll(async () => {
   try {
     if (preferences)
       await database.user.update({ where: { id: mohamed }, data: preferences });
-    await database.task.deleteMany({ where: { id: taskId } });
+    await database.task.deleteMany({
+      where: {
+        OR: [
+          { id: { in: [taskId, blockedId] } },
+          { title: { in: Object.values(captureTitles) } },
+        ],
+      },
+    });
     await database.project.deleteMany({ where: { id: eventId } });
   } finally {
     await database.$disconnect();
@@ -97,14 +123,57 @@ for (const { locale, theme, display } of [
         name: copy.title,
         exact: true,
       });
+      const captureInput = page.locator("#capture-input-desktop");
+      const undo = page.getByRole("button", {
+        name: messages.Capture.undo,
+        exact: true,
+      });
+      const detailLinks = region.locator(
+        'a[href^="/tasks/"], a[href^="/projects/"]',
+      );
+      await expect(region.getByRole("link", { name: taskTitle })).toBeVisible();
       if (tv) {
-        await region.getByRole("link", { name: copy.present }).press("Enter");
-        await expect(page).toHaveURL(/\/review\/present$/u);
-        await expect(page.getByRole("main")).toHaveAttribute(
-          "data-presentation",
-          "true",
-        );
-        await expect(page.getByRole("banner")).toHaveCount(0);
+        const allowCapture = Promise.withResolvers<void>();
+        await page.route("**/api/tasks", async (route) => {
+          if (route.request().method() === "POST") await allowCapture.promise;
+          await route.continue();
+        });
+        try {
+          await captureInput.fill(captureTitles[locale]);
+          await page.locator("#capture-add-desktop").click();
+          await expect(undo).toBeVisible();
+          // Keep the ordinary Undo timer from expiring while Next.js opens the route.
+          await undo.hover();
+          await region.getByRole("link", { name: copy.present }).press("Enter");
+          await expect(page).toHaveURL(/\/review\/present$/u);
+          await expect(page.getByRole("main")).toHaveAttribute(
+            "data-presentation",
+            "true",
+          );
+          await expect(page.getByRole("banner")).toHaveCount(0);
+          await expect(captureInput).toHaveCount(0);
+          await expect(undo).toHaveCount(0);
+
+          const saved = page.waitForResponse(
+            (response) =>
+              new URL(response.url()).pathname === "/api/tasks" &&
+              response.request().method() === "POST",
+          );
+          const contextRefreshed = page.waitForResponse(
+            (response) =>
+              new URL(response.url()).pathname === "/api/capture/context" &&
+              response.ok(),
+          );
+          allowCapture.resolve();
+          expect((await saved).status()).toBe(201);
+          await contextRefreshed;
+          await expect(undo).toHaveCount(0);
+          await expect(
+            page.getByText(messages.Capture.added, { exact: true }),
+          ).toHaveCount(0);
+        } finally {
+          allowCapture.resolve();
+        }
       }
       await expect(page.locator("html")).toHaveAttribute(
         "dir",
@@ -117,7 +186,8 @@ for (const { locale, theme, display } of [
       await expect(
         region.getByRole("heading", { name: copy.sections.done, exact: true }),
       ).toBeVisible();
-      await expect(region.getByRole("link", { name: taskTitle })).toBeVisible();
+      await expect(region.getByText(taskTitle, { exact: true })).toBeVisible();
+      if (tv) await expect(detailLinks).toHaveCount(0);
       expect(
         await page.evaluate(() => ({
           width: window.innerWidth,
@@ -176,8 +246,27 @@ for (const { locale, theme, display } of [
           exact: true,
         }),
       ).toBeVisible();
+      await expect(
+        region.getByText(blockedTitle, { exact: true }),
+      ).toBeVisible();
+      if (tv) await expect(detailLinks).toHaveCount(0);
+      else
+        await expect(
+          region.getByRole("link", { name: blockedTitle }),
+        ).toBeVisible();
       await next.press(advance);
-      await expect(region.getByRole("link", { name: eventName })).toBeVisible();
+      await expect(region.getByText(eventName, { exact: true })).toBeVisible();
+      await expect(
+        region.getByRole("heading", { name: copy.dueThisWeek }),
+      ).toBeVisible();
+      await expect(
+        region.getByText(blockedTitle, { exact: true }),
+      ).toBeVisible();
+      if (tv) await expect(detailLinks).toHaveCount(0);
+      else
+        await expect(
+          region.getByRole("link", { name: eventName }),
+        ).toBeVisible();
       await expect(region.getByRole("progressbar")).toHaveAttribute(
         "aria-valuenow",
         "100",
@@ -214,6 +303,11 @@ for (const { locale, theme, display } of [
           .press("Enter");
         await expect(page).toHaveURL(/\/review$/u);
         await expect(page.getByRole("banner")).toBeVisible();
+        await expect(captureInput).toHaveValue("");
+        await expect(undo).toHaveCount(0);
+        await expect(
+          region.getByRole("link", { name: taskTitle }),
+        ).toBeVisible();
         await expect(
           page.getByRole("link", { name: messages.Shell.review, exact: true }),
         ).toBeVisible();
@@ -233,3 +327,70 @@ for (const { locale, theme, display } of [
     }
   });
 }
+
+test("refreshes on reconnect and every five minutes without losing the section", async ({
+  browser,
+  baseURL,
+}) => {
+  const copy = en.WeeklyReview;
+  await database.user.update({
+    where: { id: mohamed },
+    data: { locale: "en" },
+  });
+  const context = await browser.newContext({
+    baseURL,
+    extraHTTPHeaders: { "x-mahamm-test-now": SEED_REFERENCE_ISO },
+  });
+  const reviewId = `j08-review-${randomUUID()}`;
+  const reconnected = "2026-10-28T07:01:00.000Z";
+  const refreshed = "2026-10-28T07:06:00.000Z";
+  try {
+    await signInTaskPersona(context.request, "mohamed");
+    const page = await context.newPage();
+    await page.clock.install({ time: new Date(SEED_REFERENCE_ISO) });
+    await page.goto("/review/present");
+    const region = page.getByRole("region", { name: copy.title, exact: true });
+    const next = region.getByRole("button", { name: copy.next, exact: true });
+    for (let i = 0; i < 3; i++) await next.press("Enter");
+    const comingUp = region.getByRole("heading", {
+      name: copy.sections.comingUp,
+      exact: true,
+    });
+    const updateTime = (instant: string) =>
+      region.locator(`time[datetime="${instant}"]`);
+    await expect(comingUp).toBeVisible();
+    await expect(updateTime(SEED_REFERENCE_ISO)).toBeVisible();
+
+    await context.setOffline(true);
+    const offline = page.getByText(copy.offline, { exact: true });
+    await expect(offline).toBeVisible();
+    await context.setExtraHTTPHeaders({ "x-mahamm-test-now": reconnected });
+    await context.setOffline(false);
+    await expect(offline).toHaveCount(0);
+    await expect(updateTime(reconnected)).toBeVisible();
+    await expect(comingUp).toBeVisible();
+    await expect(next).toBeFocused();
+
+    await database.weeklyReview.create({
+      data: {
+        id: reviewId,
+        weekStart: calendarDateToStorage("2026-10-25"),
+        facilitatorId: mohamed,
+        startedAt: new Date(SEED_REFERENCE_ISO),
+        completedAt: new Date(reconnected),
+      },
+    });
+    await context.setExtraHTTPHeaders({ "x-mahamm-test-now": refreshed });
+    await page.clock.fastForward(5 * 60_000);
+    await expect(updateTime(refreshed)).toBeVisible();
+    await expect(comingUp).toBeVisible();
+    await expect(next).toBeFocused();
+    await next.press("Enter");
+    await expect(region.locator('time[datetime="2026-10-28"]')).toHaveText(
+      copy.reviewCompleted.replace("{date}", "Oct 28, 2026"),
+    );
+  } finally {
+    await context.close();
+    await database.weeklyReview.deleteMany({ where: { id: reviewId } });
+  }
+});

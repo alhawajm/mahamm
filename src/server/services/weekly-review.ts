@@ -85,62 +85,85 @@ export function readWeeklyReview(
   actor: Pick<Actor, "id"> | null | undefined,
   clock: Clock,
 ) {
-  const period = weeklyReviewPeriod(taskInstant(clock));
+  const now = taskInstant(clock);
+  const period = weeklyReviewPeriod(now);
   const previousWeekEnd = endOfWorkWeek(period.previousWeekStart);
   return taskTransaction(database, async (transaction) => {
     const current = await taskActor(transaction, actor);
     const shared = sharedReviewTasks(current);
-    const [review, completed, blocked, events] = await Promise.all([
-      transaction.weeklyReview.findUnique({
-        where: { weekStart: calendarDateToStorage(period.weekStart) },
-        select: { id: true, startedAt: true, completedAt: true },
-      }),
-      transaction.task.findMany({
-        where: {
-          AND: [
-            shared,
-            {
-              status: "DONE",
-              completedAt: {
-                gte: deadlineInstant(period.previousWeekStart, "00:00"),
-                lt: deadlineInstant(
-                  addCalendarDays(previousWeekEnd, 1),
-                  "00:00",
-                ),
+    const [review, completed, blocked, events, dueThisWeek] = await Promise.all(
+      [
+        transaction.weeklyReview.findUnique({
+          where: { weekStart: calendarDateToStorage(period.weekStart) },
+          select: { id: true, startedAt: true, completedAt: true },
+        }),
+        transaction.task.findMany({
+          where: {
+            AND: [
+              shared,
+              {
+                status: "DONE",
+                completedAt: {
+                  gte: deadlineInstant(period.previousWeekStart, "00:00"),
+                  lt: deadlineInstant(
+                    addCalendarDays(previousWeekEnd, 1),
+                    "00:00",
+                  ),
+                },
               },
-            },
+            ],
+          },
+          orderBy: [{ completedAt: "desc" }, { id: "asc" }],
+          select: { id: true, title: true, owner, project, completedAt: true },
+        }),
+        transaction.task.findMany({
+          where: {
+            AND: [
+              shared,
+              { status: { in: [...openStatuses] }, isBlocked: true },
+            ],
+          },
+          orderBy: [
+            { blockedSince: { sort: "asc", nulls: "last" } },
+            { id: "asc" },
           ],
-        },
-        orderBy: [{ completedAt: "desc" }, { id: "asc" }],
-        select: { id: true, title: true, owner, project, completedAt: true },
-      }),
-      transaction.task.findMany({
-        where: {
-          AND: [shared, { status: { in: [...openStatuses] }, isBlocked: true }],
-        },
-        orderBy: [
-          { blockedSince: { sort: "asc", nulls: "last" } },
-          { id: "asc" },
-        ],
-        select: {
-          id: true,
-          title: true,
-          owner,
-          project,
-          blockedReason: true,
-          blockedSince: true,
-        },
-      }),
-      upcomingEvents(
-        transaction,
-        shared,
-        period.today,
-        period.upcomingEventThrough,
-      ),
-    ]);
+          select: {
+            id: true,
+            title: true,
+            owner,
+            project,
+            blockedReason: true,
+            blockedSince: true,
+          },
+        }),
+        upcomingEvents(
+          transaction,
+          shared,
+          period.today,
+          period.upcomingEventThrough,
+        ),
+        transaction.task.findMany({
+          where: {
+            AND: [
+              shared,
+              {
+                status: { in: [...openStatuses] },
+                dueDate: {
+                  gte: calendarDateToStorage(period.weekStart),
+                  lte: calendarDateToStorage(period.weekEnd),
+                },
+              },
+            ],
+          },
+          orderBy: [{ dueDate: "asc" }, { id: "asc" }],
+          select: { id: true, title: true, owner, dueDate: true },
+        }),
+      ],
+    );
     return {
       actorId: current.id,
       period,
+      updatedAt: now.toISOString(),
       review: review && {
         id: review.id,
         startedAt: review.startedAt.toISOString(),
@@ -155,6 +178,11 @@ export function readWeeklyReview(
         blockedSince: task.blockedSince?.toISOString() ?? null,
       })),
       events,
+      dueThisWeek: dueThisWeek.flatMap((task) =>
+        task.dueDate
+          ? [{ ...task, dueDate: calendarDateFromStorage(task.dueDate) }]
+          : [],
+      ),
     };
   });
 }

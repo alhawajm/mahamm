@@ -143,6 +143,7 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
 - **Purpose:** decide, together, in 15 minutes. **Primary action:** the decision buttons on each row; then "Finish review".
 - **Layout:** presentation mode, five sections (see J8): Done last week · Needs a decision · Blocked · Coming up · Load check. Large type (base 18 px), arrow-key navigation, section progress at top, works on a 1080p TV at 3 m distance.
 - **Notes:** available to everyone; decision buttons enabled for managers and the task owner. Available all week but highlighted on Sundays.
+- **Shared screen (D-97).** Present review opens a focused meeting view. Task and event titles are text in the presentation and link to detail in the workspace. Coming up groups open shared tasks due this Bahrain work week by person, in alphabetical order, after upcoming events. The timestamp shows when the data was refreshed. The current section stays in place when data refreshes every five minutes or the connection returns. A completed review shows the Bahrain completion date in the last section.
 
 ## S12 · Overview (managers, executive, admin)
 - **Purpose:** company health at a glance (5-second test). **Primary action:** open an item from "Needs attention".
