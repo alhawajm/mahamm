@@ -226,6 +226,32 @@ test("sends private stale nudges only to the owner, signs supported actions, and
   });
 });
 
+test("retires answered requests and hands reviews only to the current reviewer", async () => {
+  await device(actors.owner.id);
+  const answered = await fixtureTask();
+  const reassigned = await fixtureTask({
+    status: "IN_REVIEW",
+    reviewerId: actors.reviewer.id,
+  });
+  const openReview = await fixtureTask({
+    status: "IN_REVIEW",
+    reviewerId: actors.owner.id,
+  });
+  await Promise.all([
+    pushNotice(answered.id, { type: "REQUEST_RECEIVED" }),
+    pushNotice(reassigned.id, { type: "REVIEW_REQUESTED" }),
+    pushNotice(openReview.id, { type: "REVIEW_REQUESTED" }),
+  ]);
+  const send = vi.fn<WebPushTransport>().mockResolvedValue("accepted");
+  await expect(
+    deliverHeldPush(database, { ...schedule, transport: driver(send) }),
+  ).resolves.toMatchObject({ delivered: 1, retired: 2, failed: 0 });
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(send.mock.calls[0][1])).toMatchObject({
+    href: `/tasks/${openReview.id}`,
+  });
+});
+
 test("reserves five individual shared pushes and one localized summary across repeated ticks", async () => {
   await device(actors.owner.id);
   const task = await fixtureTask({ title: "Burst fixture" });

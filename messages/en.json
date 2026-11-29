@@ -874,7 +874,7 @@
       "REQUEST_RECEIVED": "New task request",
       "REQUEST_ANSWERED": "Task request updated",
       "VERBAL_REQUEST_RECEIPT": "Your request was recorded",
-      "BLOCKED": "A task is blocked",
+      "BLOCKED": "A task was marked blocked",
       "REVIEW_REQUESTED": "Ready for your review",
       "REVIEW_RESULT": "Review updated",
       "MENTIONED": "You were mentioned",

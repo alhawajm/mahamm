@@ -53,6 +53,7 @@ const noticeSelection = {
       ownerId: true,
       creatorId: true,
       requesterId: true,
+      reviewerId: true,
       isPrivate: true,
       lastActivityAt: true,
       dueDate: true,
@@ -102,23 +103,14 @@ function heldPushRunKey(notificationId: string) {
 
 async function reminderStillApplies(
   transaction: Prisma.TransactionClient,
-  notice: {
-    type: string;
-    taskId: string | null;
-    createdAt: Date;
-    data: Prisma.JsonValue;
-    task: {
-      acceptance: string;
-      status: string;
-      ownerId: string;
-      requesterId: string;
-      dueDate: Date | null;
-      dueTime: string | null;
-    } | null;
-  },
+  notice: PushNotice,
   now: Date,
 ) {
   const { task, taskId, type, data, createdAt } = notice;
+  if (type === "REQUEST_RECEIVED")
+    return task?.acceptance === "PENDING" && task.status === "TODO";
+  if (type === "REVIEW_REQUESTED")
+    return task?.status === "IN_REVIEW" && task.reviewerId === notice.user.id;
   if (type === "REQUEST_NO_RESPONSE") {
     return (
       !!taskId &&

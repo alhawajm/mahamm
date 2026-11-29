@@ -874,7 +874,7 @@
       "REQUEST_RECEIVED": "طلب مهمة جديد",
       "REQUEST_ANSWERED": "تم تحديث طلب المهمة",
       "VERBAL_REQUEST_RECEIPT": "تم تسجيل طلبك",
-      "BLOCKED": "هناك مهمة متوقّفة",
+      "BLOCKED": "تم تحديد مهمة كمتوقّفة",
       "REVIEW_REQUESTED": "مهمة جاهزة لمراجعتك",
       "REVIEW_RESULT": "تم تحديث المراجعة",
       "MENTIONED": "تم ذكرك",
