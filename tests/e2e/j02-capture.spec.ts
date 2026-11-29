@@ -18,6 +18,7 @@ import { seedDatabase } from "../../prisma/seed";
 import { SEED_IDS } from "../../prisma/seed-data";
 import { PrismaClient, type User } from "../../src/generated/prisma/client";
 import { captureContextDtoSchema } from "../../src/lib/capture-context";
+import { captureReplayHeaders } from "../../src/lib/capture-replay";
 import { fixedClock, systemClock } from "../../src/lib/clock";
 import { projectDtoSchema, type ProjectDto } from "../../src/lib/projects";
 import { taskDtoSchema, type TaskDto } from "../../src/lib/tasks";
@@ -377,6 +378,9 @@ async function cleanup() {
     const tasks = await database.task.findMany({
       where: ownedTaskWhere,
       select: { id: true, creatorId: true, createdAt: true },
+    });
+    await database.captureReceipt.deleteMany({
+      where: { taskId: { in: [...taskIds, ...tasks.map(({ id }) => id)] } },
     });
     for (const item of tasks) {
       const actor = await database.user.findUniqueOrThrow({
@@ -994,7 +998,7 @@ test.describe("J2 capture through isolated fixture sessions", () => {
       await expect(
         controls.form.getByText(copy(locale).offline, { exact: true }),
       ).toBeVisible();
-      await expect(controls.add).toBeDisabled();
+      await expect(controls.add).toBeEnabled();
       await controls.input.fill(`${written}-retained`);
       await expect(controls.input).toHaveValue(`${written}-retained`);
       await context.setOffline(false);
@@ -1002,6 +1006,209 @@ test.describe("J2 capture through isolated fixture sessions", () => {
       await expect(controls.add).toBeEnabled();
       const task = await save(page);
       expect(task.title).toBe(`${written}-retained`);
+      await expect(taskRow(page, task.id)).toBeVisible();
+    });
+
+    test(`${locale}: an offline capture survives navigation and replays once after a lost response`, async ({
+      context,
+      page,
+    }) => {
+      await page.addInitScript(() => {
+        // Force the foreground path so this test can lose the acknowledgment.
+        if (typeof ServiceWorkerRegistration !== "undefined")
+          Object.defineProperty(ServiceWorkerRegistration.prototype, "sync", {
+            configurable: true,
+            get: () => undefined,
+          });
+      });
+      await session(page, context.request, locale, {
+        theme: locale === "ar" ? "DARK" : "LIGHT",
+        width: locale === "ar" ? 375 : 1440,
+      });
+      await Promise.all([captureLookup(page), page.goto("/my-tasks")]);
+      await expect
+        .poll(async () => {
+          const worker = context
+            .serviceWorkers()
+            .find(
+              (candidate) => new URL(candidate.url()).pathname === "/sw.js",
+            );
+          return worker
+            ? worker.evaluate(() => "MahammCaptureQueue" in globalThis)
+            : false;
+        })
+        .toBe(true);
+      const controls = await openCapture(page);
+      const written = title("persisted-offline");
+      await controls.input.fill(
+        `${written} ${locale === "ar" ? "غدا" : "tomorrow"}`,
+      );
+      await context.setOffline(true);
+      await expect(controls.add).toBeEnabled();
+      await controls.add.press("Enter");
+      await expect(controls.input).toHaveValue("");
+      await expect(
+        page.getByText(copy(locale).offlineSaved, { exact: true }),
+      ).toBeVisible();
+      expect(await database.task.count({ where: { title: written } })).toBe(0);
+
+      await page.goto("about:blank");
+      const attempts: {
+        id?: string;
+        time?: string;
+        actor?: string;
+        status?: number;
+      }[] = [];
+      await page.route("**/api/tasks", async (route) => {
+        if (route.request().method() !== "POST") {
+          await route.continue();
+          return;
+        }
+        const headers = route.request().headers();
+        const attempt = {
+          id: headers[captureReplayHeaders.id],
+          time: headers[captureReplayHeaders.capturedAt],
+          actor: headers[captureReplayHeaders.actor],
+        };
+        const upstream = await route.fetch();
+        attempts.push({ ...attempt, status: upstream.status() });
+        if (upstream.status() === 201) {
+          const task = taskDtoSchema.parse(await upstream.json());
+          taskIds.add(task.id);
+        }
+        if (attempts.length === 1) await route.abort("failed");
+        else await route.fulfill({ response: upstream });
+      });
+      await context.setOffline(false);
+      await page.goto("/my-tasks");
+      await expect.poll(() => attempts.length).toBe(1);
+      const sync = page.getByRole("button", {
+        name: copy(locale).offlineSyncNow,
+      });
+      await expect(sync).toBeVisible();
+      await sync.click();
+      await expect(sync).toHaveCount(0);
+      await expect.poll(() => attempts.length).toBe(2);
+      expect(attempts[1]).toEqual(attempts[0]);
+      expect(attempts[0]).toMatchObject({
+        status: 201,
+        actor: SEED_IDS.users.ali,
+        time: expect.stringMatching(/^2026-10-28T07:/u),
+      });
+      const tasks = await database.task.findMany({
+        where: { title: written },
+        select: { id: true, dueDate: true },
+      });
+      expect(tasks).toHaveLength(1);
+      expect(tasks[0].dueDate?.toISOString().slice(0, 10)).toBe("2026-10-29");
+      const receipts = await database.captureReceipt.findMany({
+        where: { taskId: tasks[0].id },
+        select: { capturedAt: true },
+      });
+      expect(
+        receipts.map(({ capturedAt }) => capturedAt.toISOString()),
+      ).toEqual([attempts[0].time]);
+      await expect(taskRow(page, tasks[0].id)).toBeVisible();
+      await page.reload();
+      await expect(taskRow(page, tasks[0].id)).toBeVisible();
+      await expect(sync).toHaveCount(0);
+      expect(attempts).toHaveLength(2);
+    });
+
+    test(`${locale}: a queued task with an archived project opens for correction`, async ({
+      context,
+      page,
+    }) => {
+      await session(page, context.request, locale);
+      const project = await createProject(
+        context.request,
+        "queued-review-project",
+      );
+      await Promise.all([
+        captureLookup(page),
+        page.goto(`/projects/${project.id}`),
+      ]);
+      let controls = await openCapture(page);
+      const written = title("queued-review-task");
+      const input = `${written} ${locale === "ar" ? "غدا" : "tomorrow"}`;
+      await controls.input.fill(input);
+      await expect(
+        controls.chips.getByText(project.name, { exact: true }),
+      ).toBeVisible();
+      await context.setOffline(true);
+      await controls.add.press("Enter");
+      await expect(controls.input).toHaveValue("");
+      await database.project.update({
+        where: { id: project.id },
+        data: { status: "ARCHIVED" },
+      });
+      await page.goto("about:blank");
+      await page.unroute("**/api/capture/context", normalizeContext);
+      await context.setOffline(false);
+      await page.goto("/my-tasks");
+      controls = await openCapture(page);
+      const review = controls.form.getByRole("button", {
+        name: copy(locale).offlineReviewAction,
+      });
+      await expect(review).toBeEnabled();
+      expect(await database.task.count({ where: { title: written } })).toBe(0);
+      await review.press("Enter");
+      await expect(
+        controls.form.getByText(copy(locale).offlineEditing, { exact: true }),
+      ).toBeVisible();
+      await expect(controls.input).toHaveValue(input);
+      await controls.form
+        .getByRole("button", { name: copy(locale).offlineNoProject })
+        .press("Enter");
+      await controls.add.press("Enter");
+      await expect
+        .poll(() => database.task.count({ where: { title: written } }))
+        .toBe(1);
+      const task = await database.task.findFirstOrThrow({
+        where: { title: written },
+        select: { id: true, title: true, projectId: true, dueDate: true },
+      });
+      taskIds.add(task.id);
+      expect(task).toMatchObject({ title: written, projectId: null });
+      expect(task.dueDate?.toISOString().slice(0, 10)).toBe("2026-10-29");
+      const receipt = await database.captureReceipt.findFirstOrThrow({
+        where: { taskId: task.id },
+        select: { capturedAt: true },
+      });
+      expect(receipt.capturedAt.toISOString()).toMatch(/^2026-10-28T07:/u);
+      await expect(taskRow(page, task.id)).toBeVisible();
+      await expect(review).toHaveCount(0);
+    });
+
+    test(`${locale}: pressing Add after an ambiguous online save reuses the same receipt`, async ({
+      context,
+      page,
+    }) => {
+      await session(page, context.request, locale);
+      await Promise.all([captureLookup(page), page.goto("/my-tasks")]);
+      const controls = await openCapture(page);
+      const written = title("retry-add-online");
+      const ids: string[] = [];
+      await page.route("**/api/tasks", async (route) => {
+        const id = route.request().headers()[captureReplayHeaders.id];
+        const upstream = await route.fetch();
+        ids.push(id);
+        if (upstream.status() === 201)
+          taskIds.add(taskDtoSchema.parse(await upstream.json()).id);
+        if (ids.length === 1) await route.abort("failed");
+        else await route.fulfill({ response: upstream });
+      });
+      await controls.input.fill(written);
+      await controls.add.press("Enter");
+      await expect(page.locator("#capture-failed-save-desktop")).toContainText(
+        copy(locale).saveFailed,
+      );
+      await expect(controls.input).toHaveValue(written);
+      const task = await save(page);
+      expect(task.title).toBe(written);
+      expect(ids).toEqual([expect.any(String), ids[0]]);
+      expect(await database.task.count({ where: { title: written } })).toBe(1);
+      await expect(controls.input).toHaveValue("");
       await expect(taskRow(page, task.id)).toBeVisible();
     });
 

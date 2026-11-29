@@ -20,12 +20,14 @@ import {
   type CaptureContextDto,
 } from "../../lib/capture-context";
 import { captureContextKey } from "../../lib/capture-context-key";
+import { captureReplayHeaders } from "../../lib/capture-replay";
 import {
   chooseCaptureReference,
   createCaptureDraft,
   deriveCaptureDraft,
   editCaptureDraft,
   makeCaptureLiteral,
+  type CaptureDraft,
 } from "../../lib/capture/draft";
 import { prepareCaptureSubmission } from "../../lib/capture/submission";
 import type { CaptureContext } from "../../lib/capture/types";
@@ -58,11 +60,13 @@ import type {
   CaptureDetails,
   CaptureProblem,
 } from "./types";
+import { removeOfflineCapture, saveOfflineCapture } from "./offline-queue";
+import { useCaptureQueue } from "./use-capture-queue";
 
 const CaptureState = createContext<CaptureController | null>(null);
 const CaptureControls = createContext<Pick<
   CaptureController,
-  "online" | "open"
+  "online" | "open" | "queuedCount" | "hasOfflineReview" | "syncOffline"
 > | null>(null);
 const emptyDetails = (): CaptureDetails => ({
   description: "",
@@ -92,18 +96,18 @@ async function request<T>(
   method = "GET",
   input?: unknown,
   signal?: AbortSignal,
+  headers?: Record<string, string>,
 ): Promise<T> {
   const response = await fetch(path, {
     method,
     signal,
     credentials: "same-origin",
     cache: "no-store",
-    ...(input === undefined
-      ? {}
-      : {
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(input),
-        }),
+    headers: {
+      ...headers,
+      ...(input === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    ...(input === undefined ? {} : { body: JSON.stringify(input) }),
   });
   const value: unknown = await response.json();
   if (!response.ok) {
@@ -131,11 +135,14 @@ interface ContextSample {
 function currentContext(
   sample: ContextSample,
   locale: "en" | "ar",
+  capturedAt?: string,
 ): CaptureContext {
-  const now = new Date(
-    new Date(sample.dto.now).getTime() +
-      Math.max(0, performance.now() - sample.receivedAt),
-  );
+  const now = capturedAt
+    ? new Date(capturedAt)
+    : new Date(
+        new Date(sample.dto.now).getTime() +
+          Math.max(0, performance.now() - sample.receivedAt),
+      );
   return {
     ...sample.dto,
     now,
@@ -145,13 +152,17 @@ function currentContext(
   };
 }
 interface Attempt {
+  id: string;
   input: TaskCreateInput;
+  source: { draft: CaptureDraft; details: CaptureDetails };
+  reviewId: string | null;
   temporaryId: string;
   context: CaptureContext;
   revision: number;
   undoWindowSeconds: number;
   undoRequested: boolean;
   task?: TaskDto;
+  queued?: boolean;
   toast?: ToastHandle;
   undoBusy?: boolean;
 }
@@ -159,6 +170,7 @@ interface OptimisticContext {
   snapshot: ProjectCacheSnapshot;
   release(): void;
 }
+type CaptureReview = { id: string; capturedAt: string };
 
 export function CaptureProvider({
   actorId,
@@ -180,6 +192,8 @@ export function CaptureProvider({
   const [details, setDetails] = useState(emptyDetails);
   const [problem, setProblem] = useState<CaptureProblem | null>(null);
   const [failedCount, setFailedCount] = useState(0);
+  const [savingOffline, setSavingOffline] = useState(false);
+  const [reviewing, setReviewing] = useState<CaptureReview | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [focusVersion, setFocusVersion] = useState(0);
   const [deniedSample, setDeniedSample] = useState<{
@@ -191,6 +205,7 @@ export function CaptureProvider({
   const revision = useRef(0);
   const scope = useRef<string | null>(null);
   const submitting = useRef(false);
+  const reviewingRef = useRef<CaptureReview | null>(null);
   const active = useRef(true);
   useEffect(() => {
     active.current = true;
@@ -208,14 +223,18 @@ export function CaptureProvider({
     refetchInterval: 60_000,
     queryFn: async ({ signal }): Promise<ContextSample> => {
       try {
+        const dto = await request(
+          "/api/capture/context",
+          captureContextDtoSchema,
+          "GET",
+          undefined,
+          signal,
+          { [captureReplayHeaders.actor]: actorId },
+        );
+        if (dto.currentUserId !== actorId)
+          throw new CaptureApiError("FORBIDDEN");
         return {
-          dto: await request(
-            "/api/capture/context",
-            captureContextDtoSchema,
-            "GET",
-            undefined,
-            signal,
-          ),
+          dto,
           receivedAt: performance.now(),
         };
       } catch (error) {
@@ -251,7 +270,9 @@ export function CaptureProvider({
       ["UNAUTHENTICATED", "FORBIDDEN"].includes(query.error.code));
   const lookup = forbidden ? undefined : query.data?.dto;
   const context =
-    query.data && !forbidden ? currentContext(query.data, locale) : undefined;
+    query.data && !forbidden
+      ? currentContext(query.data, locale, reviewing?.capturedAt)
+      : undefined;
   const derived = context ? deriveCaptureDraft(draft, context) : undefined;
   function updateDraft(next: typeof draft) {
     revision.current++;
@@ -280,6 +301,90 @@ export function CaptureProvider({
       client.invalidateQueries({ queryKey: projectCacheKey(actorId) }),
       client.invalidateQueries({ queryKey: captureContextKey(actorId) }),
     ]);
+  }
+  const {
+    entries,
+    reload: reloadOffline,
+    sync: replayOffline,
+  } = useCaptureQueue(actorId, refresh);
+  const queuedCount = forbidden
+    ? 0
+    : entries.filter(({ state }) => state === "queued").length;
+  const offlineReview = forbidden
+    ? undefined
+    : entries.find(
+        ({ state, id, source }) =>
+          state === "review" && !!source && id !== reviewing?.id,
+      );
+  const hasOfflineReview = !!offlineReview;
+  function setReview(review: CaptureReview | null) {
+    reviewingRef.current = review;
+    setReviewing(review);
+  }
+  function finishDraft(attempt: Attempt) {
+    if (revision.current !== attempt.revision) {
+      if (attempt.reviewId && reviewingRef.current?.id === attempt.reviewId)
+        setReview(null);
+      return;
+    }
+    updateDraft(
+      createCaptureDraft("", scope.current ? { projectId: scope.current } : {}),
+    );
+    updateDetails(emptyDetails());
+    setReview(null);
+    setFocusVersion((value) => value + 1);
+  }
+  function forgetFailed(attempt: Attempt) {
+    if (!failedAttempts.current.includes(attempt)) return;
+    failedAttempts.current = failedAttempts.current.filter(
+      (failed) => failed !== attempt,
+    );
+    setFailedCount(failedAttempts.current.length);
+    setProblem((previous) => (previous === "saveFailed" ? null : previous));
+  }
+  async function queueAttempt(attempt: Attempt) {
+    setSavingOffline(true);
+    try {
+      await saveOfflineCapture({
+        actorId,
+        id: attempt.id,
+        capturedAt: attempt.context.now.toISOString(),
+        input: attempt.input,
+        source: attempt.source,
+        replaceReviewId: attempt.reviewId ?? undefined,
+      });
+      attempt.queued = true;
+      forgetFailed(attempt);
+      finishDraft(attempt);
+      attempt.toast?.dismiss();
+      attempt.toast = toast({
+        message: t("offlineSaved"),
+        ...(attempt.undoWindowSeconds > 0 && !attempt.reviewId
+          ? {
+              duration: attempt.undoWindowSeconds * 1000,
+              action: {
+                label: t("undo"),
+                onClick: () => {
+                  void removeOfflineCapture(actorId, attempt.id)
+                    .catch(() => false)
+                    .then((removed) => {
+                      toast({ message: t(removed ? "removed" : "undoFailed") });
+                    });
+                },
+              },
+            }
+          : {}),
+      });
+      void reloadOffline();
+      if (navigator.onLine) void replayOffline();
+      return true;
+    } catch {
+      if (revision.current === attempt.revision)
+        setProblem("offlineSaveFailed");
+      return false;
+    } finally {
+      setSavingOffline(false);
+    }
   }
   function undoAction(attempt: Attempt) {
     return attempt.undoWindowSeconds > 0
@@ -358,7 +463,18 @@ export function CaptureProvider({
     mutationKey: ["capture-create", actorId],
     mutationFn: (attempt) => {
       if (!active.current) throw new CaptureApiError("UNAUTHENTICATED");
-      return request("/api/tasks", taskDtoSchema, "POST", attempt.input);
+      return request(
+        "/api/tasks",
+        taskDtoSchema,
+        "POST",
+        attempt.input,
+        undefined,
+        {
+          [captureReplayHeaders.actor]: actorId,
+          [captureReplayHeaders.id]: attempt.id,
+          [captureReplayHeaders.capturedAt]: attempt.context.now.toISOString(),
+        },
+      );
     },
     onMutate: async (attempt) => {
       const release = await lockProjectCache(client);
@@ -394,27 +510,12 @@ export function CaptureProvider({
     },
     onSuccess: (task, attempt) => {
       attempt.task = task;
-      if (failedAttempts.current.includes(attempt)) {
-        failedAttempts.current = failedAttempts.current.filter(
-          (failed) => failed !== attempt,
-        );
-        setFailedCount(failedAttempts.current.length);
-        setProblem((previous) => (previous === "saveFailed" ? null : previous));
-      }
+      forgetFailed(attempt);
       applyCaptureTaskCache(client, actorId, task, {
         now: attempt.context.now,
         replaceId: attempt.temporaryId,
       });
-      if (revision.current === attempt.revision) {
-        updateDraft(
-          createCaptureDraft(
-            "",
-            scope.current ? { projectId: scope.current } : {},
-          ),
-        );
-        updateDetails(emptyDetails());
-        setFocusVersion((value) => value + 1);
-      }
+      finishDraft(attempt);
       if (!attempt.undoRequested) {
         attempt.toast?.dismiss();
         attempt.toast = toast({
@@ -428,12 +529,23 @@ export function CaptureProvider({
         });
       }
     },
-    onError: (_error, attempt, optimistic) => {
+    onError: async (error, attempt, optimistic) => {
       if (optimistic) restoreProjects(client, optimistic.snapshot);
+      if (error instanceof CaptureApiError && error.code === "NOT_FOUND") {
+        forgetFailed(attempt);
+        finishDraft(attempt);
+        attempt.toast?.dismiss();
+        toast({ message: t("noLongerAvailable") });
+        return;
+      }
+      if (!navigator.onLine && !attempt.undoRequested) {
+        if (await queueAttempt(attempt)) return;
+      }
       if (!failedAttempts.current.includes(attempt))
         failedAttempts.current.push(attempt);
       setFailedCount(failedAttempts.current.length);
-      if (revision.current === attempt.revision) setProblem("saveFailed");
+      if (navigator.onLine && revision.current === attempt.revision)
+        setProblem("saveFailed");
       attempt.toast?.dismiss();
       attempt.toast = toast({
         message: t("saveFailed"),
@@ -457,27 +569,27 @@ export function CaptureProvider({
   });
   async function runAttempt(attempt: Attempt) {
     if (submitting.current) return false;
-    if (attempt.task) return true;
+    if (attempt.task || attempt.queued) return true;
     if (forbidden) {
       void query.refetch();
-      return false;
-    }
-    if (!navigator.onLine) {
-      setProblem("offline");
       return false;
     }
     submitting.current = true;
     setProblem(null);
     attempt.undoRequested = false;
     attempt.task = undefined;
-    attempt.temporaryId = `capture-${crypto.randomUUID()}`;
     attempt.toast?.dismiss();
     try {
+      if (!navigator.onLine || attempt.reviewId)
+        return await queueAttempt(attempt);
       await mutation.mutateAsync(attempt);
       if (attempt.undoRequested) await undo(attempt);
       return true;
-    } catch {
-      return false;
+    } catch (error) {
+      return (
+        Boolean(attempt.queued) ||
+        (error instanceof CaptureApiError && error.code === "NOT_FOUND")
+      );
     } finally {
       submitting.current = false;
     }
@@ -487,15 +599,16 @@ export function CaptureProvider({
   });
   async function submit() {
     if (submitting.current) return false;
-    if (!navigator.onLine) {
-      setProblem("offline");
-      return false;
-    }
     if (!query.data || forbidden) {
       void query.refetch();
       return false;
     }
-    const fresh = currentContext(query.data, locale);
+    const previous = failedAttempts.current.find(
+      (attempt) => attempt.revision === revision.current,
+    );
+    if (previous) return runAttempt(previous);
+    const review = reviewingRef.current;
+    const fresh = currentContext(query.data, locale, review?.capturedAt);
     const prepared = prepareCaptureSubmission(draftRef.current, fresh, {
       ...detailsRef.current,
       checklist: detailsRef.current.checklistText
@@ -507,9 +620,13 @@ export function CaptureProvider({
       setProblem(prepared.reason);
       return false;
     }
+    const id = crypto.randomUUID();
     const attempt: Attempt = {
+      id,
       input: prepared.input,
-      temporaryId: `capture-${crypto.randomUUID()}`,
+      source: { draft: draftRef.current, details: detailsRef.current },
+      reviewId: review?.id ?? null,
+      temporaryId: `capture-${id}`,
       context: fresh,
       revision: revision.current,
       undoWindowSeconds: query.data.dto.undoWindowSeconds,
@@ -533,7 +650,13 @@ export function CaptureProvider({
         ?.focus({ preventScroll: false });
     else setSheetOpen(true);
   }, []);
-  const controls = useMemo(() => ({ online, open }), [online, open]);
+  const syncOffline = useCallback(() => {
+    void replayOffline();
+  }, [replayOffline]);
+  const controls = useMemo(
+    () => ({ online, open, queuedCount, hasOfflineReview, syncOffline }),
+    [online, open, queuedCount, hasOfflineReview, syncOffline],
+  );
   return (
     <CaptureState.Provider
       value={{
@@ -548,7 +671,10 @@ export function CaptureProvider({
         contextError: query.isError,
         problem,
         hasFailedSave: failedCount > 0,
-        saving: mutation.isPending,
+        saving: mutation.isPending || savingOffline,
+        queuedCount,
+        hasOfflineReview,
+        reviewingOffline: reviewing !== null && !forbidden,
         sheetOpen,
         focusVersion,
         editInput: (input) =>
@@ -594,6 +720,34 @@ export function CaptureProvider({
         },
         retryContext: () => {
           void query.refetch();
+        },
+        syncOffline,
+        reviewOffline: () => {
+          if (
+            !online ||
+            !context ||
+            !offlineReview?.source ||
+            draftRef.current.input.trim()
+          )
+            return;
+          setReview({
+            id: offlineReview.id,
+            capturedAt: offlineReview.capturedAt,
+          });
+          updateDraft(offlineReview.source.draft);
+          updateDetails(offlineReview.source.details);
+          setFocusVersion((value) => value + 1);
+        },
+        cancelOfflineReview: () => {
+          setReview(null);
+          updateDraft(
+            createCaptureDraft(
+              "",
+              scope.current ? { projectId: scope.current } : {},
+            ),
+          );
+          updateDetails(emptyDetails());
+          setFocusVersion((value) => value + 1);
         },
         open,
         close: () => setSheetOpen(false),

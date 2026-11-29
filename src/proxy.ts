@@ -8,9 +8,12 @@ export function proxy(request: NextRequest) {
   const https =
     request.nextUrl.protocol === "https:" ||
     request.headers.get("x-forwarded-proto")?.split(",")[0].trim() === "https";
+  const worker = request.nextUrl.pathname === "/sw.js";
   const policy = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}`,
+    worker
+      ? "script-src 'self'"
+      : `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}`,
     "worker-src 'self'",
     // Radix positioning/scroll locking and token-driven React styles need inline CSS.
     // Inline scripts still require the unpredictable request nonce.

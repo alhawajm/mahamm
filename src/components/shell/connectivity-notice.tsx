@@ -2,14 +2,36 @@
 
 import { useTranslations } from "next-intl";
 import { useCaptureControls } from "../../features/capture/provider";
+import { Button } from "../ui/controls";
 import styles from "./app-shell.module.css";
 
 export function ConnectivityNotice() {
   const t = useTranslations("Shell");
-  const { online } = useCaptureControls();
-  return online ? null : (
-    <p role="status" className={styles.offline}>
-      {t("offline")}
-    </p>
+  const capture = useTranslations("Capture");
+  const { online, queuedCount, syncOffline, hasOfflineReview, open } =
+    useCaptureControls();
+  if (online && queuedCount === 0 && !hasOfflineReview) return null;
+  return (
+    <div className={styles.offline} data-online={online}>
+      {!online && <span role="status">{t("offline")}</span>}
+      {queuedCount > 0 && (
+        <span role="status">
+          {capture("offlineQueued", {
+            count: queuedCount,
+            number: String(queuedCount),
+          })}
+        </span>
+      )}
+      {online && queuedCount > 0 && (
+        <Button variant="ghost" onClick={syncOffline}>
+          {capture("offlineSyncNow")}
+        </Button>
+      )}
+      {online && hasOfflineReview && (
+        <Button variant="ghost" onClick={open}>
+          {capture("offlineReviewAction")}
+        </Button>
+      )}
+    </div>
   );
 }
