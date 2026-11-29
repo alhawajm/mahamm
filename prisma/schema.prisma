@@ -103,6 +103,7 @@ model User {
   notifications               Notification[]       @relation("NotificationRecipient")
   actedNotifications          Notification[]       @relation("NotificationActor")
   pushSubscriptions           PushSubscription[]
+  captureReceipts             CaptureReceipt[]
   templates                   Template[]
   weeklyReviews               WeeklyReview[]
   attachments                 Attachment[]
@@ -239,6 +240,19 @@ model Task {
   @@index([projectId, status])
   @@index([dueDate])
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Task_searchText_trgm_idx")
+}
+
+// The immutable task ID has no foreign key: replay must not recreate undone work.
+model CaptureReceipt {
+  actorId     String
+  id          String   @db.Uuid
+  taskId      String
+  requestHash String
+  capturedAt  DateTime @db.Timestamptz(3)
+  receivedAt  DateTime @db.Timestamptz(3)
+  actor       User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@id([actorId, id])
 }
 
 model TaskHelper {

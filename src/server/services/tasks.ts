@@ -1,5 +1,7 @@
+import { createHash, randomUUID } from "node:crypto";
 import type { Prisma, Task } from "../../generated/prisma/client";
 import type { Clock } from "../../lib/clock";
+import { captureReplaySchema } from "../../lib/capture-replay";
 import { normalizeForMatch } from "../../lib/capture/normalize";
 import {
   taskCreateInputSchema,
@@ -74,12 +76,56 @@ export async function createTask(
   actor: Actor | null | undefined,
   input: unknown,
   clock: Clock,
+  replay?: unknown,
 ): Promise<Task> {
   const parsed = taskCreateInputSchema.safeParse(input);
   if (!parsed.success) throw new TaskError("INVALID_INPUT");
+  const capture =
+    replay === undefined ? undefined : captureReplaySchema.safeParse(replay);
+  if (capture && !capture.success) throw new TaskError("INVALID_INPUT");
+  const replayData = capture?.data;
+  const capturedAt = replayData ? new Date(replayData.capturedAt) : undefined;
+  const requestHash = createHash("sha256")
+    .update(JSON.stringify(parsed.data))
+    .digest("hex");
+  const taskId = replayData ? randomUUID() : undefined;
   const now = taskInstant(clock);
   return taskTransaction(database, async (transaction) => {
     const current = await taskActor(transaction, actor);
+    if (replayData && replayData.actorId !== current.id)
+      throw new TaskError("FORBIDDEN");
+    if (replayData && capturedAt && taskId) {
+      const where = { actorId_id: { actorId: current.id, id: replayData.id } };
+      async function readReceipt(): Promise<Task | null> {
+        const receipt = await transaction.captureReceipt.findUnique({ where });
+        if (!receipt) return null;
+        if (
+          receipt.requestHash !== requestHash ||
+          receipt.capturedAt.getTime() !== capturedAt?.getTime()
+        )
+          throw new TaskError("CONFLICT");
+        return visibleTask(transaction, current, receipt.taskId);
+      }
+      const existing = await readReceipt();
+      if (existing) return existing;
+      // The unique claim fences concurrent replays; all effects share this transaction.
+      const claim = await transaction.captureReceipt.createMany({
+        data: {
+          actorId: current.id,
+          id: replayData.id,
+          taskId,
+          requestHash,
+          capturedAt,
+          receivedAt: now,
+        },
+        skipDuplicates: true,
+      });
+      if (!claim.count) {
+        const winner = await readReceipt();
+        if (!winner) throw new TaskError("CONFLICT");
+        return winner;
+      }
+    }
     const values = parsed.data;
     const ownerId = values.ownerId ?? current.id;
     const requesterId = values.requesterId ?? current.id;
@@ -121,6 +167,7 @@ export async function createTask(
     });
     const task = await transaction.task.create({
       data: {
+        ...(taskId ? { id: taskId } : {}),
         title: values.title,
         description: values.description ?? null,
         searchText: normalizeForMatch(

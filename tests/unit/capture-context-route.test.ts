@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { GET, runtime } from "../../src/app/api/capture/context/route";
 import type { CaptureContextDto } from "../../src/lib/capture-context";
+import {
+  captureReplayHeaders,
+  captureReplayVersionHeader,
+} from "../../src/lib/capture-replay";
 import { systemClock } from "../../src/lib/clock";
 import type { SessionIdentity } from "../../src/server/auth/identity";
 import type { getCaptureContext } from "../../src/server/services/capture-context";
@@ -72,6 +76,7 @@ describe("capture context HTTP boundary", () => {
     const response = await GET(request());
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get(captureReplayVersionHeader)).toBe("1");
     expect(response.headers.get("set-cookie")).toBeNull();
     expect(await response.json()).toEqual(dto);
     expect(dependencies.context).toHaveBeenCalledWith({}, actor, systemClock);
@@ -85,6 +90,14 @@ describe("capture context HTTP boundary", () => {
       401,
       "UNAUTHENTICATED",
     );
+    expect(dependencies.context).not.toHaveBeenCalled();
+    expect(dependencies.databaseAccess).not.toHaveBeenCalled();
+  });
+
+  test("a mounted composer cannot load the replacement account's capture context", async () => {
+    const previous = request();
+    previous.headers.set(captureReplayHeaders.actor, "previous-account");
+    await failure(await GET(previous), 403, "FORBIDDEN");
     expect(dependencies.context).not.toHaveBeenCalled();
     expect(dependencies.databaseAccess).not.toHaveBeenCalled();
   });
