@@ -10,10 +10,7 @@ import {
   type HeldPushTransport,
 } from "../jobs/held-push";
 import { recordPushDeviceResult } from "../services/push-subscriptions";
-import {
-  taskTransaction,
-  type TaskDatabase,
-} from "../services/task-transaction";
+import type { TaskDatabase } from "../services/task-transaction";
 import { issuePushActionToken } from "./push-action-token";
 import type { WebPushTransport } from "./web-push";
 
@@ -31,7 +28,7 @@ async function claimPushSlot(
   const recent = await transaction.jobRun.count({
     where: {
       job: "pushRate",
-      startedAt: { gt: new Date(now.getTime() - hour), lte: now },
+      startedAt: { gt: new Date(now.getTime() - hour) },
       details: { path: ["userId"], equals: userId },
     },
   });
@@ -126,69 +123,75 @@ export function createTaskPushDelivery(
   actionSecret: string | null,
 ): HeldPushTransport {
   return async ({ notificationId, userId }) => {
-    const delivery = await taskTransaction(database, async (transaction) => {
-      const notice = await readPushNotice(transaction, notificationId);
-      if (
-        !notice?.task ||
-        notice.user.id !== userId ||
-        !(await canSendTaskPush(transaction, notificationId, notice, now))
-      )
-        return null;
-      const devices = await transaction.pushSubscription.findMany({
-        where: { userId, createdAt: { lte: notice.createdAt } },
-        select: {
-          id: true,
-          userId: true,
-          endpoint: true,
-          p256dh: true,
-          auth: true,
-        },
-      });
-      if (!devices.length) return null;
-      const { user, task } = notice;
-      const slot = task.isPrivate
-        ? "regular"
-        : await claimPushSlot(transaction, notificationId, userId, now);
-      if (slot === "suppressed") return null;
-      if (slot === "summary") {
-        const t = createTranslator({
-          locale: user.locale,
-          messages: messages[user.locale],
-          namespace: "PushDelivery",
+    const delivery = await database.$transaction(
+      async (transaction) => {
+        // Refresh the rolling window after acquiring the account's lock.
+        // Only database work holds the lock. Sending happens after commit.
+        await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`mahamm:push:${userId}`}, 0))`;
+        const notice = await readPushNotice(transaction, notificationId);
+        if (
+          !notice?.task ||
+          notice.user.id !== userId ||
+          !(await canSendTaskPush(transaction, notificationId, notice, now))
+        )
+          return null;
+        const devices = await transaction.pushSubscription.findMany({
+          where: { userId, createdAt: { lte: notice.createdAt } },
+          select: {
+            id: true,
+            userId: true,
+            endpoint: true,
+            p256dh: true,
+            auth: true,
+          },
         });
+        if (!devices.length) return null;
+        const { user, task } = notice;
+        const slot = task.isPrivate
+          ? "regular"
+          : await claimPushSlot(transaction, notificationId, userId, now);
+        if (slot === "suppressed") return null;
+        if (slot === "summary") {
+          const t = createTranslator({
+            locale: user.locale,
+            messages: messages[user.locale],
+            namespace: "PushDelivery",
+          });
+          return {
+            devices,
+            payload: {
+              lang: user.locale,
+              title: t("testTitle"),
+              body: t("multipleUpdates", { count: burstSize + 1 }),
+              href: "/",
+              tag: "shared-updates",
+            } satisfies PushNoticePayload,
+          };
+        }
+        const shared = task.isPrivate
+          ? null
+          : await transaction.task.findUnique({
+              where: { id: task.id, isPrivate: false },
+              select: { title: true },
+            });
+        const title =
+          shared?.title
+            .replace(/[\s\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, " ")
+            .trim()
+            .slice(0, 140) ?? "";
         return {
           devices,
-          payload: {
-            lang: user.locale,
-            title: t("testTitle"),
-            body: t("multipleUpdates", { count: burstSize + 1 }),
-            href: "/",
-            tag: "shared-updates",
-          } satisfies PushNoticePayload,
+          payload: taskPayload(
+            notificationId,
+            { ...notice, task },
+            title,
+            now,
+            actionSecret,
+          ),
         };
-      }
-      const shared = task.isPrivate
-        ? null
-        : await transaction.task.findUnique({
-            where: { id: task.id, isPrivate: false },
-            select: { title: true },
-          });
-      const title =
-        shared?.title
-          .replace(/[\s\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, " ")
-          .trim()
-          .slice(0, 140) ?? "";
-      return {
-        devices,
-        payload: taskPayload(
-          notificationId,
-          { ...notice, task },
-          title,
-          now,
-          actionSecret,
-        ),
-      };
-    });
+      },
+      { isolationLevel: "ReadCommitted" },
+    );
     if (!delivery) return "retired";
     const payload = JSON.stringify(delivery.payload);
     const outcomes = await Promise.all(

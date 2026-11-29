@@ -256,13 +256,22 @@ test("reserves five individual shared pushes and one localized summary across re
   await device(actors.owner.id);
   const task = await fixtureTask({ title: "Burst fixture" });
   for (let index = 0; index < 8; index++) await pushNotice(task.id);
-  const send = vi.fn<WebPushTransport>().mockResolvedValue("accepted");
+  const firstTwoSends = Promise.withResolvers<void>();
+  let sends = 0;
+  const send = vi.fn<WebPushTransport>().mockImplementation(async () => {
+    if (++sends === 2) firstTwoSends.resolve();
+    await firstTwoSends.promise;
+    return "accepted";
+  });
   const transport = driver(send);
   const outcomes = await Promise.all([
     deliverHeldPush(database, { ...schedule, transport }),
     deliverHeldPush(database, { ...schedule, transport }),
   ]);
-  expect(outcomes.reduce((sum, value) => sum + value.failed, 0)).toBe(0);
+  expect(outcomes).toEqual([
+    expect.objectContaining({ failed: 0, unrecordedFailures: 0 }),
+    expect.objectContaining({ failed: 0, unrecordedFailures: 0 }),
+  ]);
   expect(send).toHaveBeenCalledTimes(6);
   const payloads = send.mock.calls.map(
     ([, json]) => JSON.parse(json) as PushNoticePayload,
