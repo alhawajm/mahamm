@@ -8,24 +8,80 @@ import {
   endOfWorkWeek,
 } from "../../lib/time";
 import {
+  isWeeklyReviewCandidate,
+  weeklyReviewOpenStatuses,
   weeklyReviewPeriod,
   type WeeklyReviewData,
 } from "../../lib/weekly-review";
-import { visibleTasksWhere, type Actor } from "../auth/permissions";
+import { can, visibleTasksWhere, type Actor } from "../auth/permissions";
 import {
   taskActor,
   taskInstant,
   taskTransaction,
   type TaskDatabase,
 } from "./task-transaction";
+import { weeklyReviewTaskRevision } from "./weekly-review-decision";
 
-const openStatuses = ["TODO", "IN_PROGRESS", "IN_REVIEW"] as const;
 const owner = {
   select: { id: true, nameEn: true, nameAr: true, active: true },
 } satisfies Prisma.TaskSelect["owner"];
 const project = {
   select: { id: true, name: true },
 } satisfies Prisma.TaskSelect["project"];
+const decisionFields = {
+  id: true,
+  title: true,
+  owner,
+  project,
+  ownerId: true,
+  creatorId: true,
+  requesterId: true,
+  updatedAt: true,
+  status: true,
+  acceptance: true,
+  isPrivate: true,
+  dueDate: true,
+  dueTime: true,
+  rolloverCount: true,
+  isBlocked: true,
+} satisfies Prisma.TaskSelect;
+
+type DecisionActions = WeeklyReviewData["decisions"][number]["actions"];
+
+function decisionActions(
+  actor: Actor,
+  task: Prisma.TaskGetPayload<{ select: typeof decisionFields }>,
+): DecisionActions {
+  if (!can(actor, "review.decide", task)) return [];
+  return can(actor, "task.changeOwner", task)
+    ? ["NEW_DATE", "HAND_OVER", "DROP"]
+    : ["NEW_DATE", "DROP"];
+}
+
+function weeklyLoad(
+  actor: Actor,
+  presenting: boolean,
+  people: WeeklyReviewData["people"],
+  dueTasks: WeeklyReviewData["dueThisWeek"],
+): WeeklyReviewData["load"] {
+  const total = dueTasks.length;
+  if (presenting) return { total, people: [] };
+
+  const roster = new Map(people.map((person) => [person.id, person]));
+  const counts = new Map<string, number>();
+  for (const { owner } of dueTasks) {
+    roster.set(owner.id, owner);
+    counts.set(owner.id, (counts.get(owner.id) ?? 0) + 1);
+  }
+  return {
+    total,
+    people: [...roster.values()].flatMap((person) =>
+      can(actor, "team.counts.read", { userId: person.id })
+        ? [{ person, count: counts.get(person.id) ?? 0 }]
+        : [],
+    ),
+  };
+}
 
 function sharedReviewTasks(actor: Actor): Prisma.TaskWhereInput {
   return {
@@ -87,6 +143,7 @@ export function readWeeklyReview(
   database: TaskDatabase,
   actor: Pick<Actor, "id"> | null | undefined,
   clock: Clock,
+  presenting = false,
 ): Promise<WeeklyReviewData> {
   const now = taskInstant(clock);
   const period = weeklyReviewPeriod(now);
@@ -94,77 +151,115 @@ export function readWeeklyReview(
   return taskTransaction(database, async (transaction) => {
     const current = await taskActor(transaction, actor);
     const shared = sharedReviewTasks(current);
-    const [review, completed, blocked, events, dueThisWeek] = await Promise.all(
-      [
-        transaction.weeklyReview.findUnique({
-          where: { weekStart: calendarDateToStorage(period.weekStart) },
-          select: { id: true, startedAt: true, completedAt: true },
-        }),
-        transaction.task.findMany({
-          where: {
-            AND: [
-              shared,
-              {
-                status: "DONE",
-                completedAt: {
-                  gte: deadlineInstant(period.previousWeekStart, "00:00"),
-                  lt: deadlineInstant(
-                    addCalendarDays(previousWeekEnd, 1),
-                    "00:00",
-                  ),
-                },
+    const openShared = {
+      AND: [shared, { status: { in: [...weeklyReviewOpenStatuses] } }],
+    } satisfies Prisma.TaskWhereInput;
+    const [
+      review,
+      completed,
+      blocked,
+      events,
+      dueRows,
+      candidates,
+      people,
+      holidays,
+    ] = await Promise.all([
+      transaction.weeklyReview.findUnique({
+        where: { weekStart: calendarDateToStorage(period.weekStart) },
+        select: { id: true, startedAt: true, completedAt: true },
+      }),
+      transaction.task.findMany({
+        where: {
+          AND: [
+            shared,
+            {
+              status: "DONE",
+              completedAt: {
+                gte: deadlineInstant(period.previousWeekStart, "00:00"),
+                lt: deadlineInstant(
+                  addCalendarDays(previousWeekEnd, 1),
+                  "00:00",
+                ),
               },
-            ],
-          },
-          orderBy: [{ completedAt: "desc" }, { id: "asc" }],
-          select: { id: true, title: true, owner, project, completedAt: true },
-        }),
-        transaction.task.findMany({
-          where: {
-            AND: [
-              shared,
-              { status: { in: [...openStatuses] }, isBlocked: true },
-            ],
-          },
-          orderBy: [
-            { blockedSince: { sort: "asc", nulls: "last" } },
-            { id: "asc" },
+            },
           ],
-          select: {
-            id: true,
-            title: true,
-            owner,
-            project,
-            blockedReason: true,
-            blockedSince: true,
-          },
-        }),
-        upcomingEvents(
-          transaction,
-          shared,
-          period.today,
-          period.upcomingEventThrough,
-        ),
-        transaction.task.findMany({
-          where: {
-            AND: [
-              shared,
-              {
-                status: { in: [...openStatuses] },
-                dueDate: {
-                  gte: calendarDateToStorage(period.weekStart),
-                  lte: calendarDateToStorage(period.weekEnd),
-                },
+        },
+        orderBy: [{ completedAt: "desc" }, { id: "asc" }],
+        select: { id: true, title: true, owner, project, completedAt: true },
+      }),
+      transaction.task.findMany({
+        where: {
+          AND: [openShared, { isBlocked: true }],
+        },
+        orderBy: [
+          { blockedSince: { sort: "asc", nulls: "last" } },
+          { id: "asc" },
+        ],
+        select: {
+          ...decisionFields,
+          blockedReason: true,
+          blockedSince: true,
+          helpers: { select: { userId: true }, orderBy: { userId: "asc" } },
+        },
+      }),
+      upcomingEvents(
+        transaction,
+        shared,
+        period.today,
+        period.upcomingEventThrough,
+      ),
+      transaction.task.findMany({
+        where: {
+          AND: [
+            openShared,
+            {
+              dueDate: {
+                gte: calendarDateToStorage(period.weekStart),
+                lte: calendarDateToStorage(period.weekEnd),
               },
-            ],
-          },
-          orderBy: [{ dueDate: "asc" }, { id: "asc" }],
-          select: { id: true, title: true, owner, dueDate: true },
-        }),
-      ],
+            },
+          ],
+        },
+        orderBy: [{ dueDate: "asc" }, { id: "asc" }],
+        select: { id: true, title: true, owner, dueDate: true },
+      }),
+      transaction.task.findMany({
+        where: {
+          AND: [
+            openShared,
+            {
+              OR: [
+                { dueDate: { lte: calendarDateToStorage(period.today) } },
+                { rolloverCount: { gt: 0 }, dueDate: { not: null } },
+              ],
+            },
+          ],
+        },
+        orderBy: [
+          { dueDate: "asc" },
+          { dueTime: { sort: "asc", nulls: "last" } },
+          { id: "asc" },
+        ],
+        select: decisionFields,
+      }),
+      transaction.user.findMany({
+        where: { active: true },
+        select: owner.select,
+        orderBy: [{ nameEn: "asc" }, { id: "asc" }],
+      }),
+      transaction.holiday.findMany({
+        select: { date: true },
+        orderBy: { date: "asc" },
+      }),
+    ]);
+    const dueThisWeek = dueRows.flatMap((task) =>
+      task.dueDate
+        ? [{ ...task, dueDate: calendarDateFromStorage(task.dueDate) }]
+        : [],
     );
     return {
       actorId: current.id,
+      presenting,
       period,
       updatedAt: now.toISOString(),
       review: review && {
@@ -176,16 +271,39 @@ export function readWeeklyReview(
         ...task,
         completedAt: task.completedAt?.toISOString() ?? null,
       })),
-      blocked: blocked.map((task) => ({
-        ...task,
-        blockedSince: task.blockedSince?.toISOString() ?? null,
-      })),
-      events,
-      dueThisWeek: dueThisWeek.flatMap((task) =>
-        task.dueDate
-          ? [{ ...task, dueDate: calendarDateFromStorage(task.dueDate) }]
+      decisions: candidates.flatMap((task) =>
+        task.dueDate && isWeeklyReviewCandidate(task, now)
+          ? [
+              {
+                id: task.id,
+                title: task.title,
+                owner: task.owner,
+                project: task.project,
+                dueDate: calendarDateFromStorage(task.dueDate),
+                rolloverCount: task.rolloverCount,
+                revision: weeklyReviewTaskRevision(task),
+                actions: decisionActions(current, task),
+              },
+            ]
           : [],
       ),
+      blocked: blocked.map((task) => ({
+        id: task.id,
+        title: task.title,
+        owner: task.owner,
+        project: task.project,
+        blockedReason: task.blockedReason,
+        blockedSince: task.blockedSince?.toISOString() ?? null,
+        revision: weeklyReviewTaskRevision(task),
+        canAddHelper: can(current, "review.decide", task),
+        helperIds: task.helpers.map(({ userId }) => userId),
+      })),
+      events,
+      dueThisWeek,
+      people,
+      holidays: holidays.map(({ date }) => calendarDateFromStorage(date)),
+      load: weeklyLoad(current, presenting, people, dueThisWeek),
+      canFinish: !review?.completedAt && can(current, "review.finish"),
     };
   });
 }

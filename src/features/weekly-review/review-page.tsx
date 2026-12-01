@@ -16,7 +16,12 @@ export async function WeeklyReviewPage({
   const { db } = await import("../../server/db");
   let data: WeeklyReviewData | undefined;
   try {
-    data = await readWeeklyReview(db, actor, requestClock(await headers()));
+    data = await readWeeklyReview(
+      db,
+      actor,
+      requestClock(await headers()),
+      presenting,
+    );
   } catch (error) {
     if (error instanceof TaskError && error.code === "UNAUTHENTICATED")
       redirect("/sign-in");

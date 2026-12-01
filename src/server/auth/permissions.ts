@@ -52,6 +52,7 @@ export type Action =
   | "overview.read"
   | "stats.read"
   | "review.decide"
+  | "review.finish"
   | "template.edit"
   | "preferences.update"
   | "invitation.issue"
@@ -216,6 +217,7 @@ export function can(
         (resource.userId === actor.id || elevated(actor))
       );
     case "overview.read":
+    case "review.finish":
       return elevated(actor);
     case "review.decide":
       return (

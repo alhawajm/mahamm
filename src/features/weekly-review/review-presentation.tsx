@@ -9,6 +9,7 @@ import {
   useState,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { DirectionalIcon } from "../../components/directional-icon";
 import { Skeleton } from "../../components/ui/content";
@@ -37,6 +38,7 @@ interface ReviewPresentationProps {
   finalAction?: ReactNode;
   period?: ReactNode;
   isLoading?: boolean;
+  stageHeadingRef?: RefObject<HTMLHeadingElement | null>;
 }
 
 export function ReviewPresentation({
@@ -44,12 +46,14 @@ export function ReviewPresentation({
   finalAction,
   period,
   isLoading = false,
+  stageHeadingRef,
 }: ReviewPresentationProps) {
   const t = useTranslations("WeeklyReview");
   const rtl = useLocale() === "ar";
   const [index, setIndex] = useState(0);
   const root = useRef<HTMLElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const localHeading = useRef<HTMLHeadingElement>(null);
+  const heading = stageHeadingRef ?? localHeading;
   const focusHeading = useRef(false);
   const touchStart = useRef<{ id: number; x: number; y: number } | null>(null);
   const titleId = useId();
@@ -76,7 +80,7 @@ export function ReviewPresentation({
     if (!focusHeading.current) return;
     focusHeading.current = false;
     heading.current?.focus();
-  }, [index]);
+  }, [heading, index]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {

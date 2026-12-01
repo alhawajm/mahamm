@@ -116,6 +116,7 @@ Every product or technical decision that shapes the build. When something change
 | D-97 | 2026-11-29 | **Keep personal workspace feedback and detail navigation separate from the projected Weekly Review.** | The presentation shows shared work and plain task and event titles. Capture continues in the background. Capture messages and Undo are confined to the workspace, and opening a device notification uses a workspace window. Coming up lists the week's shared tasks in alphabetical order by owner. | Active |
 | D-98 | 2026-12-01 | **Bind Weekly Review refreshes to the signed-in account.** | The cache key includes the account, role and view. Reconnecting replaces any pending read. A temporary refresh failure keeps the visible review and offers a retry. An authorization failure clears the review content. | Active |
 | D-99 | 2026-12-01 | **Keep keyboard focus in Weekly Review after recovery.** | When the focused Retry button disappears, focus moves to the Present or Exit presentation link. Existing focus elsewhere stays in place. | Active |
+| D-100 | 2026-12-01 | **Use Weekly Review to make decisions together.** | The TV shows the team workload total. Personal counts in the workspace are visible to the person and management. Needs a decision includes any open shared task that is overdue or has rolled over. Assigning someone to unblock a task adds them as a helper. Management can finish the review. Everyone can follow the same meeting flow, with plain language and short actions. | Active |
 
 ## Open questions (current defaults in brackets)
 

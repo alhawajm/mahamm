@@ -6,7 +6,8 @@ import en from "../../messages/en.json" with { type: "json" };
 import { seedDatabase } from "../../prisma/seed";
 import { SEED_IDS, SEED_REFERENCE_ISO } from "../../prisma/seed-data";
 import type { User } from "../../src/generated/prisma/client";
-import { calendarDateToStorage } from "../../src/lib/time";
+import { addCalendarDays, calendarDateToStorage } from "../../src/lib/time";
+import { weeklyReviewSchema } from "../../src/lib/weekly-review";
 import {
   browserTaskDatabase,
   signInTaskPersona,
@@ -215,13 +216,15 @@ for (const { locale, theme, display } of [
         const panel = region.getByRole("region", {
           name: copy.sections.decisions,
         });
-        const bounds = await panel.boundingBox();
-        if (!bounds) throw new Error("The decisions section must be visible.");
+        const stageHeading = panel.getByRole("heading", { level: 2 });
+        await expect(stageHeading).toBeInViewport();
+        const bounds = await stageHeading.boundingBox();
+        if (!bounds) throw new Error("The decisions heading must be visible.");
         const cdp = await context.newCDPSession(page);
         try {
           const start = {
             x: bounds.x + bounds.width * 0.5,
-            y: bounds.y + bounds.height - 12,
+            y: bounds.y + bounds.height * 0.5,
           };
           const distance = locale === "ar" ? 98 : -98;
           await cdp.send("Input.dispatchTouchEvent", {
@@ -527,3 +530,264 @@ test("a transient refresh preserves the review and revoked access clears it", as
     }
   }
 });
+
+for (const locale of ["en", "ar"] as const) {
+  test(`${locale}: the team can make and save decisions from the presentation`, async ({
+    browser,
+    baseURL,
+  }, testInfo) => {
+    const messages = locale === "ar" ? ar : en;
+    const copy = messages.WeeklyReview;
+    const { ali, sara } = SEED_IDS.users;
+    const weekStart = locale === "en" ? "2026-11-08" : "2026-11-15";
+    const today = addCalendarDays(weekStart, 3);
+    const yesterday = addCalendarDays(today, -1);
+    const tomorrow = addCalendarDays(today, 1);
+    const now = `${today}T07:00:00.000Z`;
+    const day = calendarDateToStorage(weekStart);
+    const dueDate = calendarDateToStorage(tomorrow);
+    const fixture = [
+      {
+        title: "Check the venue layout · مراجعة توزيع القاعة",
+        id: randomUUID(),
+        dueDate: calendarDateToStorage(yesterday),
+      },
+      {
+        title: "Confirm the catering · تأكيد الضيافة",
+        id: randomUUID(),
+        dueDate,
+        rolloverCount: 1,
+      },
+      {
+        title: "Print the old signs · طباعة اللافتات القديمة",
+        id: randomUUID(),
+        dueDate: calendarDateToStorage(yesterday),
+      },
+      {
+        title: "Get the phone list · الحصول على قائمة الأرقام",
+        id: randomUUID(),
+        dueDate,
+        isBlocked: true,
+        blockedSince: new Date(now),
+        blockedReason: "Waiting for the final contacts.",
+      },
+    ];
+    const [reschedule, handover, drop, blocked] = fixture;
+    const ids = fixture.map(({ id }) => id);
+    const context = await browser.newContext({
+      baseURL,
+      viewport:
+        locale === "en"
+          ? { width: 1440, height: 900 }
+          : { width: 375, height: 844 },
+      hasTouch: locale === "ar",
+      extraHTTPHeaders: { "x-mahamm-test-now": now },
+    });
+    try {
+      await database.user.update({
+        where: { id: mohamed },
+        data: { locale, theme: locale === "en" ? "LIGHT" : "DARK" },
+      });
+      await database.task.createMany({
+        data: fixture.map((task) => ({
+          ...task,
+          creatorId: mohamed,
+          requesterId: mohamed,
+          ownerId: mohamed,
+          acceptance: "ACCEPTED",
+        })),
+      });
+      await signInTaskPersona(context.request, "mohamed");
+      const page = await context.newPage();
+      page.setDefaultTimeout(10_000);
+      const isReview = (response: { url(): string }) =>
+        new URL(response.url()).pathname === "/api/review";
+      const initialRead = page.waitForResponse(
+        (response) =>
+          isReview(response) && response.request().method() === "GET",
+        { timeout: 30_000 },
+      );
+      await page.goto("/review/present");
+      const projection = await initialRead;
+      expect(projection.status()).toBe(200);
+      const snapshot = weeklyReviewSchema.parse(await projection.json());
+      expect(snapshot.presenting).toBe(true);
+      expect(snapshot.load).toEqual({
+        total: snapshot.dueThisWeek.length,
+        people: [],
+      });
+
+      const region = page.getByRole("region", {
+        name: copy.title,
+        exact: true,
+      });
+      const next = region.getByRole("button", { name: copy.next, exact: true });
+      const dialog = page.getByRole("dialog");
+      const row = (title: string) =>
+        region.getByRole("listitem").filter({ hasText: title });
+      const heading = (name: string) =>
+        region.getByRole("heading", { name, exact: true });
+
+      async function openDecision(
+        title: string,
+        action: "NEW_DATE" | "HAND_OVER" | "DROP",
+      ) {
+        await row(title)
+          .getByRole("button", { name: copy.decide, exact: true })
+          .click();
+        await dialog
+          .getByRole("button", { name: copy.actions[action], exact: true })
+          .click();
+      }
+
+      async function pickPerson(id: string) {
+        const person = await database.user.findUniqueOrThrow({
+          where: { id },
+          select: { nameEn: true, nameAr: true },
+        });
+        const name = (locale === "ar" && person.nameAr) || person.nameEn;
+        await dialog.getByRole("combobox", { name: copy.choosePerson }).click();
+        await page.getByRole("option", { name, exact: true }).click();
+      }
+
+      async function saveDecision() {
+        const response = page.waitForResponse(
+          (response) =>
+            isReview(response) && response.request().method() === "POST",
+        );
+        await dialog
+          .getByRole("button", { name: copy.saveDecision, exact: true })
+          .click();
+        expect((await response).status()).toBe(200);
+        await expect(dialog).toHaveCount(0);
+      }
+
+      await next.press(locale === "ar" ? "ArrowLeft" : "ArrowRight");
+      await expect(heading(copy.sections.decisions)).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath("decisions.png") });
+
+      await openDecision(reschedule.title, "NEW_DATE");
+      await dialog
+        .getByRole("button", {
+          name: `${copy.actions.NEW_DATE} ${messages.Ui.date.pick}`,
+          exact: true,
+        })
+        .click();
+      await page
+        .getByRole("button", { name: messages.Ui.date.tomorrow, exact: true })
+        .click();
+      await saveDecision();
+      await expect(row(reschedule.title)).toHaveCount(0);
+      await expect(heading(copy.sections.decisions)).toBeFocused();
+      expect(
+        await database.task.findUniqueOrThrow({
+          where: { id: reschedule.id },
+          select: { dueDate: true },
+        }),
+      ).toEqual({ dueDate });
+
+      await openDecision(handover.title, "HAND_OVER");
+      await pickPerson(ali);
+      await saveDecision();
+      expect(
+        await database.task.findUniqueOrThrow({
+          where: { id: handover.id },
+          select: { ownerId: true, acceptance: true },
+        }),
+      ).toEqual({ ownerId: ali, acceptance: "ACCEPTED" });
+
+      await openDecision(drop.title, "DROP");
+      const reason = "A newer sign is ready. · اللافتة الجديدة جاهزة.";
+      await dialog.getByRole("textbox", { name: copy.dropReason }).fill(reason);
+      await saveDecision();
+      await expect(row(drop.title)).toHaveCount(0);
+      await expect(heading(copy.sections.decisions)).toBeFocused();
+      expect(
+        await database.task.findUniqueOrThrow({
+          where: { id: drop.id },
+          select: { status: true, dropReason: true },
+        }),
+      ).toEqual({ status: "DROPPED", dropReason: reason });
+
+      await next.press("Enter");
+      await expect(heading(copy.sections.blocked)).toBeVisible();
+      await row(blocked.title)
+        .getByRole("button", { name: copy.actions.ADD_HELPER, exact: true })
+        .click();
+      await pickPerson(sara);
+      await saveDecision();
+      expect(
+        await database.taskHelper.findUnique({
+          where: { taskId_userId: { taskId: blocked.id, userId: sara } },
+        }),
+      ).toEqual({ taskId: blocked.id, userId: sara });
+      expect(
+        await database.task.findUniqueOrThrow({
+          where: { id: blocked.id },
+          select: { ownerId: true, isBlocked: true, blockedReason: true },
+        }),
+      ).toEqual({
+        ownerId: mohamed,
+        isBlocked: true,
+        blockedReason: blocked.blockedReason,
+      });
+      expect(
+        await database.activity.count({
+          where: { taskId: { in: ids }, type: "DECIDED_IN_REVIEW" },
+        }),
+      ).toBe(4);
+
+      await next.press("Enter");
+      await expect(heading(copy.sections.comingUp)).toBeVisible();
+      await next.press("Enter");
+      const load = region.getByRole("region", {
+        name: copy.sections.loadCheck,
+        exact: true,
+      });
+      await expect(load).toBeVisible();
+      await expect(
+        load.getByRole("list", { name: copy.personalLoad }),
+      ).toHaveCount(0);
+      const finished = page.waitForResponse(
+        (response) =>
+          isReview(response) && response.request().method() === "POST",
+      );
+      await load
+        .getByRole("button", { name: copy.finish, exact: true })
+        .click();
+      expect((await finished).status()).toBe(200);
+      await expect(load.locator(`time[datetime="${today}"]`)).toBeVisible();
+      expect(
+        await database.weeklyReview.findUniqueOrThrow({
+          where: { weekStart: day },
+          select: { facilitatorId: true, completedAt: true },
+        }),
+      ).toEqual({ facilitatorId: mohamed, completedAt: new Date(now) });
+
+      const reread = page.waitForResponse(
+        (response) =>
+          isReview(response) && response.request().method() === "GET",
+      );
+      await page.reload();
+      expect((await reread).status()).toBe(200);
+      for (let i = 0; i < 4; i++) await next.press("Enter");
+      await expect(load.locator(`time[datetime="${today}"]`)).toBeVisible();
+    } finally {
+      try {
+        await context.close();
+      } finally {
+        await database.$transaction([
+          database.notification.deleteMany({ where: { taskId: { in: ids } } }),
+          database.task.deleteMany({ where: { id: { in: ids } } }),
+          database.weeklyReview.deleteMany({
+            where: {
+              weekStart: day,
+              facilitatorId: mohamed,
+              completedAt: new Date(now),
+            },
+          }),
+        ]);
+      }
+    }
+  });
+}

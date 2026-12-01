@@ -3,12 +3,13 @@ import { taskDropInputSchema } from "./task-lifecycle";
 import { taskDateSchema, taskIdentifierSchema } from "./tasks";
 
 const submission = {
+  weekStart: taskDateSchema,
   decisionId: z.uuid().transform((id) => id.toLowerCase()),
   taskId: taskIdentifierSchema,
   revision: z.string().regex(/^[a-f0-9]{64}$/u),
 };
 
-export const weeklyReviewDecisionSchema = z.discriminatedUnion("action", [
+export const weeklyReviewMutationSchema = z.discriminatedUnion("action", [
   z
     .object({
       ...submission,
@@ -24,6 +25,16 @@ export const weeklyReviewDecisionSchema = z.discriminatedUnion("action", [
     })
     .strict(),
   taskDropInputSchema.extend(submission),
+  z.strictObject({
+    ...submission,
+    action: z.literal("ADD_HELPER"),
+    helperId: taskIdentifierSchema,
+  }),
+  z.strictObject({ action: z.literal("FINISH"), weekStart: taskDateSchema }),
 ]);
 
-export type WeeklyReviewDecision = z.infer<typeof weeklyReviewDecisionSchema>;
+export type WeeklyReviewMutation = z.infer<typeof weeklyReviewMutationSchema>;
+export type WeeklyReviewDecision = Exclude<
+  WeeklyReviewMutation,
+  { action: "FINISH" }
+>;

@@ -151,6 +151,9 @@ test("includes accepted blocked work in every open status, oldest block first", 
   await fixtureTask({ isBlocked: false, blockedSince: lastSunday });
   await fixtureTask({ status: "DONE", isBlocked: true });
   await fixtureTask({ status: "DROPPED", isBlocked: true });
+  await database.taskHelper.create({
+    data: { taskId: early.id, userId: actors.creator.id },
+  });
 
   const result = await readWeeklyReview(database, actors.owner, clock);
   expect(owned(result.blocked).map(({ id }) => id)).toEqual([
@@ -161,6 +164,72 @@ test("includes accepted blocked work in every open status, oldest block first", 
   expect(result.blocked.find(({ id }) => id === early.id)).toMatchObject({
     blockedReason: "Waiting for a fixture decision",
     blockedSince: lastSunday.toISOString(),
+    canAddHelper: true,
+    helperIds: [actors.creator.id],
+    revision: expect.stringMatching(/^[a-f0-9]{64}$/u),
+  });
+  const colleague = await readWeeklyReview(database, actors.outsider, clock);
+  expect(
+    colleague.blocked.find(({ id }) => id === early.id)?.canAddHelper,
+  ).toBe(false);
+  const manager = await readWeeklyReview(database, actors.manager, clock, true);
+  expect(manager.blocked.find(({ id }) => id === early.id)?.canAddHelper).toBe(
+    true,
+  );
+});
+
+test("lists rolled and overdue candidates by effective deadline with only authorized actions", async () => {
+  const oldest = await fixtureTask({
+    dueDate: calendarDateToStorage("2026-10-25"),
+  });
+  const today = calendarDateToStorage("2026-10-28");
+  const timed = await fixtureTask({ dueDate: today, dueTime: "09:50" });
+  const otherOwner = await fixtureTask({
+    dueDate: today,
+    dueTime: "09:59",
+    ownerId: actors.outsider.id,
+  });
+  const rolled = await fixtureTask({ rolloverCount: 1, status: "IN_REVIEW" });
+  await fixtureTask({ dueDate: today, dueTime: "10:00" });
+  await fixtureTask({ dueDate: today });
+  await fixtureTask({ dueDate: null, rolloverCount: 3 });
+  await fixtureTask();
+
+  const result = await readWeeklyReview(database, actors.owner, clock);
+  expect(
+    owned(result.decisions).map(({ id, actions }) => [id, actions]),
+  ).toEqual([
+    [oldest.id, ["NEW_DATE", "DROP"]],
+    [timed.id, ["NEW_DATE", "DROP"]],
+    [otherOwner.id, []],
+    [rolled.id, ["NEW_DATE", "DROP"]],
+  ]);
+  const presented = await readWeeklyReview(
+    database,
+    actors.manager,
+    clock,
+    true,
+  );
+  expect(presented.presenting).toBe(true);
+  expect(
+    owned(presented.decisions).every(
+      ({ actions }) => actions.join(",") === "NEW_DATE,HAND_OVER,DROP",
+    ),
+  ).toBe(true);
+  expect(owned(presented.decisions)[3]).toEqual({
+    id: rolled.id,
+    title: rolled.title,
+    owner: {
+      id: actors.owner.id,
+      nameEn: actors.owner.nameEn,
+      nameAr: actors.owner.nameAr,
+      active: true,
+    },
+    project: null,
+    dueDate: "2026-10-29",
+    rolloverCount: 1,
+    revision: expect.stringMatching(/^[a-f0-9]{64}$/u),
+    actions: ["NEW_DATE", "HAND_OVER", "DROP"],
   });
 });
 
@@ -242,9 +311,14 @@ test("private work, including the facilitator's own, and unaccepted work cannot 
     actors.executive,
     actors.admin,
   ];
-  const baseline = await Promise.all(
-    viewers.map((viewer) => readWeeklyReview(database, viewer, clock)),
-  );
+  const readBothViews = () =>
+    Promise.all(
+      viewers.flatMap((viewer) => [
+        readWeeklyReview(database, viewer, clock, false),
+        readWeeklyReview(database, viewer, clock, true),
+      ]),
+    );
+  const baseline = await readBothViews();
   for (const viewer of viewers) {
     for (const status of ["DONE", "IN_PROGRESS"] as const) {
       await fixtureTask({
@@ -259,6 +333,7 @@ test("private work, including the facilitator's own, and unaccepted work cannot 
         blockedReason: "Private reason sentinel",
         blockedSince: lastSunday,
         completedAt: lastSunday,
+        rolloverCount: 3,
       });
     }
   }
@@ -272,12 +347,11 @@ test("private work, including the facilitator's own, and unaccepted work cannot 
         isBlocked: true,
         blockedSince: lastSunday,
         completedAt: lastSunday,
+        rolloverCount: 3,
       });
     }
   }
-  const after = await Promise.all(
-    viewers.map((viewer) => readWeeklyReview(database, viewer, clock)),
-  );
+  const after = await readBothViews();
   expect(after.map(fingerprint)).toEqual(baseline.map(fingerprint));
   for (const result of after) {
     expect(result.events.find(({ id }) => id === project.id)?.progress).toEqual(
@@ -289,6 +363,45 @@ test("private work, including the facilitator's own, and unaccepted work cannot 
       },
     );
   }
+});
+
+test("keeps named load in the workspace and projects only the team total for every role", async () => {
+  await fixtureTask();
+  await fixtureTask();
+  await fixtureTask({ ownerId: actors.outsider.id });
+  const inactive = actors.creator;
+  await fixtureTask({ ownerId: inactive.id });
+  await database.user.update({
+    where: { id: inactive.id },
+    data: { active: false },
+  });
+
+  const self = await readWeeklyReview(database, actors.owner, clock);
+  expect(self.load.total).toBe(self.dueThisWeek.length);
+  expect(
+    self.load.people.map(({ person, count }) => [person.id, count]),
+  ).toEqual([[actors.owner.id, 2]]);
+  expect(self.canFinish).toBe(false);
+  expect(self.people.some(({ id }) => id === inactive.id)).toBe(false);
+
+  for (const viewer of [actors.manager, actors.executive, actors.admin]) {
+    const workspace = await readWeeklyReview(database, viewer, clock);
+    expect(workspace.canFinish).toBe(!workspace.review?.completedAt);
+    const counts = new Map(
+      workspace.load.people.map(({ person, count }) => [person.id, count]),
+    );
+    expect(counts.get(actors.owner.id)).toBe(2);
+    expect(counts.get(actors.outsider.id)).toBe(1);
+    expect(counts.get(inactive.id)).toBe(1);
+    expect(counts.get(actors.requester.id)).toBe(0);
+    const presentation = await readWeeklyReview(database, viewer, clock, true);
+    expect(presentation.load).toEqual({
+      total: workspace.load.total,
+      people: [],
+    });
+  }
+  const shared = await readWeeklyReview(database, actors.owner, clock, true);
+  expect(shared.load).toEqual({ total: self.load.total, people: [] });
 });
 
 test("includes active events today through day 30 and computes accepted non-dropped shared progress", async () => {
@@ -343,6 +456,9 @@ test("reads an existing completed weekly record without rewriting its timestamps
       startedAt: review.startedAt.toISOString(),
       completedAt: review.completedAt?.toISOString() ?? null,
     });
+    expect(result.canFinish).toBe(
+      viewer.role === "ADMIN" && !review.completedAt,
+    );
   }
   expect(
     await database.weeklyReview.findUnique({ where: { id: review.id } }),

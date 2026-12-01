@@ -36,6 +36,8 @@ These settle arguments. If a feature request conflicts with one of these, the pr
 7. **Bilingual by birth.** Arabic and English are equal citizens from the first commit. Right-to-left layout is never an afterthought.
 8. **Calm and beautiful.** Quiet interface, color only where it means something, fast everywhere. See `04-design-system.md`.
 
+The same everyday workspace serves every role. Use warm, plain language and keep decisions simple so everyone can take part in the conversation.
+
 ## 4. Users
 
 | Person | Role in app | Main use |

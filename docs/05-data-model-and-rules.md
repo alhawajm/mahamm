@@ -52,6 +52,7 @@ The P0-03 helper API takes validated calendar strings (`YYYY-MM-DD`, years 0001�
 | Overview dashboard | ❌ | ✅ | ✅ | ✅ |
 | Personal stats of others | ❌ | ✅ | ✅ | ✅ |
 | Make decisions in Weekly Review on others' tasks | ❌ | ✅ | ✅ | ✅ |
+| Finish Weekly Review | ❌ | ✅ | ✅ | ✅ |
 | Edit templates | ❌ | ✅ | ❌ | ✅ |
 | Change personal preferences | own only | own only | own only | own only |
 | Issue and cancel personal invitations | verified work account | verified work account | verified work account | verified work account |
