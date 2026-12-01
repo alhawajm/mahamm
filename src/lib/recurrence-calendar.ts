@@ -2,7 +2,9 @@ import {
   addCalendarDays,
   addWorkingDays,
   calendarWeekday,
+  deadlineInstant,
   isWorkingDay,
+  todayInBusinessTz,
 } from "./time";
 
 export type WeeklyRecurrencePattern = Readonly<{
@@ -64,4 +66,41 @@ export function snapRecurrenceDueDate(
   return isWorkingDay(nominalDate, holidays)
     ? nominalDate
     : addWorkingDays(nominalDate, -1, holidays);
+}
+
+export function recurrenceRunWindow(now: Date) {
+  const today = todayInBusinessTz(now);
+  if (now < deadlineInstant(today, "00:10")) return null;
+  return { today, now, runKey: `recur:${today}` };
+}
+
+/** Dates before the next workday can all become due today or earlier. */
+export function recurrenceNominalHorizon(
+  today: string,
+  holidays: ReadonlySet<string>,
+): string {
+  return addCalendarDays(addWorkingDays(today, 1, holidays), -1);
+}
+
+/** Preserve each scheduled date so a caller can resolve same-day collisions. */
+export function* recurrenceCandidatesThrough(
+  nextDate: string,
+  horizon: string,
+  pattern: WeeklyRecurrencePattern,
+  holidays: ReadonlySet<string>,
+) {
+  // Validate the boundaries before comparing their calendar strings.
+  calendarWeekday(nextDate);
+  calendarWeekday(horizon);
+  for (
+    let nominalDate = nextDate;
+    nominalDate <= horizon;
+    nominalDate = nextRecurrenceNominalDate(nominalDate, pattern)
+  ) {
+    yield {
+      nominalDate,
+      dueDate: snapRecurrenceDueDate(nominalDate, holidays),
+    };
+    if (nominalDate === horizon) break;
+  }
 }

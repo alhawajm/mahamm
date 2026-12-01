@@ -2,6 +2,9 @@ import { expect, test } from "vitest";
 import {
   firstRecurrenceNominalDate,
   nextRecurrenceNominalDate,
+  recurrenceCandidatesThrough,
+  recurrenceNominalHorizon,
+  recurrenceRunWindow,
   snapRecurrenceDueDate,
 } from "../../src/lib/recurrence-calendar";
 
@@ -97,4 +100,53 @@ test("rejects malformed dates and arithmetic beyond the supported calendar", () 
   expect(() =>
     snapRecurrenceDueDate("2026-12-16", new Set(["weekend"])),
   ).toThrow(RangeError);
+});
+
+test("opens the daily run at Bahrain 00:10 and uses the same key on retry", () => {
+  const before = new Date("2026-10-29T21:09:59.999Z");
+  const first = new Date("2026-10-29T21:10:00.000Z");
+  const later = new Date("2026-10-30T18:00:00.000Z");
+  expect(recurrenceRunWindow(before)).toBeNull();
+  expect(recurrenceRunWindow(first)).toEqual({
+    today: "2026-10-30",
+    now: first,
+    runKey: "recur:2026-10-30",
+  });
+  expect(recurrenceRunWindow(later)?.runKey).toBe("recur:2026-10-30");
+  expect(
+    recurrenceRunWindow(new Date("2026-10-30T21:10:00.000Z"))?.runKey,
+  ).toBe("recur:2026-10-31");
+});
+
+test("looks ahead through weekends and holidays so shifted work can appear early", () => {
+  const holidays = new Set(["2026-10-29", "2026-11-01"]);
+  const today = "2026-10-28";
+  const horizon = recurrenceNominalHorizon(today, holidays);
+  const pattern = { weekdays: [0, 4], everyNWeeks: 1 };
+  expect(horizon).toBe("2026-11-01");
+  expect([
+    ...recurrenceCandidatesThrough("2026-10-29", horizon, pattern, holidays),
+  ]).toEqual([
+    { nominalDate: "2026-10-29", dueDate: today },
+    { nominalDate: "2026-11-01", dueDate: today },
+  ]);
+  expect(recurrenceNominalHorizon("2026-10-29", noHolidays)).toBe("2026-10-31");
+  expect([
+    ...recurrenceCandidatesThrough("2026-11-05", horizon, pattern, holidays),
+  ]).toEqual([]);
+});
+
+test("leaves overdue candidates available after an interrupted run", () => {
+  const pattern = { weekdays: [4], everyNWeeks: 2 };
+  expect([
+    ...recurrenceCandidatesThrough(
+      "2026-10-01",
+      recurrenceNominalHorizon("2026-10-28", noHolidays),
+      pattern,
+      noHolidays,
+    ),
+  ]).toEqual([
+    { nominalDate: "2026-10-01", dueDate: "2026-10-01" },
+    { nominalDate: "2026-10-15", dueDate: "2026-10-15" },
+  ]);
 });

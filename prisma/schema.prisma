@@ -434,16 +434,30 @@ model AttachmentCleanup {
 }
 
 model Recurrence {
-  id          String   @id @default(cuid())
+  id          String                 @id @default(cuid())
   ownerId     String
   projectId   String?
   title       String
-  checklist   Json     @default("[]")
+  checklist   Json                   @default("[]")
   weekdays    Int[]
-  everyNWeeks Int      @default(1)
-  nextDate    DateTime @db.Date
-  active      Boolean  @default(true)
-  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  project     Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  everyNWeeks Int                    @default(1)
+  nextDate    DateTime               @db.Date
+  active      Boolean                @default(true)
+  owner       User                   @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  project     Project?               @relation(fields: [projectId], references: [id], onDelete: SetNull)
   tasks       Task[]
+  occurrences RecurrenceOccurrence[]
+}
+
+// The historical task ID survives task deletion, so a retry cannot recreate work.
+model RecurrenceOccurrence {
+  recurrenceId String
+  nominalDate  DateTime   @db.Date
+  dueDate      DateTime   @db.Date
+  taskId       String
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  recurrence   Recurrence @relation(fields: [recurrenceId], references: [id], onDelete: Restrict)
+
+  @@id([recurrenceId, nominalDate])
+  @@index([recurrenceId, dueDate])
 }
