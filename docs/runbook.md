@@ -136,6 +136,12 @@ Perform the first drill before closing P0-08 and repeat **quarterly**, and after
 
 For a real recovery, pause jobs/backups and stop application writes, preserve the damaged source, and validate the backup in scratch first. Promotion to a replacement production database is a separate, reviewed operator cutover; the restore tool deliberately cannot overwrite the current production database. Update service connection references, apply only appropriate committed migrations, then recheck health, company sign-in, heartbeat and the next backup before retiring the previous source.
 
+## Task attachment storage
+
+The `web` and `jobs` services use the private `mahamm-attachments-storage` bucket. Set `STORAGE_ENDPOINT`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, and `STORAGE_ATTACHMENT_BUCKET` from that bucket’s service references. The backup service uses its own bucket and credentials. The Hobby plan meters the data stored, so attachment usage can increase the bill. [Railway bucket billing](https://docs.railway.com/storage-buckets/billing)
+
+Mahamm serves uploads, downloads and previews through its own origin. Use the five-minute `attachmentCleanup` result to check removal from object storage. A failed cleanup keeps its queue record for a later retry. The latest release can apply the additive migration before the previous build stops serving requests.
+
 ## Rollback and secret rotation
 
 **Application rollback:** select the last known-good compatible Railway deployment/revision. Migrations must remain additive and backward-compatible; rolling back code does not undo schema changes. Keep the database intact, diagnose failed migrations before retrying, and never edit already-applied migration files or rewrite historical `Activity`. A data recovery uses the verified restore procedure, not an automatic down migration.

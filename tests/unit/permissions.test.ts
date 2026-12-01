@@ -43,12 +43,48 @@ const otherPerson: UserTarget = { userId: "other-user" };
 interface PermissionCase {
   readonly name: string;
   readonly action: Action;
-  readonly resource?: TaskResource | ProjectResource | UserTarget;
+  readonly resource?: Parameters<typeof can>[2];
   readonly allowed: readonly Role[];
 }
 
 // Expected outcomes are the product permission table, not role ranking.
 const matrix: readonly PermissionCase[] = [
+  {
+    name: "add an attachment to a visible shared task",
+    action: "attachment.add",
+    resource: publicTask,
+    allowed: allRoles,
+  },
+  {
+    name: "cannot add an attachment to someone else's private task",
+    action: "attachment.add",
+    resource: otherPrivate,
+    allowed: [],
+  },
+  {
+    name: "remove an attachment uploaded by oneself on a shared task",
+    action: "attachment.remove",
+    resource: { ...publicTask, uploaderId: currentId },
+    allowed: allRoles,
+  },
+  {
+    name: "remove another uploader's attachment on an owned task",
+    action: "attachment.remove",
+    resource: { ...ownTask, uploaderId: "someone-else" },
+    allowed: allRoles,
+  },
+  {
+    name: "remove someone else's attachment on a shared task with management authority",
+    action: "attachment.remove",
+    resource: { ...publicTask, uploaderId: "someone-else" },
+    allowed: management,
+  },
+  {
+    name: "cannot remove an attachment on someone else's private task",
+    action: "attachment.remove",
+    resource: { ...otherPrivate, uploaderId: currentId },
+    allowed: [],
+  },
   {
     name: "transition an unrelated public task with management authority",
     action: "task.transition",
@@ -483,6 +519,8 @@ describe.each(allRoles)("permission table for %s", (role) => {
       "task.transition",
       "task.review",
       "task.cancel",
+      "attachment.add",
+      "attachment.remove",
       "project.edit",
       "project.archive",
       "team.counts.read",

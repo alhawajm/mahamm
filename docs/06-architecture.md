@@ -32,7 +32,7 @@ Chosen for: a ten-person team, near-zero budget, a team building with Codex, Ara
 | Unit/integration tests | **Vitest** + Testing Library | Fast |
 | E2E | **Playwright** + **@axe-core/playwright** | Journeys in both languages; accessibility checks |
 | CI | **GitHub Actions** | Free for this size |
-| Hosting | **Railway**: 1 web service, 1 Postgres, 1 cron service, 1 storage bucket (backups, Phase 2 attachments) | ~USD 10–20/month estimate |
+| Hosting | **Railway**: web, Postgres, scheduled jobs and backups, with private buckets for backups and task attachments | ~USD 10–20/month estimate |
 
 Use the latest stable versions at project start; pin them in the lockfile; upgrade deliberately.
 
@@ -117,6 +117,7 @@ P0-02 uses Prisma **7.10.1**, its matching `@prisma/adapter-pg` and generated `p
 - Server Components may read via services directly for first paint; client mutations go through the API + TanStack Query.
 - `GET /api/review` returns the authenticated account’s current Bahrain review with `no-store`. The presentation response contains the team workload total. The workspace response can also contain counts authorized for the viewer. The client keys its cache by account, role and view. A transient failure retains the snapshot with a retry message. An authorization failure clears the displayed review data.
 - `POST /api/review` applies a task decision or finishes the current Bahrain week’s review. Task decisions verify the submitted revision, record `DECIDED_IN_REVIEW` alongside the task update, and use a request ID to handle retries. Finishing is repeatable and preserves the first completion date.
+- Task attachment uploads use an authenticated route that reads and limits each file’s bytes directly. Downloads and thumbnails use a short-lived Mahamm URL tied to the viewer, task, file, and purpose. The server checks the current task permissions again when serving the bytes. The scheduler retries deletion from a database queue. The web and jobs services use a dedicated private bucket so they never need the backup bucket’s credentials.
 
 ---
 

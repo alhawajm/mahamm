@@ -1211,6 +1211,26 @@
     },
     "mentions": {
       "suggestions": "People to mention"
+    },
+    "attachments": {
+      "title": "Attachments",
+      "add": "Add files",
+      "drop": "Drop files here",
+      "limit": "Up to 25 MB per file",
+      "tooLarge": "Files can be up to 25 MB each.",
+      "loading": "Loading attachments",
+      "uploading": "Uploading…",
+      "notUploaded": "Upload not confirmed",
+      "offline": "Reconnect to add or download files.",
+      "couldNotLoad": "Couldn’t load attachments.",
+      "couldNotUpload": "Couldn’t upload {fileName}.",
+      "couldNotRemove": "Couldn’t remove the file.",
+      "dismissUpload": "Dismiss upload for {fileName}",
+      "more": "Options for {fileName}",
+      "download": "Download {fileName}",
+      "remove": "Remove file",
+      "removed": "File removed.",
+      "retry": "Try again"
     }
   },
   "Preferences": {

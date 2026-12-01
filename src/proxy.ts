@@ -49,8 +49,8 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Documents, RSC and API responses get headers; immutable public assets do not.
+  // The binary upload endpoint supplies its own headers and reads the body directly.
   matcher: [
-    "/((?!_next/static|_next/image|brand/|fonts/|icons/|favicon.ico|manifest.webmanifest).*)",
+    "/((?!_next/static|_next/image|brand/|fonts/|icons/|favicon.ico|manifest.webmanifest|api/tasks/[^/]+/attachments/?$).*)",
   ],
 };

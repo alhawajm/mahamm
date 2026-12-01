@@ -96,6 +96,9 @@ jobs:
       - name: Verify local test sign-in and session revocation
         run: pnpm e2e:auth
 
+      - name: Verify private attachment upload and download
+        run: pnpm e2e:attachments
+
       - name: Verify bilingual UI kit and preview
         run: pnpm e2e:gallery
 

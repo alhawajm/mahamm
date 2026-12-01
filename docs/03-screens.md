@@ -105,7 +105,7 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
   - Blocked banner (if blocked): reason, since when, who can unblock, Unblock button.
   - Checklist: add item inline, drag to reorder, progress bar.
   - Description: simple rich text (bold, italic, lists, links). Markdown shortcuts.
-  - Attachments (Phase 2): drop zone, thumbnails for images, file chips otherwise.
+  - **Attachments (P2-08):** choose files or drop them in Task Detail. Each file can be up to 25 MB. Supported images show a small preview. Select the filename to download the original. The uploader or a person who can edit the task can remove it from its menu (D-101).
   - **Activity** timeline merged with comments: comments are prominent; system events (status changes, date changes, decisions) are small muted lines. Comment box at bottom with `@mention`.
 - **States:** Dropped → banner with reason and "Reopen". Done → banner "Completed Wed 28 Oct by Sara" + "Reopen".
 - **Permissions:** accepted shared tasks support comments from any active viewer. A private task supports comments from its owner. Pending and declined request discussion follows Inbox rules (D-71). Helpers are shown in the properties. A visible task's Duplicate action opens a fresh copy draft with its title, description and unchecked checklist. The person creating the copy chooses a due date (D-72).

@@ -70,6 +70,11 @@ async function main() {
       mail: args.length ? null : getMailRuntime(),
       push,
       pushSetupFailed,
+      attachmentStorage: args.length
+        ? null
+        : (
+            await import("../src/server/attachments/storage.ts")
+          ).readAttachmentStorage(),
     });
     console.log(JSON.stringify({ ...result, phoneDelivery: !!push }));
     if (

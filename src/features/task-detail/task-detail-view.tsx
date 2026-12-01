@@ -39,6 +39,7 @@ import {
 } from "../my-day/task-row";
 import { useShortcutPreference } from "../search/keyboard-preference";
 import { DetailActivity } from "./detail-activity";
+import { DetailAttachments } from "./detail-attachments";
 import { DetailChecklist } from "./detail-checklist";
 import {
   DetailConfirmation,
@@ -427,6 +428,7 @@ export function TaskDetailView({
   const editingDescription = editing === "description";
   const hasDescription =
     task.description || permissions.edit || editingDescription;
+  const acceptsAttachments = task.acceptance === "ACCEPTED";
   const heading = (
     <h1 id={titleId} className={editingTitle ? "sr-only" : styles.title}>
       <bdi dir="auto">{task.title}</bdi>
@@ -672,6 +674,16 @@ export function TaskDetailView({
             task.description && <DetailMarkdown text={task.description} />
           )}
         </section>
+      )}
+
+      {acceptsAttachments && (
+        <DetailAttachments
+          key={task.id}
+          actorId={detail.actor.id}
+          taskId={task.id}
+          online={online}
+          disabled={disabled}
+        />
       )}
 
       <DetailActivity
