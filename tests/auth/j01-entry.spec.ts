@@ -748,6 +748,25 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
           ).toBeVisible();
           continue;
         }
+        if (key === "review") {
+          const review = page.getByRole("region", {
+            name: messages.WeeklyReview.title,
+            exact: true,
+          });
+          await expect(
+            review.getByRole("heading", {
+              name: messages.WeeklyReview.sections.done,
+              exact: true,
+            }),
+          ).toBeVisible();
+          await expect(
+            review.getByRole("link", {
+              name: messages.WeeklyReview.present,
+              exact: true,
+            }),
+          ).toBeVisible();
+          continue;
+        }
         if (key === "settings") {
           await expectSettings(page, messages);
           continue;
