@@ -487,6 +487,22 @@ test("a transient refresh preserves the review and revoked access clears it", as
     ).toBeFocused();
     await expect(event).toBeVisible();
 
+    transientFailure = true;
+    await page.clock.fastForward(5 * 60_000);
+    const refreshError = region.getByText(copy.refreshUnavailable, {
+      exact: true,
+    });
+    await expect(refreshError).toBeVisible();
+    await retry.focus();
+    await expect(retry).toBeFocused();
+    transientFailure = false;
+    await page.clock.fastForward(5 * 60_000);
+    await expect(refreshError).toHaveCount(0);
+    await expect(
+      region.getByRole("link", { name: copy.exitPresentation }),
+    ).toBeFocused();
+    await expect(comingUp).toBeVisible();
+
     await database.user.update({
       where: { id: mohamed },
       data: { active: false },

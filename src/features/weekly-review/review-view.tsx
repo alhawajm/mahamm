@@ -4,7 +4,7 @@ import { CircleCheck, Maximize2, Minimize2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useRef, useTransition, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useRef, useTransition, type ReactNode } from "react";
 import { Button } from "../../components/ui/controls";
 import type { Role } from "../../generated/prisma/client";
 import {
@@ -74,22 +74,22 @@ export function WeeklyReviewView({
   const presentationLink = useRef<HTMLAnchorElement>(null);
   const refreshing = query.isFetching || checkingSession;
 
-  function retry(event: MouseEvent<HTMLButtonElement>) {
+  const preserveRetryFocus = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    return () => {
+      if (document.activeElement !== button) return;
+      // Wait for the notice to leave the DOM and honor any focus moved in the same update.
+      queueMicrotask(() => {
+        if (!button.isConnected && document.activeElement === document.body)
+          presentationLink.current?.focus();
+      });
+    };
+  }, []);
+
+  function retry() {
     if (refreshing || !online) return;
-    const button = event.currentTarget;
-    const startedFocused = document.activeElement === button;
-    void query.refetch().then((result) => {
-      if (!result.isSuccess) return;
-      if (result.data === null) {
-        refreshSession(() => router.refresh());
-        return;
-      }
-      if (
-        startedFocused &&
-        (document.activeElement === button ||
-          (!button.isConnected && document.activeElement === document.body))
-      )
-        presentationLink.current?.focus({ preventScroll: true });
+    void query.refetch().then(({ isSuccess, data }) => {
+      if (isSuccess && data === null) refreshSession(() => router.refresh());
     });
   }
 
@@ -100,6 +100,7 @@ export function WeeklyReviewView({
         <Button
           aria-disabled={refreshing || !online || undefined}
           onClick={retry}
+          ref={preserveRetryFocus}
         >
           {t(refreshing ? "loading" : "retry")}
         </Button>

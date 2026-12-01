@@ -115,6 +115,7 @@ Every product or technical decision that shapes the build. When something change
 | D-96 | 2026-11-29 | **Queue Capture on the device and sync the original task under the same account.** | An immutable receipt makes retries safe even after a lost response or deletion. The original capture instant and deadline stay with the task submission. Lifecycle times continue to use the server clock. Saved choices that have become invalid return to the existing composer for review. | Active |
 | D-97 | 2026-11-29 | **Keep personal workspace feedback and detail navigation separate from the projected Weekly Review.** | The presentation shows shared work and plain task and event titles. Capture continues in the background. Capture messages and Undo are confined to the workspace, and opening a device notification uses a workspace window. Coming up lists the week's shared tasks in alphabetical order by owner. | Active |
 | D-98 | 2026-12-01 | **Bind Weekly Review refreshes to the signed-in account.** | The cache key includes the account, role and view. Reconnecting replaces any pending read. A temporary refresh failure keeps the visible review and offers a retry. An authorization failure clears the review content. | Active |
+| D-99 | 2026-12-01 | **Keep keyboard focus in Weekly Review after recovery.** | When the focused Retry button disappears, focus moves to the Present or Exit presentation link. Existing focus elsewhere stays in place. | Active |
 
 ## Open questions (current defaults in brackets)
 
