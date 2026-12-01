@@ -44,7 +44,14 @@ export async function runFailureSummary(
           { ok: false, finishedAt: null, startedAt: period },
           { job: "deliverHeldPush", ok: null, startedAt: period },
           {
-            job: { in: ["digest", ...morningReminderJobs, weeklyRolloverJob] },
+            job: {
+              in: [
+                "digest",
+                ...morningReminderJobs,
+                weeklyRolloverJob,
+                "recurrence",
+              ],
+            },
             ok: true,
             startedAt: period,
             details: { path: ["recoveredFromFailure"], equals: true },
