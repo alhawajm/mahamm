@@ -176,12 +176,12 @@ Decisions available everywhere: **New date** · **Hand over** · **Split** (crea
 Screen sequence (one per section, big type, arrow keys or swipe to advance):
 
 1. **Done last week** — count + list grouped by person. Starts on a positive note.
-2. **Needs a decision** — rolled-over and overdue tasks, oldest first. Each row has inline buttons: New date · Hand over · Drop. Decisions recorded instantly with "decided in review" in the activity log.
-3. **Blocked** — what's stuck and who can unblock it. Unblocker assigned on the spot.
+2. **Needs a decision** — open shared tasks that are overdue or have rolled over, oldest due date first. Each row offers the actions the person can take: New date · Hand over · Drop. Mahamm records saved decisions in the task history.
+3. **Blocked** — what's stuck and who's helping. The task owner or management can add a helper on the spot. The current owner and the blocked reason stay on the task.
 4. **Coming up** — events in the next 30 days with a progress bar; tasks due this week per person.
-5. **Load check** — tasks due this week per person (bars). Spot overload before it happens.
+5. **Load check** — the total number of open shared tasks due this week. In the workspace, each person can see their own count and management can see the team's named counts. Use this to talk about who could use a hand.
 
-Exit: "Review complete" saved with date; weekly summary email for management is sent after the review (or automatically Sunday 12:00 if no review was run).
+Management can finish the review. Mahamm saves the date for everyone and keeps the review available all week. The weekly summary email follows in P3-04.
 
 ---
 

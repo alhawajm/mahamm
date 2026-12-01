@@ -12,6 +12,10 @@ const text = z.string().refine((value) => !value.includes("\u0000"));
 const reason = text.trim().min(1);
 const comment = text.refine((value) => value.trim().length > 0);
 
+export const taskDropInputSchema = z
+  .object({ action: z.literal("DROP"), reason })
+  .strict();
+
 export const taskStatusInputSchema = z.discriminatedUnion("action", [
   z
     .object({
@@ -29,7 +33,7 @@ export const taskStatusInputSchema = z.discriminatedUnion("action", [
     .strict(),
   z.object({ action: z.literal("APPROVE") }).strict(),
   z.object({ action: z.literal("RETURN"), comment }).strict(),
-  z.object({ action: z.literal("DROP"), reason }).strict(),
+  taskDropInputSchema,
   z.object({ action: z.literal("REOPEN") }).strict(),
 ]);
 export const taskBlockInputSchema = z.discriminatedUnion("action", [

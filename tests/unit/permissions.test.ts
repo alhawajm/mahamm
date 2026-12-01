@@ -406,6 +406,11 @@ const matrix: readonly PermissionCase[] = [
     allowed: management,
   },
   {
+    name: "finish a weekly review",
+    action: "review.finish",
+    allowed: management,
+  },
+  {
     name: "edit templates",
     action: "template.edit",
     allowed: ["MANAGER", "ADMIN"],

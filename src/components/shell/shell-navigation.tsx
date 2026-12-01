@@ -77,11 +77,13 @@ export function ShellNavigation({
   inboxCount,
   pinnedProjects,
   accountMenu,
+  reviewToday = false,
 }: {
   user: ShellUser;
   inboxCount: number;
   pinnedProjects: readonly PinnedProject[];
   accountMenu: ReactNode;
+  reviewToday?: boolean;
 }) {
   const t = useTranslations("Shell");
   const app = useTranslations("App");
@@ -122,12 +124,20 @@ export function ShellNavigation({
   ];
 
   function badge(key: NavigationItem["key"]) {
+    if (key === "review" && reviewToday) {
+      return (
+        <span className={`${styles.badge} ${styles.reviewBadge}`}>
+          {t("todayBadge")}
+        </span>
+      );
+    }
     return key === "inbox" && inboxCount > 0 ? (
       <bdi className={styles.badge}>{number.format(inboxCount)}</bdi>
     ) : null;
   }
 
   function navigationName(key: NavigationItem["key"], badgeFirst = false) {
+    if (key === "review" && reviewToday) return t("reviewToday");
     if (key !== "inbox" || inboxCount <= 0) return t(key);
     return t(badgeFirst ? "inboxBadgeFirst" : "inboxBadgeLast", {
       count: inboxCount,
@@ -143,6 +153,7 @@ export function ShellNavigation({
         href={item.href}
         className={styles.navLink}
         data-active={active || undefined}
+        data-review-today={(item.key === "review" && reviewToday) || undefined}
         aria-current={
           (item.key === "projects" ? pathname === item.href : active)
             ? "page"
@@ -178,7 +189,15 @@ export function ShellNavigation({
             return (
               <div key={item.key}>
                 <div className={styles.projectRow}>
-                  <ShellHint label={t(item.key)}>{link(item)}</ShellHint>
+                  <ShellHint
+                    label={
+                      item.key === "review" && reviewToday
+                        ? t("reviewToday")
+                        : t(item.key)
+                    }
+                  >
+                    {link(item)}
+                  </ShellHint>
                   {showPins && (
                     <Button
                       variant="ghost"

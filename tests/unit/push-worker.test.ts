@@ -504,6 +504,29 @@ describe("safe notification navigation", () => {
     expect(harness.openWindow).not.toHaveBeenCalled();
   });
 
+  test("prefers a personal workspace tab when the TV presentation is focused", async () => {
+    const harness = worker();
+    const presentation = windowClient("/review/present", true);
+    const workspace = windowClient("/my-tasks");
+    harness.matchAll.mockResolvedValue([presentation, workspace]);
+    await harness.click({ href: "/tasks/task-1", recipientId });
+    expect(presentation.navigate).not.toHaveBeenCalled();
+    expect(presentation.focus).not.toHaveBeenCalled();
+    expect(workspace.navigate).toHaveBeenCalledWith(`${origin}/tasks/task-1`);
+    expect(workspace.focus).toHaveBeenCalledOnce();
+    expect(harness.openWindow).not.toHaveBeenCalled();
+  });
+
+  test("opens a separate window when only the TV presentation is open", async () => {
+    const harness = worker();
+    const presentation = windowClient("/review/present/?from=meeting", true);
+    harness.matchAll.mockResolvedValue([presentation]);
+    await harness.click({ href: "/tasks/task-1", recipientId });
+    expect(presentation.navigate).not.toHaveBeenCalled();
+    expect(presentation.focus).not.toHaveBeenCalled();
+    expect(harness.openWindow).toHaveBeenCalledWith(`${origin}/tasks/task-1`);
+  });
+
   test("a missing/disappeared tab or failed client lookup falls back to a new window", async () => {
     const harness = worker();
     const client = windowClient();

@@ -180,7 +180,7 @@ export function CaptureProvider({
   children: ReactNode;
 }) {
   const client = useQueryClient();
-  const toast = useToast();
+  const toast = useToast("capture");
   const t = useTranslations("Capture");
   const locale = useLocale() === "ar" ? "ar" : "en";
   const online = useSyncExternalStore(

@@ -11,6 +11,7 @@ export default defineConfig({
     "**/j04-plan-my-day.spec.ts",
     "**/j05-my-day.spec.ts",
     "**/j06-review.spec.ts",
+    "**/j08-weekly-review.spec.ts",
     "**/j-my-tasks.spec.ts",
   ],
   fullyParallel: true,

@@ -13,7 +13,7 @@ import {
 
 export function useCaptureQueue(actorId: string, refresh: () => Promise<void>) {
   const t = useTranslations("Capture");
-  const toast = useToast();
+  const toast = useToast("capture");
   const [entries, setEntries] = useState<OfflineCapture[]>([]);
   const refreshRef = useRef(refresh);
   const reloadRef = useRef<() => Promise<void>>(async () => undefined);

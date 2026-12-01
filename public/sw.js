@@ -200,7 +200,9 @@ async function openTarget(target) {
     try {
       const url = new URL(client.url);
       return (
-        url.origin === self.location.origin && !url.pathname.startsWith("/api/")
+        url.origin === self.location.origin &&
+        !url.pathname.startsWith("/api/") &&
+        url.pathname.replace(/\/+$/u, "") !== "/review/present"
       );
     } catch {
       return false;

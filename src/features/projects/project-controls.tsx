@@ -30,7 +30,12 @@ export function ProjectProgress({
   project,
   detail = false,
 }: {
-  project: ProjectDto;
+  project: {
+    metrics: Pick<
+      ProjectDto["metrics"],
+      "done" | "total" | "inProgress" | "inReview" | "progress"
+    >;
+  };
   detail?: boolean;
 }) {
   const t = useTranslations("Projects");
