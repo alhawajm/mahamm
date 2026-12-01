@@ -344,11 +344,17 @@ test("refreshes on reconnect and every five minutes without losing the section",
   const reviewId = `j08-review-${randomUUID()}`;
   const reconnected = "2026-10-28T07:01:00.000Z";
   const refreshed = "2026-10-28T07:06:00.000Z";
+  const staleReadStarted = Promise.withResolvers<void>();
+  const releaseStaleRead = Promise.withResolvers<void>();
   try {
     await signInTaskPersona(context.request, "mohamed");
     const page = await context.newPage();
     await page.clock.install({ time: new Date(SEED_REFERENCE_ISO) });
+    const initialRead = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === "/api/review",
+    );
     await page.goto("/review/present");
+    expect((await initialRead).status()).toBe(200);
     const region = page.getByRole("region", { name: copy.title, exact: true });
     const next = region.getByRole("button", { name: copy.next, exact: true });
     for (let i = 0; i < 3; i++) await next.press("Enter");
@@ -361,11 +367,33 @@ test("refreshes on reconnect and every five minutes without losing the section",
     await expect(comingUp).toBeVisible();
     await expect(updateTime(SEED_REFERENCE_ISO)).toBeVisible();
 
+    await page.route("**/api/review", async (route) => {
+      if (
+        (await route.request().headerValue("x-mahamm-test-now")) !==
+        SEED_REFERENCE_ISO
+      ) {
+        await route.continue();
+        return;
+      }
+      staleReadStarted.resolve();
+      await releaseStaleRead.promise;
+      // The reconnect fetch may already have aborted this request.
+      await route.abort().catch(() => undefined);
+    });
+    await page.clock.fastForward(5 * 60_000);
+    await staleReadStarted.promise;
     await context.setOffline(true);
     const offline = page.getByText(copy.offline, { exact: true });
     await expect(offline).toBeVisible();
     await context.setExtraHTTPHeaders({ "x-mahamm-test-now": reconnected });
+    const freshAfterReconnect = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/review" &&
+        response.request().headers()["x-mahamm-test-now"] === reconnected,
+    );
     await context.setOffline(false);
+    expect((await freshAfterReconnect).status()).toBe(200);
+    releaseStaleRead.resolve();
     await expect(offline).toHaveCount(0);
     await expect(updateTime(reconnected)).toBeVisible();
     await expect(comingUp).toBeVisible();
@@ -390,7 +418,96 @@ test("refreshes on reconnect and every five minutes without losing the section",
       copy.reviewCompleted.replace("{date}", "Oct 28, 2026"),
     );
   } finally {
-    await context.close();
-    await database.weeklyReview.deleteMany({ where: { id: reviewId } });
+    releaseStaleRead.resolve();
+    try {
+      await context.close();
+    } finally {
+      await database.weeklyReview.deleteMany({ where: { id: reviewId } });
+    }
+  }
+});
+
+test("a transient refresh preserves the review and revoked access clears it", async ({
+  browser,
+  baseURL,
+}) => {
+  const copy = en.WeeklyReview;
+  const { active } = await database.user.findUniqueOrThrow({
+    where: { id: mohamed },
+    select: { active: true },
+  });
+  await database.user.update({
+    where: { id: mohamed },
+    data: { locale: "en" },
+  });
+  const context = await browser.newContext({
+    baseURL,
+    extraHTTPHeaders: { "x-mahamm-test-now": SEED_REFERENCE_ISO },
+  });
+  try {
+    await signInTaskPersona(context.request, "mohamed");
+    const page = await context.newPage();
+    await page.clock.install({ time: new Date(SEED_REFERENCE_ISO) });
+    let transientFailure = false;
+    await page.route("**/api/review", (route) =>
+      transientFailure ? route.fulfill({ status: 503 }) : route.continue(),
+    );
+    const firstRead = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === "/api/review",
+    );
+    await page.goto("/review/present");
+    expect((await firstRead).status()).toBe(200);
+
+    const region = page.getByRole("region", { name: copy.title, exact: true });
+    const next = region.getByRole("button", { name: copy.next, exact: true });
+    for (let i = 0; i < 3; i++) await next.press("Enter");
+    const comingUp = region.getByRole("heading", {
+      name: copy.sections.comingUp,
+      exact: true,
+    });
+    const event = region.getByText(eventName, { exact: true });
+    await expect(comingUp).toBeVisible();
+    await expect(event).toBeVisible();
+
+    transientFailure = true;
+    await page.clock.fastForward(5 * 60_000);
+    await expect(
+      region.getByText(copy.refreshUnavailable, { exact: true }),
+    ).toBeVisible();
+    await expect(comingUp).toBeVisible();
+    await expect(event).toBeVisible();
+    await expect(next).toBeFocused();
+
+    transientFailure = false;
+    const retry = region.getByRole("button", { name: copy.retry, exact: true });
+    await retry.press("Enter");
+    await expect(retry).toHaveCount(0);
+    await expect(
+      region.getByRole("link", { name: copy.exitPresentation }),
+    ).toBeFocused();
+    await expect(event).toBeVisible();
+
+    await database.user.update({
+      where: { id: mohamed },
+      data: { active: false },
+    });
+    await page.clock.fastForward(5 * 60_000);
+    await expect(
+      region.getByText(en.TaskErrors.unauthenticated, { exact: true }),
+    ).toBeVisible();
+    await expect(event).toHaveCount(0);
+    await expect(region.getByText(blockedTitle, { exact: true })).toHaveCount(
+      0,
+    );
+    await expect(
+      region.locator(`time[datetime="${SEED_REFERENCE_ISO}"]`),
+    ).toHaveCount(0);
+    await expect(comingUp).toBeVisible();
+  } finally {
+    try {
+      await context.close();
+    } finally {
+      await database.user.update({ where: { id: mohamed }, data: { active } });
+    }
   }
 });

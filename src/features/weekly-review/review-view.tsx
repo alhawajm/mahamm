@@ -2,24 +2,26 @@
 
 import { CircleCheck, Maximize2, Minimize2 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useEffect, useTransition, type ReactNode } from "react";
+import { useRef, useTransition, type MouseEvent, type ReactNode } from "react";
 import { Button } from "../../components/ui/controls";
+import type { Role } from "../../generated/prisma/client";
 import {
   BUSINESS_TZ,
   calendarDateToStorage,
   todayInBusinessTz,
 } from "../../lib/time";
-import type { readWeeklyReview } from "../../server/services/weekly-review";
+import type { WeeklyReviewData } from "../../lib/weekly-review";
+import { useCaptureControls } from "../capture/provider";
 import { ProjectProgress, usePersonName } from "../projects/project-controls";
+import { useWeeklyReview } from "./data";
 import {
   ReviewPresentation,
   type WeeklyReviewStep,
 } from "./review-presentation";
 import styles from "./review-view.module.css";
 
-type WeeklyReviewData = Awaited<ReturnType<typeof readWeeklyReview>>;
 type ReviewTask = Pick<
   WeeklyReviewData["completed"][number],
   "id" | "owner" | "title"
@@ -44,32 +46,66 @@ function ReviewTitle({
 }
 
 export function WeeklyReviewView({
-  data,
+  actorId,
+  actorRole,
+  initialData,
   presenting = false,
 }: {
-  data?: WeeklyReviewData;
+  actorId: string;
+  actorRole: Role;
+  initialData?: WeeklyReviewData;
   presenting?: boolean;
 }) {
   const t = useTranslations("WeeklyReview");
+  const errors = useTranslations("TaskErrors");
   const locale = useLocale();
   const formatter = useFormatter();
   const name = usePersonName();
   const router = useRouter();
-  const pathname = usePathname();
-  const [refreshing, startRefresh] = useTransition();
+  const { online } = useCaptureControls();
+  const query = useWeeklyReview({
+    actorId,
+    actorRole,
+    presenting,
+    initialData,
+  });
+  const data = query.data;
+  const [checkingSession, refreshSession] = useTransition();
+  const presentationLink = useRef<HTMLAnchorElement>(null);
+  const refreshing = query.isFetching || checkingSession;
 
-  useEffect(() => {
-    if (pathname !== "/review" && pathname !== "/review/present") return;
-    const refresh = () => {
-      if (!document.hidden && navigator.onLine) router.refresh();
-    };
-    const interval = window.setInterval(refresh, 5 * 60_000);
-    window.addEventListener("online", refresh);
-    return () => {
-      window.clearInterval(interval);
-      window.removeEventListener("online", refresh);
-    };
-  }, [pathname, router]);
+  function retry(event: MouseEvent<HTMLButtonElement>) {
+    if (refreshing || !online) return;
+    const button = event.currentTarget;
+    const startedFocused = document.activeElement === button;
+    void query.refetch().then((result) => {
+      if (!result.isSuccess) return;
+      if (result.data === null) {
+        refreshSession(() => router.refresh());
+        return;
+      }
+      if (
+        startedFocused &&
+        (document.activeElement === button ||
+          (!button.isConnected && document.activeElement === document.body))
+      )
+        presentationLink.current?.focus({ preventScroll: true });
+    });
+  }
+
+  function readNotice(message: string) {
+    return (
+      <div aria-busy={refreshing || undefined} className={styles.error}>
+        <p role="alert">{message}</p>
+        <Button
+          aria-disabled={refreshing || !online || undefined}
+          onClick={retry}
+        >
+          {t(refreshing ? "loading" : "retry")}
+        </Button>
+      </div>
+    );
+  }
 
   const date = (day: string) =>
     formatter.dateTime(calendarDateToStorage(day), {
@@ -122,21 +158,10 @@ export function WeeklyReviewView({
   }
 
   function renderStep(step: WeeklyReviewStep) {
-    if (!data) {
-      return (
-        <div aria-busy={refreshing || undefined} className={styles.error}>
-          <p role="alert">{t("unavailable")}</p>
-          <Button
-            aria-disabled={refreshing || undefined}
-            onClick={() => {
-              if (!refreshing) startRefresh(() => router.refresh());
-            }}
-          >
-            {t(refreshing ? "loading" : "retry")}
-          </Button>
-        </div>
+    if (!data)
+      return readNotice(
+        data === null ? errors("unauthenticated") : t("unavailable"),
       );
-    }
 
     if (step === "done" && data.completed.length) {
       return (
@@ -246,6 +271,7 @@ export function WeeklyReviewView({
 
   return (
     <ReviewPresentation
+      isLoading={online && query.isLoading && !query.errorUpdatedAt}
       period={
         <div className={styles.presentationTools}>
           {data && (
@@ -265,7 +291,9 @@ export function WeeklyReviewView({
               </time>
             </div>
           )}
+          {data && query.isRefetchError && readNotice(t("refreshUnavailable"))}
           <Link
+            ref={presentationLink}
             className={styles.presentationLink}
             href={presenting ? "/review" : "/review/present"}
           >

@@ -853,6 +853,7 @@
     "exitPresentation": "الخروج من العرض",
     "completedTotal": "{count, plural, one {أُنجزت مهمة واحدة} two {أُنجزت مهمتان} few {أُنجزت {number} مهام} other {أُنجزت {number} مهمة}}",
     "unavailable": "تعذّر تحميل المراجعة الأسبوعية.",
+    "refreshUnavailable": "تعذّر تحديث المراجعة الأسبوعية.",
     "retry": "حاول مجددًا"
   },
   "Settings": {

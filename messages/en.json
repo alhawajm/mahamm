@@ -853,6 +853,7 @@
     "exitPresentation": "Exit presentation",
     "completedTotal": "{count, plural, one {{number} task completed} other {{number} tasks completed}}",
     "unavailable": "Couldn’t load the weekly review.",
+    "refreshUnavailable": "Couldn’t refresh the weekly review.",
     "retry": "Try again"
   },
   "Settings": {

@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { forbidden, redirect } from "next/navigation";
+import type { WeeklyReviewData } from "../../lib/weekly-review";
 import { requireCompletedEntry } from "../../server/entry-context";
 import { requestClock } from "../../server/request-clock";
 import { TaskError } from "../../server/services/task-transaction";
@@ -13,7 +14,7 @@ export async function WeeklyReviewPage({
 }) {
   const { actor } = await requireCompletedEntry();
   const { db } = await import("../../server/db");
-  let data: Awaited<ReturnType<typeof readWeeklyReview>> | undefined;
+  let data: WeeklyReviewData | undefined;
   try {
     data = await readWeeklyReview(db, actor, requestClock(await headers()));
   } catch (error) {
@@ -21,5 +22,12 @@ export async function WeeklyReviewPage({
       redirect("/sign-in");
     if (error instanceof TaskError && error.code === "FORBIDDEN") forbidden();
   }
-  return <WeeklyReviewView data={data} presenting={presenting} />;
+  return (
+    <WeeklyReviewView
+      actorId={actor.id}
+      actorRole={actor.role}
+      initialData={data}
+      presenting={presenting}
+    />
+  );
 }

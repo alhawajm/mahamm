@@ -110,11 +110,12 @@ P0-02 uses Prisma **7.10.1**, its matching `@prisma/adapter-pg` and generated `p
 ## 3. API design
 
 - REST-ish JSON route handlers under `/api`, each with a zod schema for input and output.
-- Examples: `GET /api/my-day`, `POST /api/tasks`, `PATCH /api/tasks/:id`, `POST /api/tasks/:id/status`, `POST /api/tasks/:id/block`, `GET /api/inbox`, `POST /api/tasks/:id/request`, `POST /api/plan`, `GET /api/team`, `GET /api/overview`, `GET /api/review/:weekStart`, `POST /api/review/:weekStart/decisions`, `POST /api/push/subscribe`, `GET /api/search?q=`, `GET /api/health`.
+- Examples: `GET /api/my-day`, `POST /api/tasks`, `PATCH /api/tasks/:id`, `POST /api/tasks/:id/status`, `POST /api/tasks/:id/block`, `GET /api/inbox`, `POST /api/tasks/:id/request`, `POST /api/plan`, `GET /api/team`, `GET /api/overview`, `GET /api/review`, `POST /api/review/:weekStart/decisions`, `POST /api/push/subscribe`, `GET /api/search?q=`, `GET /api/health`.
 - Inbox commands validate a strict action payload for Accept, Decline, Merge, Ask, Reply, Reassign, Take or Drop. The read endpoint returns only the current actor's views, authorized choices and personal workload.
 - Errors: `{ error: { code, messageKey } }` where `messageKey` is an i18n key; HTTP status codes used properly (400 validation, 403 permission, 404 hidden/not found; private tasks return 404 to non-owners, never 403, so their existence isn't revealed).
 - Mutations return the updated entity so the client cache can reconcile optimistic updates.
 - Server Components may read via services directly for first paint; client mutations go through the API + TanStack Query.
+- `GET /api/review` returns the authenticated account’s current Bahrain review projection with `no-store`. The client keys its cache by account, role and view. A transient failure retains the snapshot with a retry message. An authorization failure clears the displayed review data.
 
 ---
 

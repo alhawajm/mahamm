@@ -7,7 +7,10 @@ import {
   deadlineInstant,
   endOfWorkWeek,
 } from "../../lib/time";
-import { weeklyReviewPeriod } from "../../lib/weekly-review";
+import {
+  weeklyReviewPeriod,
+  type WeeklyReviewData,
+} from "../../lib/weekly-review";
 import { visibleTasksWhere, type Actor } from "../auth/permissions";
 import {
   taskActor,
@@ -84,7 +87,7 @@ export function readWeeklyReview(
   database: TaskDatabase,
   actor: Pick<Actor, "id"> | null | undefined,
   clock: Clock,
-) {
+): Promise<WeeklyReviewData> {
   const now = taskInstant(clock);
   const period = weeklyReviewPeriod(now);
   const previousWeekEnd = endOfWorkWeek(period.previousWeekStart);
