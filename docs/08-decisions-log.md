@@ -117,6 +117,7 @@ Every product or technical decision that shapes the build. When something change
 | D-98 | 2026-12-01 | **Bind Weekly Review refreshes to the signed-in account.** | The cache key includes the account, role and view. Reconnecting replaces any pending read. A temporary refresh failure keeps the visible review and offers a retry. An authorization failure clears the review content. | Active |
 | D-99 | 2026-12-01 | **Keep keyboard focus in Weekly Review after recovery.** | When the focused Retry button disappears, focus moves to the Present or Exit presentation link. Existing focus elsewhere stays in place. | Active |
 | D-100 | 2026-12-01 | **Use Weekly Review to make decisions together.** | The TV shows the team workload total. Personal counts in the workspace are visible to the person and management. Needs a decision includes any open shared task that is overdue or has rolled over. Assigning someone to unblock a task adds them as a helper. Management can finish the review. Everyone can follow the same meeting flow, with plain language and short actions. | Active |
+| D-101 | 2026-12-01 | **Let task viewers add files where they work together.** | Anyone who can open an accepted shared task can add files. The uploader or a person who may edit the task can remove a file. Private files follow the existing owner-only task rule. | Active |
 
 ## Open questions (current defaults in brackets)
 

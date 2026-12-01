@@ -15,6 +15,10 @@ export interface TaskResource {
   readonly reviewerId?: string | null;
 }
 
+interface AttachmentResource extends TaskResource {
+  readonly uploaderId: string;
+}
+
 export interface ProjectResource {
   readonly ownerId: string;
 }
@@ -41,6 +45,8 @@ export type Action =
   | "task.cancel"
   | "task.answerRequest"
   | "task.manageRequest"
+  | "attachment.add"
+  | "attachment.remove"
   | "project.read"
   | "project.create"
   | "project.edit"
@@ -58,7 +64,12 @@ export type Action =
   | "invitation.issue"
   | "admin.manage";
 
-type Resource = TaskResource | ProjectResource | UserTarget | WorkAccount;
+type Resource =
+  | TaskResource
+  | AttachmentResource
+  | ProjectResource
+  | UserTarget
+  | WorkAccount;
 type MaybeActor = Actor | null | undefined;
 
 const roles: ReadonlySet<Role> = new Set([
@@ -169,7 +180,15 @@ export function can(
       return true;
     case "task.read":
     case "task.comment":
+    case "attachment.add":
       return visibleTask(actor, resource);
+    case "attachment.remove":
+      return (
+        visibleTask(actor, resource) &&
+        "uploaderId" in resource &&
+        identifier(resource.uploaderId) &&
+        (resource.uploaderId === actor.id || can(actor, "task.edit", resource))
+      );
     case "task.edit":
     case "task.transition":
       return (

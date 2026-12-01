@@ -24,6 +24,15 @@ export default defineRailway(() => {
     alerts: { usage: { "80": {}, "95": {}, "100": {} } },
   });
   const storage = bucket("mahamm-backup-storage", { region: "ams" });
+  const attachments = bucket("mahamm-attachments-storage", { region: "ams" });
+  const attachmentStorage = {
+    STORAGE_ENDPOINT: "${{mahamm-attachments-storage.ENDPOINT}}",
+    STORAGE_REGION: "${{mahamm-attachments-storage.REGION}}",
+    STORAGE_ACCESS_KEY_ID: "${{mahamm-attachments-storage.ACCESS_KEY_ID}}",
+    STORAGE_SECRET_ACCESS_KEY:
+      "${{mahamm-attachments-storage.SECRET_ACCESS_KEY}}",
+    STORAGE_ATTACHMENT_BUCKET: "${{mahamm-attachments-storage.BUCKET}}",
+  };
   const database = service("Postgres", {
     source: image("postgres:16-bookworm", {
       autoUpdates: { type: "disabled" },
@@ -81,6 +90,7 @@ export default defineRailway(() => {
       AUTH_TEST_MODE: "0",
       AUTH_PERSONAL_INVITES: "1",
       AI_PROVIDER: "none",
+      ...attachmentStorage,
     },
   });
   const jobs = service("jobs", {
@@ -102,6 +112,7 @@ export default defineRailway(() => {
       VAPID_PUBLIC_KEY: web.env.VAPID_PUBLIC_KEY,
       VAPID_PRIVATE_KEY: web.env.VAPID_PRIVATE_KEY,
       VAPID_SUBJECT: web.env.VAPID_SUBJECT,
+      ...attachmentStorage,
     },
   });
   const backups = service("backups", {
@@ -128,6 +139,6 @@ export default defineRailway(() => {
   });
   return project("mahamm", {
     variables: { managed: true },
-    resources: [database, data, web, jobs, backups, storage],
+    resources: [database, data, web, jobs, backups, storage, attachments],
   });
 });

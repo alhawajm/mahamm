@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from "../../generated/prisma/client";
 import { fixedClock, type Clock } from "../../lib/clock";
+import type { AttachmentStorage } from "../attachments/storage";
 import type { MailRuntime } from "../notify/mail-runtime";
 import { taskInstant } from "../services/task-transaction";
 import { runDailyDigest } from "./daily-digest";
@@ -69,10 +70,12 @@ export async function runJobsTick(
   {
     push,
     mail,
+    attachmentStorage,
     pushSetupFailed = false,
   }: {
     push?: HeldPushTransport;
     mail?: MailRuntime | null;
+    attachmentStorage?: AttachmentStorage | null;
     pushSetupFailed?: boolean;
   } = {},
 ) {
@@ -130,6 +133,14 @@ export async function runJobsTick(
       deliverHeldPush(database, { ...day, transport: push }),
     ));
   if (heldPush?.unrecordedFailures) await noteFailure("deliverHeldPush");
+  const attachmentCleanup = attachmentStorage
+    ? await run("attachmentCleanup", async () => {
+        const { cleanupAttachmentObjects } =
+          await import("../services/attachments");
+        return cleanupAttachmentObjects(database, attachmentStorage, snapshot);
+      })
+    : null;
+  if (attachmentCleanup?.failed) await noteFailure("attachmentCleanup");
   const failureSummary = await run(failureSummaryJob, () =>
     runFailureSummary(database, snapshot),
   );
@@ -145,6 +156,7 @@ export async function runJobsTick(
     reminders,
     digest,
     heldPush,
+    ...(attachmentStorage && { attachmentCleanup }),
     failureSummary,
     failureEmail,
     failures,

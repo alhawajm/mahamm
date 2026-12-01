@@ -398,16 +398,39 @@ model JobRun {
 }
 
 model Attachment {
-  id         String   @id @default(cuid())
-  taskId     String
-  uploaderId String
-  fileName   String
-  mime       String
-  size       Int
-  storageKey String
-  createdAt  DateTime @default(now()) @db.Timestamptz(3)
-  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  uploader   User     @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
+  id           String   @id @default(cuid())
+  taskId       String
+  uploaderId   String
+  fileName     String
+  mime         String
+  size         Int
+  storageKey   String
+  hasThumbnail Boolean  @default(false)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  task         Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploader     User     @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
+
+  @@index([taskId, createdAt, id])
+  @@index([storageKey])
+}
+
+// IDs intentionally have no foreign keys so a replay cannot recreate removed work.
+model AttachmentUploadReceipt {
+  actorId      String
+  taskId       String
+  uploadId     String @db.Uuid
+  attachmentId String
+  fingerprint  String
+
+  @@id([actorId, taskId, uploadId])
+}
+
+model AttachmentCleanup {
+  storageKey String    @id
+  notBefore  DateTime  @db.Timestamptz(3)
+  claimedAt  DateTime? @db.Timestamptz(3)
+
+  @@index([notBefore])
 }
 
 model Recurrence {

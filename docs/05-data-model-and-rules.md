@@ -53,6 +53,7 @@ The P0-03 helper API takes validated calendar strings (`YYYY-MM-DD`, years 0001�
 | Personal stats of others | ❌ | ✅ | ✅ | ✅ |
 | Make decisions in Weekly Review on others' tasks | ❌ | ✅ | ✅ | ✅ |
 | Finish Weekly Review | ❌ | ✅ | ✅ | ✅ |
+| Add files to a visible accepted shared task | ✅ | ✅ | ✅ | ✅ |
 | Edit templates | ❌ | ✅ | ❌ | ✅ |
 | Change personal preferences | own only | own only | own only | own only |
 | Issue and cancel personal invitations | verified work account | verified work account | verified work account | verified work account |
@@ -211,9 +212,11 @@ model WeeklyReview { id String @id @default(cuid()); weekStart DateTime @unique 
 model JobRun { id String @id @default(cuid()); job String; runKey String @unique; startedAt DateTime @default(now()); finishedAt DateTime?; ok Boolean?; details Json? }
 
 // Phase 2
-model Attachment { id String @id @default(cuid()); taskId String; uploaderId String; fileName String; mime String; size Int; storageKey String; createdAt DateTime @default(now()) }
+model Attachment { id String @id @default(cuid()); taskId String; uploaderId String; fileName String; mime String; size Int; storageKey String; hasThumbnail Boolean @default(false); createdAt DateTime @default(now()) }
 model Recurrence { id String @id @default(cuid()); ownerId String; projectId String?; title String; checklist Json @default("[]"); weekdays Int[]; everyNWeeks Int @default(1); nextDate DateTime @db.Date; active Boolean @default(true) }
 ```
+
+P2-08 keeps upload receipts by actor, task, and request ID so retries cannot copy or restore a removed file. The attachment cleanup queue tracks provisional uploads and storage keys removed with an attachment or task.
 
 ### 3.1 Project service contract (P1-02, D-62/D-63)
 

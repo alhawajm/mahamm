@@ -1211,6 +1211,26 @@
     },
     "mentions": {
       "suggestions": "أشخاص للإشارة إليهم"
+    },
+    "attachments": {
+      "title": "المرفقات",
+      "add": "إضافة ملفات",
+      "drop": "أفلت الملفات هنا",
+      "limit": "حتى 25 ميغابايت لكل ملف",
+      "tooLarge": "الحد الأقصى لحجم كل ملف هو 25 ميغابايت.",
+      "loading": "جارٍ تحميل المرفقات",
+      "uploading": "جارٍ الرفع…",
+      "notUploaded": "تعذّر تأكيد رفع الملف",
+      "offline": "أعد الاتصال لإضافة الملفات أو تنزيلها.",
+      "couldNotLoad": "تعذّر تحميل المرفقات.",
+      "couldNotUpload": "تعذّر رفع {fileName}.",
+      "couldNotRemove": "تعذّرت إزالة الملف.",
+      "dismissUpload": "إخفاء محاولة رفع {fileName}",
+      "more": "خيارات {fileName}",
+      "download": "تنزيل {fileName}",
+      "remove": "إزالة الملف",
+      "removed": "تمت إزالة الملف.",
+      "retry": "حاول مجددًا"
     }
   },
   "Preferences": {
