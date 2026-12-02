@@ -372,7 +372,7 @@ for (const locale of ["en", "ar"] as const) {
     }
   });
 
-  test(`${locale}: reschedule overdue work from Overview`, async ({
+  test(`${locale}: reschedule, hand over and drop overdue work from Overview`, async ({
     browser,
   }) => {
     const phone = locale === "ar";
@@ -385,6 +385,11 @@ for (const locale of ["en", "ar"] as const) {
       ownerId,
       dueDate: calendarDateToStorage("2026-10-01"),
       isPrivate: false,
+    };
+    const handover = {
+      ...shared,
+      id: `${prefix}-handover`,
+      title: "Update the guest list · تحديث قائمة الضيوف",
     };
     const privateTask = {
       id: `${prefix}-private`,
@@ -413,7 +418,7 @@ for (const locale of ["en", "ar"] as const) {
         data: { locale, theme: phone ? "DARK" : "LIGHT" },
       });
       await database.task.createMany({
-        data: [shared, privateTask].map((item) => ({
+        data: [shared, handover, privateTask].map((item) => ({
           ...dates,
           ...item,
           creatorId: item.ownerId,
@@ -428,10 +433,52 @@ for (const locale of ["en", "ar"] as const) {
         name: copy.Overview.attention,
         exact: true,
       });
-      const row = overview.locator(`[data-overview-task="${shared.id}"]`);
+      const taskRow = (id: string) =>
+        overview.locator(`[data-overview-task="${id}"]`);
+      const row = taskRow(shared.id);
       const activate = (control: Locator) =>
         phone ? control.tap() : control.press("Enter");
       const attentionPath = "/api/overview/attention";
+      const decide = (target: Locator) =>
+        target.getByRole("button", {
+          name: copy.WeeklyReview.decide,
+          exact: true,
+        });
+      const actionButton = (dialog: Locator, name: string) =>
+        dialog.getByRole("button", { name, exact: true });
+
+      async function openDecision(
+        target: Locator,
+        action: "SCHEDULE" | "HAND_OVER" | "DROP",
+      ) {
+        await activate(decide(target));
+        await activate(
+          page.getByRole("menuitem", {
+            name: copy.WeeklyReview.actions[
+              action === "SCHEDULE" ? "NEW_DATE" : action
+            ],
+            exact: true,
+          }),
+        );
+        return page.getByRole("dialog", {
+          name: copy.MyDay.action[action],
+          exact: true,
+        });
+      }
+
+      async function submit(control: Locator) {
+        const [response] = await Promise.all([
+          page.waitForResponse(
+            (result) =>
+              result.request().method() === "POST" &&
+              new URL(result.url()).pathname === attentionPath,
+          ),
+          activate(control),
+        ]);
+        expect(response.status()).toBe(200);
+        return response.request().postDataJSON();
+      }
+
       const [loaded, navigation] = await Promise.all([
         page.waitForResponse(
           (response) =>
@@ -460,41 +507,14 @@ for (const locale of ["en", "ar"] as const) {
         overview.getByText(privateTask.title, { exact: true }),
       ).toHaveCount(0);
 
-      await activate(
-        row.getByRole("button", {
-          name: copy.WeeklyReview.decide,
-          exact: true,
-        }),
-      );
-      await activate(
-        page.getByRole("menuitem", {
-          name: copy.WeeklyReview.actions.NEW_DATE,
-          exact: true,
-        }),
-      );
-      const dialog = page.getByRole("dialog", {
-        name: copy.MyDay.action.SCHEDULE,
-        exact: true,
-      });
+      const dialog = await openDecision(row, "SCHEDULE");
       await activate(dialog.getByRole("button", { name: copy.MyDay.dueDate }));
       await activate(
         page.getByRole("button", { name: copy.Ui.date.tomorrow, exact: true }),
       );
-      const [saved] = await Promise.all([
-        page.waitForResponse(
-          (response) =>
-            response.request().method() === "POST" &&
-            new URL(response.url()).pathname === attentionPath,
-        ),
-        activate(
-          dialog.getByRole("button", {
-            name: copy.MyDay.dialogs.saveDate,
-            exact: true,
-          }),
-        ),
-      ]);
-      expect(saved.status()).toBe(200);
-      expect(saved.request().postDataJSON()).toMatchObject({
+      expect(
+        await submit(actionButton(dialog, copy.MyDay.dialogs.saveDate)),
+      ).toMatchObject({
         action: "NEW_DATE",
         taskId: shared.id,
         dueDate: newDueDate,
@@ -513,6 +533,68 @@ for (const locale of ["en", "ar"] as const) {
         dueDate: calendarDateToStorage(newDueDate),
         ownerId,
         status: "TODO",
+      });
+
+      const remaining = taskRow(handover.id);
+      const recipient = phone ? "سارة" : "Sara";
+      const newOwnerId = SEED_IDS.users.sara;
+      const handoverDialog = await openDecision(remaining, "HAND_OVER");
+      await activate(
+        handoverDialog.getByRole("combobox", {
+          name: copy.MyDay.dialogs.newOwner,
+          exact: true,
+        }),
+      );
+      await activate(
+        page.getByRole("option", { name: recipient, exact: true }),
+      );
+      expect(
+        await submit(actionButton(handoverDialog, copy.MyDay.action.HAND_OVER)),
+      ).toMatchObject({
+        action: "HAND_OVER",
+        taskId: handover.id,
+        ownerId: newOwnerId,
+      });
+      await expect(handoverDialog).toHaveCount(0);
+      await expect(
+        remaining.getByText(recipient, { exact: true }),
+      ).toBeVisible();
+      await expect(decide(remaining)).toBeFocused();
+
+      const dropDialog = await openDecision(remaining, "DROP");
+      const drop = actionButton(dropDialog, copy.MyDay.action.DROP);
+      const reason = phone
+        ? "لم نعد بحاجة إلى القائمة."
+        : "The list is no longer needed.";
+      await expect(drop).toBeDisabled();
+      await dropDialog
+        .getByRole("textbox", { name: copy.MyDay.dialogs.reason })
+        .fill(reason);
+      expect(await submit(drop)).toMatchObject({
+        action: "DROP",
+        taskId: handover.id,
+        reason,
+      });
+      await expect(dropDialog).toHaveCount(0);
+      await expect(remaining).toHaveCount(0);
+      await expect(
+        overview.getByRole("heading", { name: copy.Overview.attention }),
+      ).toBeFocused();
+      await expect(
+        database.task.findUniqueOrThrow({
+          where: { id: handover.id },
+          select: {
+            ownerId: true,
+            dueDate: true,
+            status: true,
+            dropReason: true,
+          },
+        }),
+      ).resolves.toEqual({
+        ownerId: newOwnerId,
+        dueDate: handover.dueDate,
+        status: "DROPPED",
+        dropReason: reason,
       });
     } finally {
       try {
