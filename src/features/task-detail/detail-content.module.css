@@ -136,6 +136,15 @@
   font-weight: var(--weight-regular);
 }
 
+.activityLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-min);
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
 .comment {
   min-inline-size: 0;
   padding: var(--space-3) var(--space-4);

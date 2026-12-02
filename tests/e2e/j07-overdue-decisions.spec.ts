@@ -183,6 +183,261 @@ test("Overview preserves a newer deadline when an open draft becomes stale", asy
 });
 
 for (const locale of ["en", "ar"] as const) {
+  test(`${locale}: split overdue tasks from My Day, Review and Overview`, async ({
+    browser,
+  }) => {
+    test.slow();
+    const phone = locale === "ar";
+    const copy = phone ? ar : en;
+    const actorId = SEED_IDS.users.mohamed;
+    const prefix = `j07-split-${randomUUID()}`;
+    const sources = [
+      {
+        id: `${prefix}-day`,
+        title: "Prepare the event · جهّز الفعالية",
+        followUp: `${prefix} · Confirm the venue`,
+        isPrivate: true,
+      },
+      {
+        id: `${prefix}-review`,
+        title: "Arrange catering · رتّب الضيافة",
+        followUp: `${prefix} · اطلب عرض سعر`,
+        isPrivate: false,
+      },
+      {
+        id: `${prefix}-overview`,
+        title: "Finish the launch plan · أكمل خطة الإطلاق",
+        followUp: `${prefix} · Confirm the launch date`,
+        isPrivate: false,
+      },
+    ] as const;
+    const [day, review, overview] = sources;
+    const newDueDate = "2026-10-29";
+    const fixtureTasks = {
+      OR: [
+        { id: { in: sources.map(({ id }) => id) } },
+        { title: { in: sources.map(({ followUp }) => followUp) } },
+      ],
+    };
+    const originalPreferences = await database.user.findUniqueOrThrow({
+      where: { id: actorId },
+      select: { locale: true, theme: true, updatedAt: true },
+    });
+    const context = await browser.newContext({
+      baseURL: fixtureOrigin,
+      viewport: phone
+        ? { width: 375, height: 844 }
+        : { width: 1440, height: 1000 },
+      hasTouch: phone,
+      isMobile: phone,
+      extraHTTPHeaders: { "x-mahamm-test-now": SEED_REFERENCE_ISO },
+    });
+    try {
+      await database.user.update({
+        where: { id: actorId },
+        data: { locale, theme: phone ? "DARK" : "LIGHT" },
+      });
+      await database.task.createMany({
+        data: sources.map(({ id, title, isPrivate }) => ({
+          ...dates,
+          id,
+          title,
+          isPrivate,
+          dueDate: calendarDateToStorage("2026-09-24"),
+          ownerId: actorId,
+          creatorId: actorId,
+          requesterId: actorId,
+          acceptance: "ACCEPTED",
+          status: "TODO",
+          priority: "HIGH",
+        })),
+      });
+      await signInTaskPersona(context.request, "mohamed");
+      const page = await context.newPage();
+      const activate = (control: Locator) =>
+        phone ? control.tap() : control.press("Enter");
+      const button = (scope: Page | Locator, name: string) =>
+        scope.getByRole("button", { name, exact: true });
+      const menuItem = (name: string) =>
+        page.getByRole("menuitem", { name, exact: true });
+      const standalone = page.getByRole("dialog", {
+        name: copy.TaskSplit.dialog,
+      });
+      const waitApi = (method: "GET" | "POST", path: string) =>
+        page.waitForResponse(
+          (response) =>
+            response.request().method() === method &&
+            new URL(response.url()).pathname === path,
+        );
+
+      async function open(path: string, api: string) {
+        const [read, navigation] = await Promise.all([
+          waitApi("GET", api),
+          page.goto(path),
+        ]);
+        expect(read.status()).toBe(200);
+        expect(navigation?.status()).toBe(200);
+      }
+
+      async function fill(dialog: Locator, title: string) {
+        const input = dialog.getByRole("textbox", {
+          name: copy.TaskSplit.title,
+        });
+        const save = button(dialog, copy.TaskSplit.save);
+        await expect(input).toBeFocused();
+        await expect(save).toBeDisabled();
+        await input.fill(title);
+        await expect(save).toBeDisabled();
+        await activate(
+          dialog.getByRole("button", { name: copy.TaskSplit.dueDate }),
+        );
+        await activate(button(page, copy.Ui.date.tomorrow));
+        await expect(save).toBeEnabled();
+        return { input, save };
+      }
+
+      async function submit(api: string, save: Locator) {
+        const [response] = await Promise.all([
+          waitApi("POST", api),
+          activate(save),
+        ]);
+        return response;
+      }
+
+      await open("/", "/api/my-day");
+      const dayRow = page.locator(
+        `section[aria-labelledby="my-day-overdue-heading"] [data-task-id="${day.id}"]`,
+      );
+      await activate(button(dayRow, copy.MyDay.more));
+      await activate(menuItem(copy.MyDay.action.SPLIT));
+      const dayDraft = await fill(standalone, day.followUp);
+      const daySaved = await submit(
+        `/api/tasks/${day.id}/split`,
+        dayDraft.save,
+      );
+      expect(daySaved.status()).toBe(200);
+      await expect(standalone).toHaveCount(0);
+      await expect(dayRow).toHaveCount(0);
+
+      await open("/review", "/api/review");
+      const reviewRegion = page.getByRole("region", {
+        name: copy.WeeklyReview.title,
+      });
+      await activate(button(reviewRegion, copy.WeeklyReview.next));
+      const needsDecision = reviewRegion.getByRole("region", {
+        name: copy.WeeklyReview.sections.decisions,
+      });
+      const reviewRow = needsDecision
+        .getByRole("listitem")
+        .filter({ hasText: review.title });
+      await activate(button(reviewRow, copy.WeeklyReview.decide));
+      const reviewDialog = page.getByRole("dialog", {
+        name: copy.WeeklyReview.decide,
+      });
+      await activate(button(reviewDialog, copy.WeeklyReview.actions.SPLIT));
+      const reviewDraft = await fill(reviewDialog, review.followUp);
+      const reviewSaved = await submit("/api/review", reviewDraft.save);
+      expect(reviewSaved.status()).toBe(200);
+      await expect(reviewDialog).toHaveCount(0);
+      await expect(reviewRow).toHaveCount(0);
+      await expect(
+        needsDecision.getByRole("heading", { level: 2 }),
+      ).toBeFocused();
+
+      const overviewApi = "/api/overview/attention";
+      await open("/overview", overviewApi);
+      const overviewRow = page.locator(`[data-overview-task="${overview.id}"]`);
+      await activate(button(overviewRow, copy.WeeklyReview.decide));
+      await activate(menuItem(copy.WeeklyReview.actions.SPLIT));
+      const overviewDraft = await fill(standalone, overview.followUp);
+
+      let interruptReply = true;
+      await page.route(`**${overviewApi}`, async (route) => {
+        if (!interruptReply || route.request().method() !== "POST")
+          return route.continue();
+        interruptReply = false;
+        const completed = await route.fetch();
+        expect(completed.status()).toBe(200);
+        await route.fulfill({ status: 503 });
+      });
+      const interrupted = await submit(overviewApi, overviewDraft.save);
+      expect(interrupted.status()).toBe(503);
+      await expect(
+        page.getByText(copy.MyDay.couldNotSave, { exact: true }),
+      ).toBeVisible();
+      await expect(overviewDraft.input).toHaveValue(overview.followUp);
+      const overviewSaved = await submit(overviewApi, overviewDraft.save);
+      expect(overviewSaved.status()).toBe(200);
+      expect(overviewSaved.request().postDataJSON()).toEqual(
+        interrupted.request().postDataJSON(),
+      );
+      await expect(standalone).toHaveCount(0);
+      await expect(overviewRow).toHaveCount(0);
+      await expect(
+        page.getByRole("heading", { name: copy.Overview.attention }),
+      ).toBeFocused();
+
+      for (const source of sources) {
+        await expect(
+          database.task.findUniqueOrThrow({ where: { id: source.id } }),
+        ).resolves.toMatchObject({
+          status: "DROPPED",
+          dropReason: copy.TaskDetail.splitReason,
+        });
+        await expect(
+          database.task.findMany({ where: { title: source.followUp } }),
+        ).resolves.toMatchObject([
+          {
+            status: "TODO",
+            acceptance: "ACCEPTED",
+            dueDate: calendarDateToStorage(newDueDate),
+            isPrivate: source.isPrivate,
+            ownerId: actorId,
+            requesterId: actorId,
+            priority: "HIGH",
+          },
+        ]);
+      }
+
+      expect((await page.goto(`/tasks/${overview.id}`))?.status()).toBe(200);
+      const followUp = await database.task.findFirstOrThrow({
+        where: { title: overview.followUp },
+        select: { id: true },
+      });
+      const followUpPath = `/tasks/${followUp.id}`;
+      const followUpLink = page.getByRole("link", {
+        name: copy.TaskDetail.activity.openFollowUp,
+      });
+      await expect(followUpLink).toHaveAttribute("href", followUpPath);
+      await activate(followUpLink);
+      await expect(page).toHaveURL(`${fixtureOrigin}${followUpPath}`, {
+        timeout: 30_000,
+      });
+      await expect(
+        page.getByRole("heading", { name: overview.followUp, exact: true }),
+      ).toBeVisible({ timeout: 20_000 });
+    } finally {
+      try {
+        await context.close();
+      } finally {
+        const ids = (
+          await database.task.findMany({
+            where: fixtureTasks,
+            select: { id: true },
+          })
+        ).map(({ id }) => id);
+        await database.notification.deleteMany({
+          where: { taskId: { in: ids } },
+        });
+        await database.task.deleteMany({ where: { id: { in: ids } } });
+        await database.user.update({
+          where: { id: actorId },
+          data: originalPreferences,
+        });
+      }
+    }
+  });
+
   test(`${locale}: pause one task to start another, or start anyway`, async ({
     browser,
   }) => {

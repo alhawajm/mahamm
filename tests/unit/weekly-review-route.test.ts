@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { fixedClock } from "../../src/lib/clock";
+import { taskSplitCapabilityHeader } from "../../src/lib/task-split";
 import {
   weeklyReviewActorHeader,
   weeklyReviewModeHeader,
@@ -154,6 +155,28 @@ beforeEach(() => {
   dependencies.clock.mockReturnValue(clock);
 });
 afterEach(() => vi.unstubAllEnvs());
+
+test("only sends Split to clients that can display the decision", async () => {
+  dependencies.read.mockResolvedValue({
+    ...dto,
+    decisions: dto.decisions.map((task) => ({
+      ...task,
+      actions: ["NEW_DATE", "SPLIT"],
+    })),
+  });
+  const legacy = await GET(request());
+  const compatible = request();
+  compatible.headers.set(taskSplitCapabilityHeader, "1");
+  const updated = await GET(compatible);
+  expect(legacy.status).toBe(200);
+  expect(updated.status).toBe(200);
+  expect(await legacy.json()).toMatchObject({
+    decisions: [{ actions: ["NEW_DATE"] }],
+  });
+  expect(await updated.json()).toMatchObject({
+    decisions: [{ actions: ["NEW_DATE", "SPLIT"] }],
+  });
+});
 
 const origin = "https://mahamm.example.invalid";
 const finish = { action: "FINISH", weekStart: "2026-10-25" };

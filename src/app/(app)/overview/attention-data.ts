@@ -4,9 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MyDayApiError, taskApiError } from "../../../features/my-day/data";
 import { projectBoardKey } from "../../../features/project-board/cache";
 import { projectCacheKey } from "../../../features/projects/cache";
-import { detailKey } from "../../../features/task-detail/data";
+import { detailKey } from "../../../lib/task-detail-key";
 import { teamKey } from "../../../features/team/cache";
-import { weeklyReviewKey } from "../../../features/weekly-review/data";
+import { weeklyReviewKey } from "../../../lib/weekly-review-key";
 import { dayPlanKey } from "../../../lib/day-plan-key";
 import { myDayKey } from "../../../lib/my-day-key";
 import { overviewAttentionKey } from "../../../lib/overview-attention-key";
@@ -50,7 +50,8 @@ function optimisticDecision(
 ) {
   const task = data.tasks.find(({ id }) => id === decision.taskId);
   if (!task || task.revision !== decision.revision) return data;
-  if (decision.action === "DROP") return withoutTask(data, task.id);
+  if (decision.action === "DROP" || decision.action === "SPLIT")
+    return withoutTask(data, task.id);
   if (decision.action === "NEW_DATE") {
     if (
       deadlineInstant(decision.dueDate, task.dueTime) >=

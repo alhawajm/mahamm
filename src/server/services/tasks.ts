@@ -33,7 +33,7 @@ export {
   type TaskDatabase,
 } from "./task-transaction";
 
-async function references(
+export async function requireTaskReferences(
   transaction: Prisma.TransactionClient,
   input: Pick<TaskUpdateInput, "ownerId" | "requesterId" | "projectId">,
   previous?: Task,
@@ -160,7 +160,7 @@ export async function createTask(
     const dueDate = due ? calendarDateToStorage(due) : null;
     const dueTime = values.dueTime ?? null;
     requireDate({ acceptance, dueDate, dueTime });
-    await references(transaction, {
+    await requireTaskReferences(transaction, {
       ownerId,
       requesterId,
       projectId: values.projectId,
@@ -269,7 +269,7 @@ export async function applyTaskPatch(
       (patch.isPrivate && (patch.ownerId ?? task.ownerId) !== current.id))
   )
     throw new TaskError("FORBIDDEN");
-  await references(transaction, patch, task);
+  await requireTaskReferences(transaction, patch, task);
   const dueDate =
     patch.dueDate === undefined
       ? task.dueDate

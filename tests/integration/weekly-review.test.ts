@@ -199,8 +199,8 @@ test("lists rolled and overdue candidates by effective deadline with only author
   expect(
     owned(result.decisions).map(({ id, actions }) => [id, actions]),
   ).toEqual([
-    [oldest.id, ["NEW_DATE", "DROP"]],
-    [timed.id, ["NEW_DATE", "DROP"]],
+    [oldest.id, ["NEW_DATE", "SPLIT", "DROP"]],
+    [timed.id, ["NEW_DATE", "SPLIT", "DROP"]],
     [otherOwner.id, []],
     [rolled.id, ["NEW_DATE", "DROP"]],
   ]);
@@ -211,11 +211,12 @@ test("lists rolled and overdue candidates by effective deadline with only author
     true,
   );
   expect(presented.presenting).toBe(true);
-  expect(
-    owned(presented.decisions).every(
-      ({ actions }) => actions.join(",") === "NEW_DATE,HAND_OVER,DROP",
-    ),
-  ).toBe(true);
+  expect(owned(presented.decisions).map(({ actions }) => actions)).toEqual([
+    ["NEW_DATE", "HAND_OVER", "SPLIT", "DROP"],
+    ["NEW_DATE", "HAND_OVER", "SPLIT", "DROP"],
+    ["NEW_DATE", "HAND_OVER", "SPLIT", "DROP"],
+    ["NEW_DATE", "HAND_OVER", "DROP"],
+  ]);
   expect(owned(presented.decisions)[3]).toEqual({
     id: rolled.id,
     title: rolled.title,

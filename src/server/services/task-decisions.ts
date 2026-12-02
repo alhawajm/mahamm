@@ -1,44 +1,24 @@
-import { createHash } from "node:crypto";
 import type { Prisma, Task } from "../../generated/prisma/client";
+import {
+  isTaskOverdueForSplit,
+  type TaskSplitInput,
+} from "../../lib/task-split";
 import type { Actor } from "../auth/permissions";
 import { applyTaskStatus } from "./task-lifecycle";
+import { applyTaskSplit } from "./task-split";
+import { TaskError } from "./task-transaction";
 import { applyTaskPatch } from "./tasks";
+
+export {
+  taskDecisionFingerprint,
+  taskDecisionRevision,
+} from "./task-decision-version";
 
 type TaskDecision =
   | { action: "NEW_DATE"; dueDate: string }
   | { action: "HAND_OVER"; ownerId: string }
+  | ({ action: "SPLIT" } & TaskSplitInput)
   | { action: "DROP"; reason: string };
-
-type DecisionVersion = Pick<
-  Task,
-  | "updatedAt"
-  | "status"
-  | "acceptance"
-  | "ownerId"
-  | "isPrivate"
-  | "dueDate"
-  | "dueTime"
-  | "rolloverCount"
-  | "isBlocked"
->;
-
-export function taskDecisionFingerprint(value: unknown): string {
-  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
-}
-
-export function taskDecisionRevision(task: DecisionVersion): string {
-  return taskDecisionFingerprint([
-    task.updatedAt,
-    task.status,
-    task.acceptance,
-    task.ownerId,
-    task.isPrivate,
-    task.dueDate,
-    task.dueTime,
-    task.rolloverCount,
-    task.isBlocked,
-  ]);
-}
 
 /** Apply a decision after the calling surface validates its eligibility. */
 export function applyTaskDecision(
@@ -63,6 +43,16 @@ export function applyTaskDecision(
         actor,
         task,
         { ownerId: decision.ownerId },
+        now,
+      );
+    case "SPLIT":
+      if (!isTaskOverdueForSplit(task.dueDate, task.dueTime, now))
+        throw new TaskError("CONFLICT");
+      return applyTaskSplit(
+        transaction,
+        actor,
+        task,
+        { title: decision.title, dueDate: decision.dueDate },
         now,
       );
     case "DROP":

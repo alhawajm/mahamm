@@ -46,8 +46,15 @@ const TaskActionSheet = lazy(() =>
     default: TaskActionSheet,
   })),
 );
+const TaskSplitSheet = lazy(() =>
+  import("./task-split-fields").then(({ TaskSplitSheet }) => ({
+    default: TaskSplitSheet,
+  })),
+);
 
-type Panel = { kind: FormCommand | "WIP"; taskId: string };
+type Panel =
+  | { kind: FormCommand | "WIP"; taskId: string }
+  | { kind: "SPLIT"; taskId: string; taskTitle: string; revision: string };
 const firstWeekRows = 5;
 
 function WeekGlance({ day }: { day: MyDay }) {
@@ -156,8 +163,15 @@ export function MyDayScreen({
   const list = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const inFlight = useRef(false);
+  const splitAttempt = useRef<{
+    title: string;
+    dueDate: string;
+    id: string;
+  } | null>(null);
   const day = query.data;
   const activeTask = panel && day?.tasks.find(({ id }) => id === panel.taskId);
+  const splitPanel = panel?.kind === "SPLIT" ? panel : null;
+  const taskPanel = panel?.kind !== "SPLIT" ? panel : null;
   const disabled = !online || mutation.isPending;
 
   function restoreFocus() {
@@ -183,13 +197,14 @@ export function MyDayScreen({
     setPanel(null);
     restoreFocus();
   }
-  function openPanel(taskId: string, kind: Panel["kind"]) {
+  function openPanel(next: Panel) {
     if (inFlight.current) return;
     returnFocus.current =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    setPanel({ taskId, kind });
+    splitAttempt.current = null;
+    setPanel(next);
   }
 
   async function run(
@@ -229,8 +244,9 @@ export function MyDayScreen({
             : "couldNotSave";
       const accessLost =
         error instanceof MyDayApiError && [401, 404].includes(error.status);
-      if (fromPanel && !accessLost) return problem;
-      if (accessLost) setPanel(null);
+      const splitConflict = input.action === "SPLIT" && problem === "changed";
+      if (fromPanel && !accessLost && !splitConflict) return problem;
+      if (accessLost || splitConflict) setPanel(null);
       restoreFocus();
       toast({
         message: t(problem),
@@ -253,7 +269,16 @@ export function MyDayScreen({
   function handleAction(task: MyDayTask, action: TaskCommand) {
     if (disabled || inFlight.current || !taskCommands(task).includes(action))
       return;
-    if (requiresForm(action)) openPanel(task.id, action);
+    if (action === "SPLIT") {
+      if (task.splitRevision)
+        openPanel({
+          kind: action,
+          taskId: task.id,
+          taskTitle: task.title,
+          revision: task.splitRevision,
+        });
+    } else if (requiresForm(action))
+      openPanel({ kind: action, taskId: task.id });
     else if (action === "START")
       void run(task.id, { action, startAnyway: false });
     else void run(task.id, { action });
@@ -511,7 +536,50 @@ export function MyDayScreen({
         </div>
         <WeekGlance day={day} />
       </div>
-      {panel && activeTask && (
+      {splitPanel && activeTask && (
+        <Suspense
+          fallback={
+            <LoadingSheet
+              title={<bdi dir="auto">{splitPanel.taskTitle}</bdi>}
+              label={t("loadingAction")}
+              onClose={closePanel}
+            />
+          }
+        >
+          <TaskSplitSheet
+            key={splitPanel.taskId}
+            taskTitle={splitPanel.taskTitle}
+            today={day.today}
+            holidays={day.holidays}
+            online={online}
+            busy={mutation.isPending}
+            onClose={closePanel}
+            onSubmit={({ title, dueDate }) => {
+              if (
+                splitAttempt.current?.title !== title ||
+                splitAttempt.current.dueDate !== dueDate
+              )
+                splitAttempt.current = {
+                  title,
+                  dueDate,
+                  id: crypto.randomUUID(),
+                };
+              return run(
+                splitPanel.taskId,
+                {
+                  action: "SPLIT",
+                  title,
+                  dueDate,
+                  revision: splitPanel.revision,
+                  decisionId: splitAttempt.current.id,
+                },
+                true,
+              );
+            }}
+          />
+        </Suspense>
+      )}
+      {taskPanel && activeTask && (
         <Suspense
           fallback={
             <LoadingSheet
@@ -522,11 +590,11 @@ export function MyDayScreen({
           }
         >
           <TaskActionSheet
-            key={`${panel.taskId}:${panel.kind}`}
+            key={`${taskPanel.taskId}:${taskPanel.kind}`}
             actorId={day.actor.id}
             task={activeTask}
             day={day}
-            command={panel.kind}
+            command={taskPanel.kind}
             online={online}
             busy={mutation.isPending}
             onClose={closePanel}

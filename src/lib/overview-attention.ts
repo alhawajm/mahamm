@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { taskDropInputSchema } from "./task-lifecycle";
+import { taskSplitFields } from "./task-split";
 import { taskDateSchema, taskDtoSchema, taskIdentifierSchema } from "./tasks";
 
 export const overviewAttentionActorHeader = "x-mahamm-overview-actor";
@@ -29,6 +30,7 @@ const task = z.strictObject({
   requesterId: id,
   project: z.strictObject({ id, name: z.string() }).nullable(),
   canHandOver: z.boolean(),
+  canSplit: z.boolean(),
   revision,
 });
 
@@ -56,6 +58,11 @@ export const overviewAttentionDecisionSchema = z.discriminatedUnion("action", [
     ownerId: id,
   }),
   taskDropInputSchema.extend(submission),
+  z.strictObject({
+    ...submission,
+    action: z.literal("SPLIT"),
+    ...taskSplitFields,
+  }),
 ]);
 export type OverviewAttentionDecision = z.infer<
   typeof overviewAttentionDecisionSchema

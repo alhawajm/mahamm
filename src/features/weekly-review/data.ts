@@ -7,6 +7,8 @@ import type { Role } from "../../generated/prisma/client";
 import { dayPlanKey } from "../../lib/day-plan-key";
 import { myDayKey, myTasksKey } from "../../lib/my-day-key";
 import { overviewAttentionKey } from "../../lib/overview-attention-key";
+import { detailKey } from "../../lib/task-detail-key";
+import { taskSplitCapabilityHeader } from "../../lib/task-split";
 import {
   weeklyReviewActorHeader,
   weeklyReviewModeHeader,
@@ -14,14 +16,11 @@ import {
   type WeeklyReviewData,
 } from "../../lib/weekly-review";
 import type { WeeklyReviewMutation } from "../../lib/weekly-review-decision";
+import { weeklyReviewKey } from "../../lib/weekly-review-key";
 import { MyDayApiError, taskApiError } from "../my-day/data";
 import { projectBoardKey } from "../project-board/cache";
 import { projectCacheKey } from "../projects/cache";
 import { teamKey } from "../team/cache";
-
-export function weeklyReviewKey(actorId: string) {
-  return ["weekly-review", actorId] as const;
-}
 
 type Viewer = { actorId: string; actorRole: Role; presenting: boolean };
 
@@ -41,6 +40,7 @@ function projectionHeaders(actorId: string, presenting: boolean) {
   return {
     [weeklyReviewActorHeader]: actorId,
     [weeklyReviewModeHeader]: reviewMode(presenting),
+    [taskSplitCapabilityHeader]: "1",
   };
 }
 
@@ -119,7 +119,8 @@ function optimistic(data: WeeklyReviewData, change: WeeklyReviewMutation) {
   if (data.period.weekStart !== change.weekStart || change.action === "FINISH")
     return data;
   const { action, taskId } = change;
-  if (action === "DROP") return removeReviewTask(data, taskId);
+  if (action === "DROP" || action === "SPLIT")
+    return removeReviewTask(data, taskId);
   if (action === "ADD_HELPER") {
     return {
       ...data,
@@ -205,7 +206,7 @@ export function useWeeklyReviewWrite(viewer: Viewer) {
           projectCacheKey(actorId),
           projectBoardKey(actorId),
           overviewAttentionKey(actorId),
-          ["task-detail", actorId, change.taskId],
+          detailKey(actorId, change.taskId),
         ]) {
           void client.invalidateQueries({ queryKey });
         }

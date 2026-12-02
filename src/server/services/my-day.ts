@@ -5,6 +5,7 @@ import {
   decisionThresholdSchema,
   defaultDecisionRules,
 } from "../../lib/needs-decision";
+import { canOfferTaskSplit } from "../../lib/task-split";
 import {
   addCalendarDays,
   calendarDateFromStorage,
@@ -23,6 +24,7 @@ import {
   type TaskDatabase,
 } from "./task-transaction";
 import { readDayPlanPrompt } from "./day-plan";
+import { taskDecisionRevision } from "./task-decision-version";
 
 const person = { id: true, nameEn: true, nameAr: true } as const;
 const taskFields = {
@@ -35,6 +37,8 @@ const taskFields = {
   reviewerId: true,
   projectId: true,
   status: true,
+  acceptance: true,
+  updatedAt: true,
   priority: true,
   dueDate: true,
   dueTime: true,
@@ -48,7 +52,7 @@ const taskFields = {
   lastActivityAt: true,
   createdAt: true,
   owner: { select: person },
-  project: { select: { id: true, name: true } },
+  project: { select: { id: true, name: true, status: true } },
   checklist: { select: { done: true } },
 } satisfies Prisma.TaskSelect;
 
@@ -186,6 +190,7 @@ export async function getMyDay(
       : undefined;
     const profile = people.find(({ id }) => id === current.id);
     if (!profile) throw new TaskError("FORBIDDEN");
+    const activePeople = new Set(people.map(({ id }) => id));
     return {
       actor: profile,
       now: now.toISOString(),
@@ -196,11 +201,37 @@ export async function getMyDay(
       people,
       inbox,
       tasks: rows.map((row) => {
-        const { creatorId, checklist, ...task } = row;
+        const {
+          creatorId,
+          checklist,
+          project,
+          acceptance,
+          updatedAt,
+          ...task
+        } = row;
         const resource = { ...task, creatorId };
+        const canTransition = can(current, "task.transition", resource);
+        const dueDate = task.dueDate
+          ? calendarDateFromStorage(task.dueDate)
+          : null;
+        const canSplit =
+          includeDecisionRules &&
+          canTransition &&
+          task.ownerId === current.id &&
+          task.status !== "DONE" &&
+          !(task.status === "IN_REVIEW" && task.reviewerId === current.id) &&
+          canOfferTaskSplit(
+            {
+              ...row,
+              owner: { active: true },
+              requester: { active: activePeople.has(task.requesterId) },
+            },
+            now,
+          );
         return {
           ...task,
-          dueDate: task.dueDate ? calendarDateFromStorage(task.dueDate) : null,
+          project: project ? { id: project.id, name: project.name } : null,
+          dueDate,
           plannedDate: task.plannedDate
             ? calendarDateFromStorage(task.plannedDate)
             : null,
@@ -212,10 +243,17 @@ export async function getMyDay(
             total: checklist.length,
             done: checklist.filter(({ done }) => done).length,
           },
-          canTransition: can(current, "task.transition", resource),
+          canTransition,
           canReview: can(current, "task.review", resource),
           canSchedule: can(current, "task.edit", resource),
           canHandOver: can(current, "task.changeOwner", resource),
+          ...(canSplit && {
+            splitRevision: taskDecisionRevision({
+              ...task,
+              acceptance,
+              updatedAt,
+            }),
+          }),
         };
       }),
     };

@@ -836,6 +836,13 @@
     "noAccess": "This account can’t access Overview right now.",
     "retry": "Try again"
   },
+  "TaskSplit": {
+    "dialog": "Split task",
+    "explanation": "Create a smaller task and close the original.",
+    "title": "New task title",
+    "dueDate": "Due date",
+    "save": "Split task"
+  },
   "WeeklyReview": {
     "title": "Weekly review",
     "sections": {
@@ -862,6 +869,7 @@
     "actions": {
       "NEW_DATE": "New date",
       "HAND_OVER": "Hand over",
+      "SPLIT": "Split",
       "DROP": "Drop task",
       "ADD_HELPER": "Ask for help"
     },
@@ -1047,7 +1055,8 @@
       "BLOCK": "Mark blocked",
       "UNBLOCK": "Unblock",
       "SCHEDULE": "Set due date",
-      "HAND_OVER": "Hand over"
+      "HAND_OVER": "Hand over",
+      "SPLIT": "Split"
     },
     "dialogs": {
       "description": "For <task></task>",
@@ -1206,6 +1215,7 @@
     "completedOn": "Completed <date></date>",
     "completedBy": "Completed <date></date> by <name></name>",
     "dropped": "Dropped",
+    "splitReason": "Replaced by a smaller follow-up task.",
     "checklist": {
       "title": "Checklist",
       "newItem": "New checklist item",
@@ -1227,6 +1237,7 @@
       "post": "Post comment",
       "statusTo": "Changed status to {status}",
       "dueTo": "Changed due date to {date}",
+      "openFollowUp": "Open follow-up",
       "events": {
         "CREATED": "Created the task",
         "UPDATED": "Updated the task",
@@ -1240,6 +1251,7 @@
         "DECIDED_IN_REVIEW": "Made a decision in review",
         "REOPENED": "Reopened the task",
         "DROPPED": "Dropped the task",
+        "SPLIT_INTO": "Split the task",
         "ACCEPTED": "Accepted the task",
         "MERGED": "Merged the request",
         "PLANNED": "Planned the task",

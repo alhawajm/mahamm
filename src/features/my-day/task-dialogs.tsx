@@ -103,9 +103,10 @@ export function TaskActionSheet({
       return taskWipOptionsSchema.parse(await response.json());
     },
   });
-  const pauseOptions = alternatives.isSuccess
-    ? alternatives.data.pauseOptions
-    : [];
+  const pauseOptions =
+    alternatives.isSuccess && !alternatives.isFetching
+      ? alternatives.data.pauseOptions
+      : [];
   useEffect(() => {
     if (choosingPause) document.getElementById(fieldId)?.focus();
   }, [choosingPause, fieldId]);
@@ -158,7 +159,16 @@ export function TaskActionSheet({
     submitting.current = true;
     setProblem(undefined);
     try {
-      setProblem(await onSubmit(draft()));
+      const outcome = await onSubmit(draft());
+      setProblem(outcome);
+      if (
+        wip &&
+        choosingPause &&
+        (outcome === "changed" || outcome === "noAccess")
+      ) {
+        setPauseTaskId("");
+        void alternatives.refetch();
+      }
     } finally {
       submitting.current = false;
     }

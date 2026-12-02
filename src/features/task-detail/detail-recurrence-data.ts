@@ -8,7 +8,7 @@ import {
   type TaskRecurrenceInput,
 } from "../../lib/task-recurrence";
 import { MyDayApiError, taskApiError } from "../my-day/data";
-import { detailKey } from "./data";
+import { detailKey } from "../../lib/task-detail-key";
 
 type PendingRule = Omit<
   NonNullable<TaskRecurrenceDto["rule"]>,

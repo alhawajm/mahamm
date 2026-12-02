@@ -45,6 +45,12 @@ export async function POST(request: Request, context: TaskRouteContext) {
     if (!input.success) throw new TaskError("INVALID_INPUT");
     const actor = await getActor();
     if (!actor) throw new TaskError("UNAUTHENTICATED");
+    if (
+      input.data.action === "START" &&
+      input.data.pauseTaskId &&
+      request.headers.get(taskWipActorHeader) !== actor.id
+    )
+      throw new TaskError("FORBIDDEN");
     const id = await taskId(context);
     const { db } = await import("../../../../../server/db");
     return taskResponse(

@@ -5,8 +5,10 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button, Field, Select, Textarea } from "../../components/ui/controls";
 import { DatePicker } from "../../components/ui/date-picker";
 import { Sheet } from "../../components/ui/overlays";
+import { taskSplitInputSchema } from "../../lib/task-split";
 import type { WeeklyReviewData } from "../../lib/weekly-review";
 import type { WeeklyReviewMutation } from "../../lib/weekly-review-decision";
+import { TaskSplitFields } from "../my-day/task-split-fields";
 import { usePersonName } from "../projects/project-controls";
 import styles from "./review-view.module.css";
 
@@ -92,6 +94,7 @@ function DecisionForm({
   onSave(change: TaskChange): Promise<void>;
 }) {
   const t = useTranslations("WeeklyReview");
+  const splitMessages = useTranslations("TaskSplit");
   const ui = useTranslations("Ui");
   const locale = useLocale() === "ar" ? "ar" : "en";
   const name = usePersonName();
@@ -107,6 +110,8 @@ function DecisionForm({
   const [dueDate, setDueDate] = useState<string>();
   const [personId, setPersonId] = useState("");
   const [reason, setReason] = useState("");
+  const [splitTitle, setSplitTitle] = useState("");
+  const [splitDueDate, setSplitDueDate] = useState<string>();
   const people = (
     editor.kind === "helper"
       ? availableHelpers(editor.task, data.people)
@@ -116,22 +121,33 @@ function DecisionForm({
   ).sort((left, right) => name(left).localeCompare(name(right), locale));
   const personSelected = people.some(({ id }) => id === personId);
   useEffect(() => {
-    area.current?.querySelector<HTMLElement>("textarea, button")?.focus();
+    area.current
+      ?.querySelector<HTMLElement>("input, textarea, button")
+      ?.focus();
   }, [action]);
 
+  const split =
+    action === "SPLIT"
+      ? taskSplitInputSchema.safeParse({
+          title: splitTitle,
+          dueDate: splitDueDate,
+        })
+      : undefined;
   const values =
-    action === "NEW_DATE" &&
-    dueDate &&
-    editor.kind === "decision" &&
-    dueDate !== editor.task.dueDate
-      ? { action, dueDate }
-      : action === "DROP" && reason.trim()
-        ? { action, reason: reason.trim() }
-        : action === "HAND_OVER" && personSelected
-          ? { action, ownerId: personId }
-          : action === "ADD_HELPER" && personSelected
-            ? { action, helperId: personId }
-            : undefined;
+    action === "SPLIT" && split?.success
+      ? { action, ...split.data }
+      : action === "NEW_DATE" &&
+          dueDate &&
+          editor.kind === "decision" &&
+          dueDate !== editor.task.dueDate
+        ? { action, dueDate }
+        : action === "DROP" && reason.trim()
+          ? { action, reason: reason.trim() }
+          : action === "HAND_OVER" && personSelected
+            ? { action, ownerId: personId }
+            : action === "ADD_HELPER" && personSelected
+              ? { action, helperId: personId }
+              : undefined;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -152,7 +168,17 @@ function DecisionForm({
     <div className={styles.dialogContent} ref={area}>
       {action ? (
         <form className={styles.dialogContent} onSubmit={submit}>
-          {action === "NEW_DATE" ? (
+          {action === "SPLIT" ? (
+            <TaskSplitFields
+              title={splitTitle}
+              dueDate={splitDueDate}
+              today={data.period.today}
+              holidays={data.holidays}
+              disabled={busy}
+              onTitleChange={setSplitTitle}
+              onDueDateChange={setSplitDueDate}
+            />
+          ) : action === "NEW_DATE" ? (
             <DatePicker
               value={dueDate}
               onValueChange={setDueDate}
@@ -215,7 +241,7 @@ function DecisionForm({
               loading={busy}
               disabled={busy || !online || !values}
             >
-              {t("saveDecision")}
+              {action === "SPLIT" ? splitMessages("save") : t("saveDecision")}
             </Button>
           </div>
         </form>

@@ -164,7 +164,7 @@ Method used: journeys are mapped per persona and per goal, step by step, with th
 | End of work week, still open & past due | Rollover counter +1, ↻ badge | Owner (in Sunday's morning digest) |
 | Rolled over 3+ times | Flagged **Needs decision** on Sunday review | Shown in meeting |
 
-Decisions available everywhere: **New date** · **Hand over** · **Split** (create smaller task, close original) · **Drop with reason**.
+Decisions available in My Day, Weekly Review, and Overview: **New date** · **Hand over** · **Split** · **Drop with reason**. Split asks for a title and due date for one smaller follow-up. The follow-up and the original task's closure save together. Open the follow-up from the original's activity when you have access to it.
 
 ---
 

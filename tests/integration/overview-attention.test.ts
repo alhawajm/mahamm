@@ -134,6 +134,7 @@ test("projects only the five earliest visible exceptions, including no private w
     project: { id: project.id, name: project.name },
     daysLate: expect.any(Number),
     canHandOver: true,
+    canSplit: true,
     revision: expect.stringMatching(/^[a-f0-9]{64}$/u),
   });
 });
@@ -340,6 +341,77 @@ test("Hand over and Drop keep the existing ownership, notice and lifecycle rules
     "OVERVIEW_DECISION_RECEIPT",
     "OWNER_CHANGED",
   ]);
+});
+
+test("Overview Split hides unavailable choices and creates one linked follow-up across retries", async () => {
+  const archived = await fixtureProject("ARCHIVED");
+  const restricted = await fixtureTask({
+    dueDate: overdueDate,
+    projectId: archived.id,
+  });
+  const project = await fixtureProject("ACTIVE");
+  const source = await fixtureTask({
+    dueDate: overdueDate,
+    projectId: project.id,
+  });
+  const data = await readOverviewAttention(database, actors.manager, clock);
+  expect(data.tasks.find(({ id }) => id === restricted.id)?.canSplit).toBe(
+    false,
+  );
+  expect(data.tasks.find(({ id }) => id === source.id)?.canSplit).toBe(true);
+
+  const split = (task: Task) =>
+    overviewAttentionDecisionSchema.parse({
+      ...decisionContext(task),
+      action: "SPLIT",
+      title: "Prepare a shorter meeting agenda",
+      dueDate: "2026-11-03",
+    });
+  await fixtures.unchangedAfterRejection(
+    restricted,
+    () =>
+      submitOverviewAttentionDecision(
+        database,
+        actors.manager,
+        split(restricted),
+        clock,
+      ),
+    "INVALID_INPUT",
+  );
+  const decision = split(source);
+  const submit = () =>
+    submitOverviewAttentionDecision(database, actors.manager, decision, clock);
+  const outcomes = await Promise.all([submit(), submit()]);
+  expect(outcomes[0]).toMatchObject({
+    status: "DROPPED",
+    dueDate: source.dueDate,
+  });
+  expect(outcomes[0]).toEqual(outcomes[1]);
+  const children = await database.task.findMany({
+    where: {
+      creatorId: actors.manager.id,
+      title: "Prepare a shorter meeting agenda",
+    },
+  });
+  expect(children).toEqual([
+    expect.objectContaining({
+      projectId: project.id,
+      ownerId: source.ownerId,
+      requesterId: source.requesterId,
+      dueDate: calendarDateToStorage("2026-11-03"),
+      status: "TODO",
+      acceptance: "ACCEPTED",
+    }),
+  ]);
+  const events = await activity(source.id);
+  expect(events.map(({ type }) => type).sort()).toEqual([
+    "DROPPED",
+    "OVERVIEW_DECISION_RECEIPT",
+    "SPLIT_INTO",
+  ]);
+  expect(events.find(({ type }) => type === "SPLIT_INTO")?.data).toEqual({
+    followUpTaskId: children[0]?.id,
+  });
 });
 
 test("requires current management access, visibility, revision and escalation at write time", async () => {

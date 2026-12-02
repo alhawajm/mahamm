@@ -21,11 +21,13 @@ import {
   TaskActionSheet,
   type ActionProblem,
 } from "../../../features/my-day/task-dialogs";
+import { TaskSplitSheet } from "../../../features/my-day/task-split-fields";
 import { usePersonName } from "../../../features/projects/project-controls";
 import type {
   OverviewAttentionDecision,
   OverviewAttentionTask,
 } from "../../../lib/overview-attention";
+import type { TaskSplitInput } from "../../../lib/task-split";
 import {
   useOverviewAttention,
   useOverviewAttentionDecision,
@@ -35,9 +37,11 @@ import styles from "./attention-screen.module.css";
 const decisionLabels = {
   SCHEDULE: "NEW_DATE",
   HAND_OVER: "HAND_OVER",
+  SPLIT: "SPLIT",
   DROP: "DROP",
 } as const;
 type AttentionCommand = keyof typeof decisionLabels;
+type AttentionFormAction = MyDayAction | ({ action: "SPLIT" } & TaskSplitInput);
 
 function OverviewDecisionMenu({
   task,
@@ -53,9 +57,10 @@ function OverviewDecisionMenu({
   const t = useTranslations("WeeklyReview");
   const direction = useDirection();
   const trigger = useRef<HTMLButtonElement>(null);
-  const choices: AttentionCommand[] = canHandOver
-    ? ["SCHEDULE", "HAND_OVER", "DROP"]
-    : ["SCHEDULE", "DROP"];
+  const choices: AttentionCommand[] = ["SCHEDULE"];
+  if (canHandOver) choices.push("HAND_OVER");
+  if (task.canSplit) choices.push("SPLIT");
+  choices.push("DROP");
   return (
     <DropdownMenu.Root dir={direction}>
       <DropdownMenu.Trigger asChild>
@@ -158,16 +163,15 @@ export function OverviewAttentionScreen({ actorId }: { actorId: string }) {
     key: string;
     decision: OverviewAttentionDecision;
   } | null>(null);
-  const data =
-    online && !query.isError && query.isFetchedAfterMount
-      ? query.data
-      : undefined;
+  const loadedData = query.isFetchedAfterMount ? query.data : undefined;
+  const data = online && !query.isError ? loadedData : undefined;
   const loading = online && !query.isError && data === undefined;
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const focusHeading = useCallback(() => heading.current?.focus(), []);
+  const panelData = panel?.command === "SPLIT" ? loadedData : data;
   const currentTask =
-    panel && data?.tasks.find(({ id }) => id === panel.task.id);
+    panel && panelData?.tasks.find(({ id }) => id === panel.task.id);
   if (panel && !currentTask && !write.isPending) setPanel(null);
   const preserveRetryFocus = useCallback(
     (button: HTMLButtonElement | null) => {
@@ -184,7 +188,7 @@ export function OverviewAttentionScreen({ actorId }: { actorId: string }) {
   );
 
   async function decide(
-    input: MyDayAction,
+    input: AttentionFormAction,
   ): Promise<ActionProblem | undefined> {
     if (!online) return "offline";
     if (!panel || !currentTask || write.isPending) return "changed";
@@ -195,7 +199,13 @@ export function OverviewAttentionScreen({ actorId }: { actorId: string }) {
           ? { action: input.action, ownerId: input.ownerId }
           : input.action === "DROP"
             ? { action: input.action, reason: input.reason }
-            : null;
+            : input.action === "SPLIT"
+              ? {
+                  action: input.action,
+                  title: input.title,
+                  dueDate: input.dueDate,
+                }
+              : null;
     if (!parts) return "changed";
     const key = JSON.stringify(parts);
     if (attempt.current?.key !== key) {
@@ -226,6 +236,14 @@ export function OverviewAttentionScreen({ actorId }: { actorId: string }) {
         tone: "error",
       });
     }
+  }
+
+  function restoreDecisionFocus(event: Event) {
+    event.preventDefault();
+    const trigger = openedBy.current;
+    if (trigger?.isConnected && !trigger.disabled)
+      trigger.focus({ preventScroll: true });
+    else focusHeading();
   }
 
   return (
@@ -288,29 +306,37 @@ export function OverviewAttentionScreen({ actorId }: { actorId: string }) {
           />
         )}
       </section>
-      {data && panel && (currentTask || write.isPending) && (
-        <TaskActionSheet
-          actorId={actorId}
-          task={{
-            ...panel.task,
-            ownerId: panel.task.owner.id,
-            isPrivate: false,
-          }}
-          day={data}
-          command={panel.command}
-          online={online}
-          busy={write.isPending}
-          onSubmit={decide}
-          onClose={() => setPanel(null)}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            const trigger = openedBy.current;
-            if (trigger?.isConnected && !trigger.disabled)
-              trigger.focus({ preventScroll: true });
-            else focusHeading();
-          }}
-        />
-      )}
+      {panelData &&
+        panel &&
+        (currentTask || write.isPending) &&
+        (panel.command === "SPLIT" ? (
+          <TaskSplitSheet
+            taskTitle={panel.task.title}
+            today={panelData.today}
+            holidays={panelData.holidays}
+            online={online}
+            busy={write.isPending}
+            onSubmit={(fields) => decide({ action: "SPLIT", ...fields })}
+            onClose={() => setPanel(null)}
+            onCloseAutoFocus={restoreDecisionFocus}
+          />
+        ) : (
+          <TaskActionSheet
+            actorId={actorId}
+            task={{
+              ...panel.task,
+              ownerId: panel.task.owner.id,
+              isPrivate: false,
+            }}
+            day={panelData}
+            command={panel.command}
+            online={online}
+            busy={write.isPending}
+            onSubmit={decide}
+            onClose={() => setPanel(null)}
+            onCloseAutoFocus={restoreDecisionFocus}
+          />
+        ))}
     </div>
   );
 }

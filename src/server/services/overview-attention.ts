@@ -7,6 +7,7 @@ import {
 } from "../../lib/overview-attention";
 import { overdueWorkingDays } from "../../lib/reminders";
 import { taskStatusTransitions } from "../../lib/task-lifecycle";
+import { canOfferTaskSplit } from "../../lib/task-split";
 import {
   calendarDateFromStorage,
   calendarDateToStorage,
@@ -97,9 +98,10 @@ export function readOverviewAttention(
           title: true,
           ownerId: true,
           requesterId: true,
+          requester: { select: { active: true } },
           creatorId: true,
           owner: { select: person },
-          project: { select: { id: true, name: true } },
+          project: { select: { id: true, name: true, status: true } },
           dueDate: true,
           dueTime: true,
           updatedAt: true,
@@ -150,9 +152,13 @@ export function readOverviewAttention(
             dueTime: task.dueTime,
             owner: task.owner,
             requesterId: task.requesterId,
-            project: task.project,
+            project: task.project && {
+              id: task.project.id,
+              name: task.project.name,
+            },
             daysLate,
             canHandOver: can(current, "task.changeOwner", task),
+            canSplit: canOfferTaskSplit(task, now),
             revision: taskDecisionRevision(task),
           },
         ];

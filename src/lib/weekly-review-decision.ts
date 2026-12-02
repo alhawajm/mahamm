@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { taskDropInputSchema } from "./task-lifecycle";
+import { taskSplitFields } from "./task-split";
 import { taskDateSchema, taskIdentifierSchema } from "./tasks";
 
 const submission = {
@@ -25,6 +26,11 @@ export const weeklyReviewMutationSchema = z.discriminatedUnion("action", [
     })
     .strict(),
   taskDropInputSchema.extend(submission),
+  z.strictObject({
+    ...submission,
+    action: z.literal("SPLIT"),
+    ...taskSplitFields,
+  }),
   z.strictObject({
     ...submission,
     action: z.literal("ADD_HELPER"),

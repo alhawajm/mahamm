@@ -1,5 +1,6 @@
 import { systemClock } from "../../../../../lib/clock";
 import { taskDetailDtoSchema } from "../../../../../lib/task-detail";
+import { taskSplitCapabilityHeader } from "../../../../../lib/task-split";
 import { getActor } from "../../../../../server/auth/auth";
 import {
   taskId,
@@ -21,7 +22,13 @@ export async function GET(request: Request, context: TaskRouteContext) {
     const { db } = await import("../../../../../server/db");
     return taskJson(
       taskDetailDtoSchema.parse(
-        await getTaskDetail(db, actor, id, systemClock),
+        await getTaskDetail(
+          db,
+          actor,
+          id,
+          systemClock,
+          request.headers.get(taskSplitCapabilityHeader) === "1",
+        ),
       ),
     );
   });

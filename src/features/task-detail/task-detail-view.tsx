@@ -408,7 +408,13 @@ export function TaskDetailView({
   }
 
   function perform(command: TaskCommand) {
-    if (disabled || submitting.current || !actions.includes(command)) return;
+    if (
+      command === "SPLIT" ||
+      disabled ||
+      submitting.current ||
+      !actions.includes(command)
+    )
+      return;
     if (requiresForm(command)) setDialog(command);
     else if (command === "START")
       void writeAction({ action: command, startAnyway: false });

@@ -18,6 +18,7 @@ import {
   changeTaskStatus,
 } from "../../src/server/services/task-lifecycle";
 import { applyInboxAction } from "../../src/server/services/inbox-actions";
+import { updateTask } from "../../src/server/services/tasks";
 import {
   before,
   clock,
@@ -220,6 +221,59 @@ test("private and unaccepted task IDs remain opaque and Inbox clarifications sta
   expect(detail.timeline).toContainEqual(
     expect.objectContaining({ type: "ACCEPTED" }),
   );
+});
+
+test("links a split follow-up only while the detail viewer can still open it", async () => {
+  const original = await fixtureTask({ status: "DROPPED" });
+  const followUp = await fixtureTask({
+    creatorId: actors.owner.id,
+    requesterId: actors.owner.id,
+  });
+  await database.activity.create({
+    data: {
+      taskId: original.id,
+      actorId: actors.owner.id,
+      type: "SPLIT_INTO",
+      data: { followUpTaskId: followUp.id },
+      createdAt: before,
+    },
+  });
+  async function splitEvent(actor: TaskActors["owner"]) {
+    const detail = taskDetailDtoSchema.parse(
+      await getTaskDetail(database, actor, original.id, clock),
+    );
+    return detail.timeline.find(
+      (entry) => entry.kind === "event" && entry.type === "SPLIT_INTO",
+    );
+  }
+  await expect(splitEvent(actors.outsider)).resolves.toMatchObject({
+    followUpTaskId: followUp.id,
+  });
+  const legacy = await getTaskDetail(
+    database,
+    actors.outsider,
+    original.id,
+    clock,
+    false,
+  );
+  expect(legacy.timeline).not.toContainEqual(
+    expect.objectContaining({ type: "SPLIT_INTO" }),
+  );
+  await updateTask(
+    database,
+    actors.owner,
+    followUp.id,
+    { isPrivate: true },
+    clock,
+  );
+  await expect(splitEvent(actors.owner)).resolves.toMatchObject({
+    followUpTaskId: followUp.id,
+  });
+  for (const actor of [actors.outsider, actors.admin]) {
+    const event = await splitEvent(actor);
+    expect(event).toMatchObject({ type: "SPLIT_INTO" });
+    expect(event).not.toHaveProperty("followUpTaskId");
+  }
 });
 
 test("creator-window capability matches early, boundary, other actor, and invalid time behavior", async () => {
