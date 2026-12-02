@@ -12,6 +12,7 @@ import {
   type TaskDatabase,
 } from "../services/task-transaction";
 import { morningReminderJobs } from "./morning-reminders";
+import { recurrenceJob } from "./recurrence";
 import { weeklyRolloverJob } from "./weekly-rollover";
 
 export const failureSummaryJob = "failureSummary";
@@ -49,7 +50,7 @@ export async function runFailureSummary(
                 "digest",
                 ...morningReminderJobs,
                 weeklyRolloverJob,
-                "recurrence",
+                recurrenceJob,
               ],
             },
             ok: true,

@@ -213,10 +213,15 @@ model JobRun { id String @id @default(cuid()); job String; runKey String @unique
 
 // Phase 2
 model Attachment { id String @id @default(cuid()); taskId String; uploaderId String; fileName String; mime String; size Int; storageKey String; hasThumbnail Boolean @default(false); createdAt DateTime @default(now()) }
-model Recurrence { id String @id @default(cuid()); ownerId String; projectId String?; title String; checklist Json @default("[]"); weekdays Int[]; everyNWeeks Int @default(1); nextDate DateTime @db.Date; active Boolean @default(true) }
+model Recurrence { id String @id @default(cuid()); ownerId String; projectId String?; sourceTaskId String?; title String; isPrivate Boolean @default(false); checklist Json @default("[]"); weekdays Int[]; everyNWeeks Int @default(1); nextDate DateTime @db.Date; active Boolean @default(true) }
+model RecurrenceOccurrence { recurrenceId String; nominalDate DateTime @db.Date; dueDate DateTime @db.Date; taskId String; createdAt DateTime @default(now()); @@id([recurrenceId, nominalDate]); @@index([recurrenceId, dueDate]) }
 ```
 
 P2-08 keeps upload receipts by actor, task, and request ID so retries cannot copy or restore a removed file. The attachment cleanup queue tracks provisional uploads and storage keys removed with an attachment or task.
+
+P2-09 snapshots the title, owner, project, privacy and ordered checklist text when the owner sets up a weekly repeat from an accepted task. Each copy is a new accepted To Do task, with that person as its owner, creator and requester, and its checklist unchecked. The owner can adjust or stop the repeat from an accepted task they own in the series. Edits to the repeat interval keep the snapshot. Making the original task private also protects future copies, and changing one copy's privacy affects that copy. Making the original shared requires a separate repeat setup to share future copies.
+
+The first copy is scheduled on an eligible selection after both today's Bahrain date and the current task's due date. Future scheduling follows the selected Sunday–Thursday days in each chosen interval of Sunday-based weeks. The job snaps each scheduled date to the previous workday if needed, looking ahead through the stretch of non-working days so a shifted task can appear on its earlier due day. Copies with the same snapped date share one task, with one receipt per scheduled date. Receipts survive task deletion and date edits. The daily job checkpoint, tasks, receipts and cursor changes commit together. Inactive owners and archived projects wait until available again. Stopping keeps the existing copies and their history.
 
 ### 3.1 Project service contract (P1-02, D-62/D-63)
 

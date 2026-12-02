@@ -1,17 +1,34 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { calendarDateToStorage } from "../../src/lib/time";
-import { deleteTask } from "../../src/server/services/tasks";
-import { clock, instant, taskFixtures } from "../helpers/task-fixtures";
+import {
+  deleteTask,
+  getTask,
+  updateTask,
+} from "../../src/server/services/tasks";
+import {
+  clock,
+  instant,
+  taskFixtures,
+  type TaskActors,
+} from "../helpers/task-fixtures";
 
 const fixtures = taskFixtures("recurrence-occurrences");
 const { database, fixtureTask } = fixtures;
 const recurrenceId = `${fixtures.prefix}-pattern`;
+let actors: TaskActors;
 
-beforeAll(fixtures.connect, 30_000);
+beforeAll(async () => {
+  await fixtures.connect();
+  actors = await fixtures.createActors();
+}, 30_000);
 afterAll(async () => {
   try {
-    await database.recurrenceOccurrence.deleteMany({ where: { recurrenceId } });
-    await database.recurrence.deleteMany({ where: { id: recurrenceId } });
+    await database.recurrenceOccurrence.deleteMany({
+      where: { recurrenceId: { startsWith: fixtures.prefix } },
+    });
+    await database.recurrence.deleteMany({
+      where: { id: { startsWith: fixtures.prefix } },
+    });
     await fixtures.cleanup();
   } finally {
     await fixtures.dispose();
@@ -19,7 +36,7 @@ afterAll(async () => {
 });
 
 test("claims each nominal occurrence once and keeps receipts when tasks are deleted", async () => {
-  const { owner, creator } = await fixtures.createActors();
+  const { owner, creator } = actors;
   const dueDate = calendarDateToStorage("2026-12-15");
   const nominalDates = ["2026-12-16", "2026-12-17", "2026-12-18"].map(
     calendarDateToStorage,
@@ -81,4 +98,43 @@ test("claims each nominal occurrence once and keeps receipts when tasks are dele
     tasks: [{ id: secondTask.id }],
     occurrences: receipts,
   });
+});
+
+test("making the source private protects future repeats, while hiding one copy affects only that copy", async () => {
+  const { owner, admin } = actors;
+  const source = await fixtureTask({
+    creatorId: owner.id,
+    requesterId: owner.id,
+  });
+  const series = await database.recurrence.create({
+    data: {
+      id: `${fixtures.prefix}-privacy`,
+      ownerId: owner.id,
+      sourceTaskId: source.id,
+      title: source.title,
+      weekdays: [1],
+      nextDate: calendarDateToStorage("2026-11-02"),
+      tasks: { connect: { id: source.id } },
+    },
+  });
+  const copy = await fixtureTask({
+    creatorId: owner.id,
+    requesterId: owner.id,
+    recurrenceId: series.id,
+  });
+  const seriesPrivacy = () =>
+    database.recurrence.findUniqueOrThrow({
+      where: { id: series.id },
+      select: { isPrivate: true },
+    });
+
+  await updateTask(database, owner, copy.id, { isPrivate: true }, clock);
+  await expect(seriesPrivacy()).resolves.toEqual({ isPrivate: false });
+  await updateTask(database, owner, source.id, { isPrivate: true }, clock);
+  await expect(seriesPrivacy()).resolves.toEqual({ isPrivate: true });
+  await expect(getTask(database, admin, source.id)).rejects.toMatchObject({
+    code: "NOT_FOUND",
+  });
+  await updateTask(database, owner, source.id, { isPrivate: false }, clock);
+  await expect(seriesPrivacy()).resolves.toEqual({ isPrivate: true });
 });

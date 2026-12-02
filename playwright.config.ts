@@ -14,6 +14,7 @@ export default defineConfig({
     "**/j08-weekly-review.spec.ts",
     "**/j-attachments.spec.ts",
     "**/j-my-tasks.spec.ts",
+    "**/j-recurring-tasks.spec.ts",
   ],
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),

@@ -19,6 +19,10 @@ interface AttachmentResource extends TaskResource {
   readonly uploaderId: string;
 }
 
+interface RecurrenceResource extends TaskResource {
+  readonly recurrenceOwnerId: string | null;
+}
+
 export interface ProjectResource {
   readonly ownerId: string;
 }
@@ -45,6 +49,7 @@ export type Action =
   | "task.cancel"
   | "task.answerRequest"
   | "task.manageRequest"
+  | "task.recurrence.manage"
   | "attachment.add"
   | "attachment.remove"
   | "project.read"
@@ -67,6 +72,7 @@ export type Action =
 type Resource =
   | TaskResource
   | AttachmentResource
+  | RecurrenceResource
   | ProjectResource
   | UserTarget
   | WorkAccount;
@@ -222,6 +228,14 @@ export function can(
       return visibleTask(actor, resource) && resource.ownerId === actor.id;
     case "task.manageRequest":
       return visibleTask(actor, resource) && resource.requesterId === actor.id;
+    case "task.recurrence.manage":
+      return (
+        visibleTask(actor, resource) &&
+        resource.ownerId === actor.id &&
+        "recurrenceOwnerId" in resource &&
+        (resource.recurrenceOwnerId === null ||
+          resource.recurrenceOwnerId === actor.id)
+      );
     case "project.edit":
     case "project.archive":
     case "project.delete":

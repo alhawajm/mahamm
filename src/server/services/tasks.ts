@@ -334,6 +334,13 @@ export async function applyTaskPatch(
       lastActivityAt: now,
     },
   });
+  if (updated.recurrenceId && updated.isPrivate && !task.isPrivate) {
+    // Hiding the source must also protect copies that have yet to be created.
+    await transaction.recurrence.updateMany({
+      where: { id: updated.recurrenceId, sourceTaskId: task.id },
+      data: { isPrivate: true },
+    });
+  }
   await audit(transaction, current, updated, now, events);
   if (
     ownerChanged &&

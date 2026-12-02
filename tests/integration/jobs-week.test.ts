@@ -29,10 +29,12 @@ const reminderKeys = workingDays.flatMap((date) =>
   morningReminderJobs.map((job) => morningReminderKey(job, date)),
 );
 const rolloverKey = `rollover:${days[4]}`;
+const recurrenceKeys = days.map((day) => `recur:${day}`);
 const fixedKeys = [
   ...heartbeatKeys,
   ...reminderKeys,
   rolloverKey,
+  ...recurrenceKeys,
   scheduleFailureKey,
   heldFailureKey,
   pushConfigurationKey,
@@ -140,7 +142,7 @@ test("an invalid push setup records one failure without stopping the other jobs"
   ).toEqual({ ok: false });
 });
 
-test("replaying a simulated Bahrain week creates the expected heartbeat, digest, reminder and rollover runs once", async () => {
+test("replaying a simulated Bahrain week creates the expected heartbeat, recurrence, digest, reminder and rollover runs once", async () => {
   await claimWeek();
   const actors = await fixtures.createActors();
   await database.user.updateMany({
@@ -168,6 +170,7 @@ test("replaying a simulated Bahrain week creates the expected heartbeat, digest,
       rollover: friday
         ? { runKey: rolloverKey, recorded: true, rolledOver: 1 }
         : null,
+      recurrence: { runKey: `recur:${day}`, recorded: true, created: 0 },
       reminders: workingDay
         ? morningReminderJobs.map((job) => ({ job, recorded: true }))
         : [],
@@ -186,6 +189,7 @@ test("replaying a simulated Bahrain week creates the expected heartbeat, digest,
       rollover: friday
         ? { runKey: rolloverKey, recorded: false, rolledOver: 0 }
         : null,
+      recurrence: { runKey: `recur:${day}`, recorded: false, created: 0 },
       reminders: workingDay
         ? morningReminderJobs.map((job) => ({ job, recorded: false }))
         : [],
@@ -197,7 +201,16 @@ test("replaying a simulated Bahrain week creates the expected heartbeat, digest,
   const runs = await database.jobRun.findMany({
     where: {
       OR: [
-        { runKey: { in: [...heartbeatKeys, ...reminderKeys, rolloverKey] } },
+        {
+          runKey: {
+            in: [
+              ...heartbeatKeys,
+              ...reminderKeys,
+              rolloverKey,
+              ...recurrenceKeys,
+            ],
+          },
+        },
         { runKey: { startsWith: digestPrefix } },
       ],
     },
@@ -211,6 +224,7 @@ test("replaying a simulated Bahrain week creates the expected heartbeat, digest,
     ...digestKeys,
     ...reminderKeys,
     rolloverKey,
+    ...recurrenceKeys,
   ];
   expect(runs).toHaveLength(expectedKeys.length);
   expect(runs).toEqual(
@@ -234,7 +248,7 @@ test("replaying a simulated Bahrain week creates the expected heartbeat, digest,
   expect(notifications.map(({ dedupeKey }) => dedupeKey).sort()).toEqual(
     digestKeys.sort(),
   );
-});
+}, 30_000);
 
 test("a failed schedule lookup records one failure without suppressing failure reporting", async () => {
   await claimWeek();
