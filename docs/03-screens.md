@@ -185,7 +185,10 @@ The Repeat label follows the familiar task-level controls in Planner. The existi
 - **Preferences:** language and theme (System / Light / Dark) apply immediately. Show the fixed Sunday week start. Save quiet hours and the in-app digest reminder schedule together. Quiet hours apply to phone notifications in Phase 2. The digest is always available on My Day.
 - **Device notifications:** turn delivery on or off for this browser or installed copy of Mahamm. Once enabled, send a test to the same device. Permission and delivery status appear next to the control.
 - **Invitation links:** verified Raedat work accounts can create a personal-email invitation, copy the one-time link, and cancel their own pending invitations. The employee sends the link to the intended person.
-- **Admin only:** Users & roles (change role, sign-in access, or department), Departments (add and rename), Public holidays, Rule thresholds, Templates, and System. The last active administrator must retain active administrator access.
+- **Admin only:** Users & roles (change role, sign-in access, or department), Departments (add and rename), Public holidays, Workspace rules, Templates, and System. The last active administrator must retain active administrator access.
+- **Public holidays:** enter a Bahrain date and the holiday’s name in both languages. Edit or remove a holiday from its row. The saved dates are used by workday reminders, planning, recurrence, and Calendar.
+- **Workspace rules:** one form for the workspace rules in use. Personal digest reminders stay in Preferences.
+- **System:** show the application version and release revision when available, when the web process started, database status, and recent scheduled job outcomes. Device and email test actions are for the signed-in admin. Email is available when Outlook is configured.
 - **Report a problem:** a quiet link at the end of Settings opens the device’s email composer addressed to the active verified work-account administrator. The draft contains a localized subject and an empty body. [The `mailto` URI scheme](https://www.rfc-editor.org/rfc/rfc6068.html)
 
 ## S16 · Search (`Ctrl/⌘ K`)

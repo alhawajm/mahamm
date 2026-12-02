@@ -165,7 +165,7 @@ P0-02 uses Prisma **7.10.1**, its matching `@prisma/adapter-pg` and generated `p
 
 - A second Railway service from the same repo, start command `pnpm jobs:tick`, cron schedule `*/5 * * * *` (UTC). The process runs due jobs and **exits** (Railway skips a run if the previous one is still running).
 - `tick.ts` loads settings + holidays once, computes business "now", runs each job's `isDue(now)` and executes with a `JobRun` row (`runKey` unique) for idempotency.
-- The tick records rule failures with `JobRun.ok = false`. The previous Bahrain calendar day’s failed runs are summarized once per active admin, with counts only. An explicitly configured jobs mailer can deliver the summary. Mahamm shows the summary in the notification tray when email is unavailable (D-90). The last 50 runs belong to Admin › System in P2-11.
+- The tick records rule failures with `JobRun.ok = false`. The previous Bahrain calendar day’s failed runs are summarized once per active admin, with counts only. An explicitly configured jobs mailer can deliver the summary. Mahamm shows the summary in the notification tray when email is unavailable (D-90). Admin › System shows the latest heartbeat and up to 49 recent scheduled rule runs. Run keys, diagnostic payloads and per-device attempts stay on the server.
 
 ---
 
@@ -243,5 +243,5 @@ P0-02 uses Prisma **7.10.1**, its matching `@prisma/adapter-pg` and generated `p
 ## 14. Observability
 
 - pino JSON logs with request id and user id (never task titles of private tasks).
-- `/api/health`; Admin › System shows version, last deploy, job runs, push/email test buttons.
+- `/api/health` reports database readiness. Admin › System shows the version, release revision when available, web process start time, recent scheduled job states, and tests for push on the current device and optional email to the signed-in admin.
 - Optional later: Sentry free tier for frontend errors.

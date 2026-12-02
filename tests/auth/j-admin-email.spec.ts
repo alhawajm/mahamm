@@ -11,7 +11,7 @@ import {
 } from "../helpers/task-detail-browser";
 
 const database = browserTaskDatabase("P1-11 admin email");
-const route = "/settings/admin";
+const route = "/settings/admin/system";
 const endpoint = "/api/admin/test-email";
 const adminId = SEED_IDS.users.mohamed;
 const origin = { Origin: fixtureOrigin };
@@ -131,10 +131,10 @@ for (const [locale, theme, direction, viewport, copy] of [
       await expect(html).toHaveAttribute("data-theme", theme.toLowerCase());
       const main = page.getByRole("main");
       await expect(main.getByRole("heading", { level: 1 })).toHaveText(
-        copy.Pages.admin.title,
+        copy.AdminSystem.title,
       );
       const system = main.getByRole("region", {
-        name: copy.AdminMail.system,
+        name: copy.AdminSystem.email,
         exact: true,
       });
       const send = system.getByRole("button", {
@@ -142,7 +142,7 @@ for (const [locale, theme, direction, viewport, copy] of [
         exact: true,
       });
       const back = main.getByRole("link", {
-        name: copy.AdminMail.back,
+        name: copy.AdminSettings.back,
         exact: true,
       });
 
@@ -152,7 +152,7 @@ for (const [locale, theme, direction, viewport, copy] of [
         copy.AdminMail.unavailable,
       );
       await expect(send).toBeDisabled();
-      await expect(back).toHaveAttribute("href", "/settings");
+      await expect(back).toHaveAttribute("href", "/settings/admin");
       const target = await send.boundingBox();
       expect(target?.width).toBeGreaterThanOrEqual(44);
       expect(target?.height).toBeGreaterThanOrEqual(44);
@@ -169,18 +169,25 @@ for (const [locale, theme, direction, viewport, copy] of [
           attempts += 1;
         }
       });
-      await back.focus();
-      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      await send.focus();
       await expect(send).toBeFocused();
       await expect(system.locator("button:focus-visible")).toHaveCount(1);
       await page.keyboard.press("Enter");
       await page.keyboard.press("Space");
+      await expect(send).toBeFocused();
+      await back.focus();
       await page.keyboard.press("Tab");
-      await expect(back).toBeFocused();
+      await expect(
+        main.getByRole("button", {
+          name: copy.AdminSystem.refresh,
+          exact: true,
+        }),
+      ).toBeFocused();
       expect(attempts).toBe(0);
 
       const report = await new AxeBuilder({ page })
-        .include('section[aria-labelledby="admin-system"]')
+        .include('section[aria-labelledby="system-email"]')
         .analyze();
       expect(
         report.violations

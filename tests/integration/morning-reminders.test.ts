@@ -16,6 +16,10 @@ import {
 } from "../../src/lib/time";
 import { runMorningReminder } from "../../src/server/jobs/morning-reminders";
 import type { BusinessDay } from "../../src/server/jobs/schedule";
+import {
+  getAdminThresholds,
+  saveAdminThresholds,
+} from "../../src/server/services/admin-thresholds";
 import type { TaskDatabase } from "../../src/server/services/task-transaction";
 import { taskFixtures, type TaskActors } from "../helpers/task-fixtures";
 
@@ -320,14 +324,28 @@ describe("overdue requester notices and escalation", () => {
     ).toEqual([actors.admin.id]);
   });
 
-  test("uses holidays for age thresholds and reloads configured threshold values", async () => {
+  test("uses holidays and applies a threshold saved by an administrator to the next reminder run", async () => {
     const eligible = await task();
     await holiday("2026-10-27");
-    expect((await run("overdue"))?.notices).toBe(0);
-    expect((await run("overdue", day("2026-10-29")))?.notices).toBe(1);
-    expect((await notices())[0].taskId).toBe(eligible.id);
-    await fixtures.withSetting("overdue.escalateAfterWD", 2, async () => {
+    await fixtures.withSetting("overdue.escalateAfterWD", 5, async () => {
+      expect((await run("overdue"))?.notices).toBe(0);
+      expect(await run("overdue", day("2026-10-29"))).toMatchObject({
+        notices: 1,
+        escalations: 0,
+      });
+      expect((await notices())[0].taskId).toBe(eligible.id);
+      const current = await getAdminThresholds(database, actors.admin);
+      await saveAdminThresholds(
+        database,
+        actors.admin,
+        {
+          revision: current.revision,
+          values: { ...current.values, overdueEscalation: 2 },
+        },
+        fixedClock(day("2026-10-29").now),
+      );
       expect((await run("overdue", day("2026-11-01")))?.escalations).toBe(1);
+      expect(await escalations(eligible.id)).toHaveLength(1);
     });
   });
 
