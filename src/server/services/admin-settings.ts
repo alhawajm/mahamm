@@ -1,7 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
 import type {
   AdminDepartmentInput,
-  AdminSettings,
   AdminUserUpdate,
 } from "../../lib/admin-settings";
 import type { Clock } from "../../lib/clock";
@@ -30,16 +29,17 @@ const departmentSelection = {
   nameAr: true,
 } satisfies Prisma.DepartmentSelect;
 
-function adminTransaction(
+export function adminTransaction<T>(
   database: TaskDatabase,
-  actor: Actor | null,
-  work: (transaction: Prisma.TransactionClient) => Promise<AdminSettings>,
+  actor: Pick<Actor, "id"> | null,
+  work: (transaction: Prisma.TransactionClient, current: Actor) => Promise<T>,
 ) {
   return taskTransaction(database, async (transaction) => {
-    if (!can(await taskActor(transaction, actor), "admin.manage")) {
+    const current = await taskActor(transaction, actor);
+    if (!can(current, "admin.manage")) {
       throw new TaskError("FORBIDDEN");
     }
-    return work(transaction);
+    return work(transaction, current);
   });
 }
 

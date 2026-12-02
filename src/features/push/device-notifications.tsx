@@ -49,9 +49,11 @@ type Feedback =
 export function DeviceNotifications({
   actorId,
   placement,
+  disabledCopy,
 }: {
   actorId: string;
-  placement: "welcome" | "settings";
+  placement: "welcome" | "settings" | "system";
+  disabledCopy?: string;
 }) {
   const t = useTranslations("Push");
   const heading = useId();
@@ -66,7 +68,9 @@ export function DeviceNotifications({
   const [pending, setPending] = useState<Action>();
   const inFlight = useRef(false);
   const inspection = useRef<AbortController | undefined>(undefined);
+  const panelHeading = useRef<HTMLHeadingElement>(null);
   const mainAction = useRef<HTMLButtonElement>(null);
+  const testAction = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!online) return;
@@ -105,7 +109,8 @@ export function DeviceNotifications({
     inspection.current?.abort();
     setPending(action);
     setFeedback(undefined);
-    const resumeFocus = document.activeElement === mainAction.current;
+    const initiatingAction = action === "test" ? testAction : mainAction;
+    const resumeFocus = document.activeElement === initiatingAction.current;
     let subscription = device.subscription;
     try {
       if (action === "enable" && device.serverKey && !device.resetRequired) {
@@ -174,8 +179,13 @@ export function DeviceNotifications({
       setPending(undefined);
       if (resumeFocus)
         requestAnimationFrame(() => {
-          if (document.activeElement === document.body)
-            mainAction.current?.focus();
+          if (document.activeElement === document.body) {
+            const target =
+              initiatingAction.current ??
+              mainAction.current ??
+              panelHeading.current;
+            target?.focus({ preventScroll: true });
+          }
         });
     }
   }
@@ -207,8 +217,9 @@ export function DeviceNotifications({
           ? "enable"
           : undefined);
   const checkFailed = device.kind === "error";
-  const canTest = enabled && placement === "settings";
-  const showActions = online && (action || checkFailed || canTest);
+  const canTest = enabled && placement !== "welcome";
+  const manageAction = placement !== "system" ? action : undefined;
+  const showActions = online && (manageAction || checkFailed || canTest);
 
   return (
     <section
@@ -218,9 +229,11 @@ export function DeviceNotifications({
       data-placement={placement}
       data-push-device=""
     >
-      <h3 id={heading}>{t("title")}</h3>
+      <h3 id={heading} ref={panelHeading} tabIndex={-1}>
+        {t("title")}
+      </h3>
       <p className={styles.copy} role="status">
-        {t(status)}
+        {status === "disabled" ? (disabledCopy ?? t(status)) : t(status)}
       </p>
       {showActions && (
         <div className={styles.actions}>
@@ -232,6 +245,7 @@ export function DeviceNotifications({
           {canTest && (
             <Button
               key="test"
+              ref={testAction}
               variant="secondary"
               disabled={Boolean(pending)}
               loading={pending === "test"}
@@ -240,16 +254,16 @@ export function DeviceNotifications({
               {t("test")}
             </Button>
           )}
-          {action && (
+          {manageAction && (
             <Button
               key="device"
               ref={mainAction}
-              variant={action === "disable" ? "ghost" : "secondary"}
+              variant={manageAction === "disable" ? "ghost" : "secondary"}
               disabled={Boolean(pending)}
-              loading={pending === action}
-              onClick={() => void perform(action)}
+              loading={pending === manageAction}
+              onClick={() => void perform(manageAction)}
             >
-              {t(action)}
+              {t(manageAction)}
             </Button>
           )}
         </div>
