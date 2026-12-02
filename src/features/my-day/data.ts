@@ -205,17 +205,21 @@ export function useMyDayAction(actorId: string) {
     mutationFn: submitTaskAction,
     onMutate: async ({ id, input }) => {
       await client.cancelQueries({ queryKey: key });
+      const pausedId = input.action === "START" ? input.pauseTaskId : undefined;
       const previous = client
         .getQueryData<MyDay | null>(key)
-        ?.tasks.find((task) => task.id === id);
+        ?.tasks.filter((task) => task.id === id || task.id === pausedId);
       client.setQueryData<MyDay | null>(
         key,
         (current) =>
           current && {
             ...current,
-            tasks: current.tasks.map((task) =>
-              task.id === id ? preview(task, input, current) : task,
-            ),
+            tasks: current.tasks.map((task) => {
+              if (task.id === id) return preview(task, input, current);
+              if (task.id === pausedId)
+                return preview(task, { action: "PAUSE" }, current);
+              return task;
+            }),
           },
       );
       return { previous };
@@ -223,25 +227,20 @@ export function useMyDayAction(actorId: string) {
     onError: (error, { id }, context) => {
       if (error instanceof MyDayApiError && error.status === 401) {
         client.setQueryData(key, null);
-      } else if (error instanceof MyDayApiError && error.status === 404) {
+      } else {
+        const missing = error instanceof MyDayApiError && error.status === 404;
+        const previous = context?.previous ?? [];
         client.setQueryData<MyDay | null>(
           key,
           (current) =>
             current && {
               ...current,
-              tasks: current.tasks.filter((task) => task.id !== id),
-            },
-        );
-      } else if (context?.previous) {
-        const previous = context.previous;
-        client.setQueryData<MyDay | null>(
-          key,
-          (current) =>
-            current && {
-              ...current,
-              tasks: current.tasks.map((task) =>
-                task.id === previous.id ? previous : task,
-              ),
+              tasks: current.tasks
+                .filter((task) => !missing || task.id !== id)
+                .map(
+                  (task) =>
+                    previous.find((item) => item.id === task.id) ?? task,
+                ),
             },
         );
       }

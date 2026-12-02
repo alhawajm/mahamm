@@ -826,6 +826,16 @@
       "ADMIN": "Administrator"
     }
   },
+  "Overview": {
+    "attention": "Needs attention",
+    "daysLate": "{days, plural, =0 {Past due} one {{number} working day late} other {{number} working days late}}",
+    "empty": "No overdue tasks need attention right now.",
+    "loading": "Loading overdue tasks",
+    "offline": "Reconnect to load overdue tasks.",
+    "unavailable": "Couldn’t load overdue tasks.",
+    "noAccess": "This account can’t access Overview right now.",
+    "retry": "Try again"
+  },
   "WeeklyReview": {
     "title": "Weekly review",
     "sections": {
@@ -1049,6 +1059,12 @@
       "choosePerson": "Choose a person",
       "wipTitle": "More work in progress",
       "wipDescription": "Several tasks are already in progress. Start <task></task> anyway?",
+      "pauseOne": "Pause one",
+      "pauseTask": "Task to pause",
+      "chooseTask": "Choose a task",
+      "pauseAndStart": "Pause and start",
+      "pauseBack": "Back",
+      "pauseOptionsError": "Couldn’t load tasks to pause.",
       "startAnyway": "Start anyway"
     }
   },

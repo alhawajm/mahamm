@@ -16,6 +16,7 @@ import { fixedClock } from "../../src/lib/clock";
 import {
   changeTaskBlock,
   changeTaskStatus,
+  getTaskWipOptions,
 } from "../../src/server/services/task-lifecycle";
 import {
   updateTask,
@@ -921,6 +922,195 @@ describe("accepted task lifecycle on real PostgreSQL", () => {
         ).status,
       ).toBe("IN_PROGRESS");
     });
+  });
+
+  test("pause options expose only visible accepted active work the caller can pause", async () => {
+    const target = await taskAt("TODO");
+    const newer = await taskAt("IN_PROGRESS", {
+      startedAt: instant,
+      creatorId: actors.outsider.id,
+      requesterId: actors.outsider.id,
+    });
+    const older = await taskAt("IN_PROGRESS");
+    const personal = await taskAt("IN_PROGRESS", {
+      isPrivate: true,
+      creatorId: actors.owner.id,
+      requesterId: actors.owner.id,
+      startedAt: null,
+    });
+    await taskAt("IN_PROGRESS", { acceptance: "PENDING" });
+    await taskAt("IN_PROGRESS", { acceptance: "DECLINED" });
+    await taskAt("IN_PROGRESS", { ownerId: actors.outsider.id });
+    await taskAt("IN_PROGRESS", { dueDate: null });
+    await taskAt("IN_REVIEW");
+    const choices = (...tasks: Task[]) => ({
+      pauseOptions: tasks.map(({ id, title }) => ({ id, title })),
+    });
+    await expect(
+      getTaskWipOptions(database, actors.owner, target.id, clock),
+    ).resolves.toEqual(choices(older, newer, personal));
+    await expect(
+      getTaskWipOptions(database, actors.manager, target.id, clock),
+    ).resolves.toEqual(choices(older, newer));
+    await expect(
+      getTaskWipOptions(database, actors.creator, target.id, clock),
+    ).resolves.toEqual(choices(older));
+    await expect(
+      getTaskWipOptions(database, actors.outsider, target.id, clock),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      getTaskWipOptions(database, actors.manager, personal.id, clock),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      getTaskWipOptions(database, actors.owner, older.id, clock),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  test("pausing one active task and starting another preserves load above the soft limit", async () => {
+    await withSetting("wip.softLimit", 1, async () => {
+      const target = await taskAt("TODO");
+      const source = await taskAt("IN_PROGRESS");
+      const unchangedActive = await taskAt("IN_PROGRESS");
+      await unchanged(
+        target,
+        () =>
+          changeTaskStatus(
+            database,
+            actors.owner,
+            target.id,
+            { action: "START" },
+            clock,
+          ),
+        "WIP_LIMIT",
+      );
+      await expect(
+        changeTaskStatus(
+          database,
+          actors.owner,
+          target.id,
+          {
+            action: "START",
+            pauseTaskId: source.id,
+          },
+          clock,
+        ),
+      ).resolves.toMatchObject({
+        id: target.id,
+        status: "IN_PROGRESS",
+        startedAt: instant,
+      });
+      await expect(
+        database.task.findUnique({ where: { id: source.id } }),
+      ).resolves.toMatchObject({ status: "TODO", startedAt: before });
+      await expect(
+        database.task.findUnique({ where: { id: unchangedActive.id } }),
+      ).resolves.toEqual(unchangedActive);
+      await expect(
+        database.task.count({
+          where: {
+            ownerId: actors.owner.id,
+            acceptance: "ACCEPTED",
+            status: "IN_PROGRESS",
+          },
+        }),
+      ).resolves.toBe(2);
+      await expect(activity(source.id)).resolves.toEqual([
+        expect.objectContaining({
+          actorId: actors.owner.id,
+          type: "STATUS_CHANGED",
+          data: { action: "PAUSE", from: "IN_PROGRESS", to: "TODO" },
+        }),
+      ]);
+      await expect(activity(target.id)).resolves.toEqual([
+        expect.objectContaining({
+          actorId: actors.owner.id,
+          type: "STATUS_CHANGED",
+          data: { action: "START", from: "TODO", to: "IN_PROGRESS" },
+        }),
+      ]);
+    });
+  });
+
+  test("a withdrawn or unauthorized pause selection leaves the start and candidate unchanged", async () => {
+    const target = await taskAt("TODO");
+    const wrongOwner = await taskAt("IN_PROGRESS", {
+      ownerId: actors.outsider.id,
+    });
+    const protectedTask = await taskAt("IN_PROGRESS", { isPrivate: true });
+    const uneditable = await taskAt("IN_PROGRESS", {
+      creatorId: actors.outsider.id,
+    });
+    const stale = await taskAt("TODO");
+    const pending = await taskAt("IN_PROGRESS", { acceptance: "PENDING" });
+    const start = (id: string) =>
+      changeTaskStatus(
+        database,
+        actors.creator,
+        target.id,
+        {
+          action: "START",
+          pauseTaskId: id,
+        },
+        clock,
+      );
+    await unchanged(target, () => start(target.id), "INVALID_INPUT");
+    await unchanged(target, () => start("missing-task"), "CONFLICT");
+    for (const candidate of [
+      wrongOwner,
+      protectedTask,
+      uneditable,
+      stale,
+      pending,
+    ]) {
+      await unchanged(target, () => start(candidate.id), "CONFLICT");
+      expect(
+        fingerprint(
+          await database.task.findUnique({ where: { id: candidate.id } }),
+        ),
+      ).toBe(fingerprint(candidate));
+      await expect(activity(candidate.id)).resolves.toEqual([]);
+    }
+  });
+
+  test("a failed START audit rolls back both task states and the PAUSE audit", async () => {
+    const target = await taskAt("TODO");
+    const source = await taskAt("IN_PROGRESS");
+    let auditWrites = 0;
+    const failing = wrappedTransactions((transaction) => {
+      const wrapped = Object.create(transaction) as Prisma.TransactionClient;
+      const delegate = Object.create(
+        transaction.activity,
+      ) as typeof transaction.activity;
+      Object.defineProperty(delegate, "createMany", {
+        value: (args: Prisma.ActivityCreateManyArgs) => {
+          auditWrites++;
+          if (auditWrites === 2) throw new Error("Lifecycle rollback fixture");
+          return transaction.activity.createMany(args);
+        },
+      });
+      Object.defineProperty(wrapped, "activity", { value: delegate });
+      return wrapped;
+    });
+    await unchanged(
+      target,
+      () =>
+        changeTaskStatus(
+          failing,
+          actors.owner,
+          target.id,
+          {
+            action: "START",
+            pauseTaskId: source.id,
+          },
+          clock,
+        ),
+      "UNAVAILABLE",
+    );
+    expect(auditWrites).toBe(2);
+    await expect(
+      database.task.findUnique({ where: { id: source.id } }),
+    ).resolves.toEqual(source);
+    await expect(activity(source.id)).resolves.toEqual([]);
   });
 
   test("invalid WIP configuration fails closed without task or audit writes", async () => {

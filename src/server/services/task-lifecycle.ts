@@ -10,6 +10,7 @@ import {
   type LifecyclePlan,
   type TaskBlockInput,
   type TaskStatusInput,
+  type TaskWipOptions,
 } from "../../lib/task-lifecycle";
 import { can, visibleTasksWhere, type Actor } from "../auth/permissions";
 import {
@@ -52,6 +53,15 @@ async function reviewer(
   return person.id;
 }
 
+function inProgressWhere(actor: Actor, ownerId: string): Prisma.TaskWhereInput {
+  return {
+    AND: [
+      visibleTasksWhere(actor),
+      { ownerId, acceptance: "ACCEPTED", status: "IN_PROGRESS" },
+    ],
+  };
+}
+
 async function checkWip(
   transaction: Prisma.TransactionClient,
   actor: Actor,
@@ -65,16 +75,7 @@ async function checkWip(
   if (typeof limit !== "number" || !Number.isSafeInteger(limit) || limit < 0)
     throw new TaskError("UNAVAILABLE");
   const count = await transaction.task.count({
-    where: {
-      AND: [
-        visibleTasksWhere(actor),
-        {
-          ownerId: task.ownerId,
-          acceptance: "ACCEPTED",
-          status: "IN_PROGRESS",
-        },
-      ],
-    },
+    where: inProgressWhere(actor, task.ownerId),
   });
   // A machine confirmation code reveals no private or per-person numeric data.
   if (count >= limit) throw new TaskError("WIP_LIMIT");
@@ -208,6 +209,51 @@ export async function changeTaskStatus(
   });
 }
 
+export async function getTaskWipOptions(
+  database: TaskDatabase,
+  actor: Actor | null | undefined,
+  id: string,
+  clock: Clock,
+): Promise<TaskWipOptions> {
+  const now = taskInstant(clock);
+  return taskTransaction(database, async (transaction) => {
+    const current = await taskActor(transaction, actor);
+    const task = await visibleTask(transaction, current, id);
+    const start = { action: "START", startAnyway: false } as const;
+    authorizeStatus(current, task, start);
+    policy(() => planStatusChange(task, start, now));
+
+    const candidates = await transaction.task.findMany({
+      where: {
+        AND: [
+          inProgressWhere(current, task.ownerId),
+          { dueDate: { not: null } },
+        ],
+      },
+      select: {
+        id: true,
+        title: true,
+        ownerId: true,
+        requesterId: true,
+        creatorId: true,
+        isPrivate: true,
+      },
+      orderBy: [
+        { startedAt: { sort: "asc", nulls: "last" } },
+        { updatedAt: "asc" },
+        { id: "asc" },
+      ],
+    });
+    return {
+      pauseOptions: candidates.flatMap((candidate) =>
+        can(current, "task.transition", candidate)
+          ? [{ id: candidate.id, title: candidate.title }]
+          : [],
+      ),
+    };
+  });
+}
+
 /** Run the ordinary lifecycle command inside a transaction owned by the caller. */
 export async function applyTaskStatus(
   transaction: Prisma.TransactionClient,
@@ -221,8 +267,26 @@ export async function applyTaskStatus(
   const plan = policy(() =>
     planStatusChange(task, command, now, selectedReviewer),
   );
-  if (command.action === "START" && !command.startAnyway)
-    await checkWip(transaction, current, task);
+  if (command.action === "START") {
+    if (command.pauseTaskId) {
+      if (command.pauseTaskId === task.id) throw new TaskError("INVALID_INPUT");
+      const selected = await transaction.task.findFirst({
+        where: {
+          AND: [
+            inProgressWhere(current, task.ownerId),
+            { id: command.pauseTaskId },
+          ],
+        },
+      });
+      if (!selected || !can(current, "task.transition", selected))
+        throw new TaskError("CONFLICT");
+      const pause = { action: "PAUSE" } as const;
+      const pausePlan = policy(() => planStatusChange(selected, pause, now));
+      await savePlan(transaction, current, selected, pausePlan, now, pause);
+    } else if (!command.startAnyway) {
+      await checkWip(transaction, current, task);
+    }
+  }
   return savePlan(transaction, current, task, plan, now, command);
 }
 

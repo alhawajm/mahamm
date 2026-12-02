@@ -758,6 +758,7 @@ export function TaskDetailView({
       {workflowDialog && (
         <TaskActionSheet
           key={workflowDialog}
+          actorId={detail.actor.id}
           task={task}
           day={detail}
           command={workflowDialog}

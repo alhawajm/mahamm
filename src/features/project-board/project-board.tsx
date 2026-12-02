@@ -504,6 +504,7 @@ export function ProjectBoard({
       </DndContext>
       {draft && (
         <TaskActionSheet
+          actorId={data.actorId}
           task={draft.task}
           day={{
             today,

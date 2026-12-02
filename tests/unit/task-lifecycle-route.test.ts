@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { POST as statusPost } from "../../src/app/api/tasks/[taskId]/status/route";
+import {
+  GET as statusGet,
+  POST as statusPost,
+} from "../../src/app/api/tasks/[taskId]/status/route";
 import { POST as blockPost } from "../../src/app/api/tasks/[taskId]/block/route";
 import type { Task } from "../../src/generated/prisma/client";
+import { taskWipActorHeader } from "../../src/lib/task-lifecycle";
 import { taskDto } from "../../src/lib/tasks";
 import type { SessionIdentity } from "../../src/server/auth/identity";
 import {
   type changeTaskStatus,
   type changeTaskBlock,
+  type getTaskWipOptions,
 } from "../../src/server/services/task-lifecycle";
 import { TaskError } from "../../src/server/services/tasks";
 import en from "../../messages/en.json";
@@ -16,6 +21,7 @@ const dependencies = vi.hoisted(() => ({
   getActor: vi.fn<() => Promise<SessionIdentity | null>>(),
   status: vi.fn<typeof changeTaskStatus>(),
   block: vi.fn<typeof changeTaskBlock>(),
+  wipOptions: vi.fn<typeof getTaskWipOptions>(),
   databaseAccess: vi.fn(),
 }));
 vi.mock("../../src/server/auth/auth", () => ({
@@ -33,6 +39,7 @@ vi.mock("../../src/server/services/task-lifecycle", async (importOriginal) => ({
   >()),
   changeTaskStatus: dependencies.status,
   changeTaskBlock: dependencies.block,
+  getTaskWipOptions: dependencies.wipOptions,
 }));
 
 const actor: SessionIdentity = {
@@ -111,6 +118,11 @@ function request(
   });
 }
 const context = () => ({ params: Promise.resolve({ taskId: task.id }) });
+function optionsRequest(expectedActor?: string) {
+  return new Request(`http://localhost:3000/api/tasks/${task.id}/status`, {
+    headers: expectedActor ? { [taskWipActorHeader]: expectedActor } : {},
+  });
+}
 async function failure(
   response: Response,
   status: number,
@@ -129,6 +141,7 @@ beforeEach(() => {
   dependencies.getActor.mockReset().mockResolvedValue(actor);
   dependencies.status.mockReset().mockResolvedValue(task);
   dependencies.block.mockReset().mockResolvedValue(task);
+  dependencies.wipOptions.mockReset().mockResolvedValue({ pauseOptions: [] });
   dependencies.databaseAccess.mockReset();
 });
 afterEach(() => {
@@ -283,6 +296,29 @@ describe("lifecycle POST routes", () => {
       expect.any(Object),
     );
   });
+  test("START can name a pause candidate or override the limit", async () => {
+    const selection = { action: "START", pauseTaskId: "another-task" };
+    const response = await statusPost(request("status", selection), context());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(taskDto(task));
+    expect(dependencies.status).toHaveBeenCalledWith(
+      {},
+      actor,
+      task.id,
+      { ...selection, startAnyway: false },
+      expect.any(Object),
+    );
+    await failure(
+      await statusPost(
+        request("status", { ...selection, startAnyway: true }),
+        context(),
+      ),
+      400,
+      "INVALID_INPUT",
+      "invalidInput",
+    );
+    expect(dependencies.status).toHaveBeenCalledOnce();
+  });
   test("UNBLOCK forwards only its explicit command", async () => {
     expect(
       (await blockPost(request("block", { action: "UNBLOCK" }), context()))
@@ -313,5 +349,56 @@ describe("lifecycle POST routes", () => {
     expect(en.TaskErrors.wipLimit).not.toMatch(/\d/);
     expect(ar.TaskErrors.wipLimit).toMatch(/\p{Script=Arabic}/u);
     expect(ar.TaskErrors.wipLimit).not.toMatch(/\d/);
+  });
+});
+
+describe("WIP options GET route", () => {
+  test("returns uncached, actor-bound pause options", async () => {
+    const options = {
+      pauseOptions: [{ id: "started-task", title: "Review workshop notes" }],
+    };
+    dependencies.wipOptions.mockResolvedValueOnce(options);
+    const response = await statusGet(optionsRequest(actor.id), context());
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual(options);
+    expect(dependencies.wipOptions).toHaveBeenCalledWith(
+      {},
+      actor,
+      task.id,
+      expect.objectContaining({ now: expect.any(Function) }),
+    );
+  });
+
+  test.each([undefined, "previous-account"])(
+    "rejects an unbound or stale actor before database access",
+    async (expectedActor) => {
+      await failure(
+        await statusGet(optionsRequest(expectedActor), context()),
+        403,
+        "FORBIDDEN",
+        "forbidden",
+      );
+      expect(dependencies.databaseAccess).not.toHaveBeenCalled();
+      expect(dependencies.wipOptions).not.toHaveBeenCalled();
+    },
+  );
+
+  test("requires sign-in and preserves the private-target response", async () => {
+    dependencies.getActor.mockResolvedValueOnce(null);
+    await failure(
+      await statusGet(optionsRequest(actor.id), context()),
+      401,
+      "UNAUTHENTICATED",
+      "unauthenticated",
+    );
+    expect(dependencies.databaseAccess).not.toHaveBeenCalled();
+    dependencies.wipOptions.mockRejectedValueOnce(new TaskError("NOT_FOUND"));
+    await failure(
+      await statusGet(optionsRequest(actor.id), context()),
+      404,
+      "NOT_FOUND",
+      "notFound",
+    );
   });
 });

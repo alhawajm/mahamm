@@ -523,6 +523,7 @@ export function MyDayScreen({
         >
           <TaskActionSheet
             key={`${panel.taskId}:${panel.kind}`}
+            actorId={day.actor.id}
             task={activeTask}
             day={day}
             command={panel.kind}

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useId,
   useRef,
   useState,
@@ -8,20 +9,25 @@ import {
   type FormEvent,
   type RefObject,
 } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Button, Field, Select, Textarea } from "../../components/ui/controls";
 import { DatePicker } from "../../components/ui/date-picker";
 import { Sheet } from "../../components/ui/overlays";
 import type { MyDay, MyDayTask } from "../../lib/my-day";
 import type { TaskDetailPerson } from "../../lib/task-detail";
-import type { MyDayAction } from "./data";
+import {
+  taskWipActorHeader,
+  taskWipOptionsSchema,
+} from "../../lib/task-lifecycle";
+import { taskApiError, type MyDayAction } from "./data";
 import styles from "./my-day-screen.module.css";
 import { personName, type FormCommand } from "./task-row";
 
 export type ActionProblem = "couldNotSave" | "changed" | "noAccess" | "offline";
 type ActionTask = Pick<
   MyDayTask,
-  "title" | "dueDate" | "ownerId" | "requesterId" | "isPrivate"
+  "id" | "title" | "dueDate" | "ownerId" | "requesterId" | "isPrivate"
 >;
 type ActionCalendar = Pick<MyDay, "today" | "holidays" | "people">;
 export type BlockReasonEditorProps = {
@@ -33,6 +39,7 @@ export type BlockReasonEditorProps = {
 };
 
 export function TaskActionSheet({
+  actorId,
   task,
   day,
   command,
@@ -43,6 +50,7 @@ export function TaskActionSheet({
   onSubmit,
   onClose,
 }: {
+  actorId: string;
   task: ActionTask;
   day: ActionCalendar;
   command: FormCommand | "WIP";
@@ -68,10 +76,37 @@ export function TaskActionSheet({
       : "",
   );
   const [problem, setProblem] = useState<ActionProblem>();
+  const [choosingPause, setChoosingPause] = useState(false);
+  const [pauseTaskId, setPauseTaskId] = useState("");
   const submitting = useRef(false);
   const textFocus = useRef<HTMLTextAreaElement>(null);
+  const pauseButton = useRef<HTMLButtonElement>(null);
   const fieldId = useId();
   const wip = command === "WIP";
+  const alternatives = useQuery({
+    queryKey: ["wip-options", actorId, task.id],
+    enabled: wip && online,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const response = await fetch(
+        `/api/tasks/${encodeURIComponent(task.id)}/status`,
+        {
+          cache: "no-store",
+          headers: { [taskWipActorHeader]: actorId },
+          signal,
+        },
+      );
+      if (!response.ok) throw await taskApiError(response);
+      return taskWipOptionsSchema.parse(await response.json());
+    },
+  });
+  const pauseOptions = alternatives.isSuccess
+    ? alternatives.data.pauseOptions
+    : [];
+  useEffect(() => {
+    if (choosingPause) document.getElementById(fieldId)?.focus();
+  }, [choosingPause, fieldId]);
   const schedule = command === "SCHEDULE";
   const personField = command === "SEND_FOR_REVIEW" || command === "HAND_OVER";
   const textField = !schedule && !personField && !wip;
@@ -80,12 +115,16 @@ export function TaskActionSheet({
       ? id !== task.ownerId
       : !task.isPrivate || id === task.ownerId,
   );
-  const actionLabel = wip ? t("dialogs.startAnyway") : t(`action.${command}`);
+  const actionLabel = wip
+    ? t(choosingPause ? "dialogs.pauseAndStart" : "dialogs.startAnyway")
+    : t(`action.${command}`);
 
   function draft(): MyDayAction {
     switch (command) {
       case "WIP":
-        return { action: "START", startAnyway: true };
+        return choosingPause
+          ? { action: "START", startAnyway: false, pauseTaskId }
+          : { action: "START", startAnyway: true };
       case "SCHEDULE":
         return { action: command, dueDate: date };
       case "HAND_OVER":
@@ -108,6 +147,7 @@ export function TaskActionSheet({
   const unavailable =
     busy ||
     !online ||
+    (choosingPause && !pauseOptions.some(({ id }) => id === pauseTaskId)) ||
     (personField && !person) ||
     (textField && !message.trim());
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -140,6 +180,26 @@ export function TaskActionSheet({
       initialFocusRef={textField ? textFocus : undefined}
     >
       <form className={styles.form} onSubmit={submit}>
+        {wip && choosingPause && (
+          <Field id={fieldId} label={t("dialogs.pauseTask")}>
+            <Select
+              id={fieldId}
+              value={pauseTaskId}
+              onValueChange={setPauseTaskId}
+              disabled={busy || !online}
+              placeholder={t("dialogs.chooseTask")}
+              options={pauseOptions.map(({ id, title }) => ({
+                value: id,
+                label: title,
+              }))}
+            />
+          </Field>
+        )}
+        {wip && online && alternatives.isError && (
+          <p className={styles.notice} role="status">
+            {t("dialogs.pauseOptionsError")}
+          </p>
+        )}
         {schedule && (
           <DatePicker
             value={date}
@@ -224,9 +284,30 @@ export function TaskActionSheet({
           </p>
         )}
         <div className={styles.formActions}>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
-            {t("cancel")}
+          <Button
+            variant={wip ? "ghost" : "secondary"}
+            onClick={
+              choosingPause
+                ? () => {
+                    setChoosingPause(false);
+                    requestAnimationFrame(() => pauseButton.current?.focus());
+                  }
+                : onClose
+            }
+            disabled={busy}
+          >
+            {choosingPause ? t("dialogs.pauseBack") : t("cancel")}
           </Button>
+          {wip && !choosingPause && pauseOptions.length > 0 && (
+            <Button
+              ref={pauseButton}
+              variant="secondary"
+              onClick={() => setChoosingPause(true)}
+              disabled={busy || !online}
+            >
+              {t("dialogs.pauseOne")}
+            </Button>
+          )}
           <Button
             type="submit"
             variant={command === "DROP" ? "danger" : "primary"}

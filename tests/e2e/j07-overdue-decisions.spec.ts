@@ -1,0 +1,235 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import ar from "../../messages/ar.json" with { type: "json" };
+import en from "../../messages/en.json" with { type: "json" };
+import { seedDatabase } from "../../prisma/seed";
+import { SEED_IDS, SEED_REFERENCE_ISO } from "../../prisma/seed-data";
+import { Prisma } from "../../src/generated/prisma/client";
+import { calendarDateToStorage } from "../../src/lib/time";
+import {
+  browserTaskDatabase,
+  fixtureOrigin,
+  signInTaskPersona,
+} from "../helpers/task-detail-browser";
+
+const database = browserTaskDatabase("J7");
+const limitKey = "wip.softLimit";
+const ownerId = SEED_IDS.users.ali;
+const dates = {
+  dueDate: calendarDateToStorage("2026-10-27"),
+  createdAt: new Date(SEED_REFERENCE_ISO),
+  lastActivityAt: new Date(SEED_REFERENCE_ISO),
+};
+
+test.beforeAll(async () => {
+  await seedDatabase(database);
+});
+test.afterAll(async () => {
+  await database.$disconnect();
+});
+
+function statusWrite(
+  page: Page,
+  taskId: string,
+  activate: () => Promise<void>,
+) {
+  return Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        new URL(response.url()).pathname === `/api/tasks/${taskId}/status`,
+    ),
+    activate(),
+  ]).then(([response]) => response);
+}
+
+for (const locale of ["en", "ar"] as const) {
+  test(`${locale}: pause one task to start another, or start anyway`, async ({
+    browser,
+  }) => {
+    const phone = locale === "ar";
+    const copy = phone ? ar : en;
+    const dialogs = copy.MyDay.dialogs;
+    const prefix = `j07-wip-${randomUUID()}`;
+    const targetId = `${prefix}-start`;
+    const pausedId = `${prefix}-pause`;
+    const anywayId = `${prefix}-anyway`;
+    const otherId = `${prefix}-other-owner`;
+    const pausedTitle = "Confirm the room · تأكيد القاعة";
+    const otherTitle = "Other owner's fixture · مهمة موظف آخر";
+    const [originalLimit, originalPreferences] = await Promise.all([
+      database.setting.findUnique({ where: { key: limitKey } }),
+      database.user.findUniqueOrThrow({
+        where: { id: ownerId },
+        select: { locale: true, theme: true, updatedAt: true },
+      }),
+    ]);
+    const context = await browser.newContext({
+      baseURL: fixtureOrigin,
+      viewport: phone
+        ? { width: 375, height: 844 }
+        : { width: 1440, height: 1000 },
+      hasTouch: phone,
+      isMobile: phone,
+      extraHTTPHeaders: { "x-mahamm-test-now": SEED_REFERENCE_ISO },
+    });
+    try {
+      await database.setting.upsert({
+        where: { key: limitKey },
+        create: { key: limitKey, value: 1 },
+        update: { value: 1 },
+      });
+      await database.user.update({
+        where: { id: ownerId },
+        data: { locale, theme: phone ? "DARK" : "LIGHT" },
+      });
+      await database.task.createMany({
+        data: (
+          [
+            {
+              id: targetId,
+              title: "Send the invite · أرسل الدعوة",
+              ownerId,
+              status: "TODO",
+            },
+            {
+              id: pausedId,
+              title: pausedTitle,
+              ownerId,
+              status: "IN_PROGRESS",
+            },
+            {
+              id: anywayId,
+              title: "Prepare a reply · جهّز الرد",
+              ownerId,
+              status: "TODO",
+            },
+            {
+              id: otherId,
+              title: otherTitle,
+              ownerId: SEED_IDS.users.sara,
+              status: "IN_PROGRESS",
+            },
+          ] as const
+        ).map(({ status, ...item }) => ({
+          ...item,
+          ...dates,
+          status,
+          creatorId: item.ownerId,
+          requesterId: item.ownerId,
+          acceptance: "ACCEPTED",
+          startedAt: status === "IN_PROGRESS" ? dates.createdAt : null,
+        })),
+      });
+      await signInTaskPersona(context.request, "ali");
+      const page = await context.newPage();
+      const detail = page.locator("[data-task-detail]");
+      const prompt = page.getByRole("dialog", { name: dialogs.wipTitle });
+      const button = (region: Locator, label: string) =>
+        region.getByRole("button", { name: label, exact: true });
+      const activate = (control: Locator) =>
+        phone ? control.tap() : control.press("Enter");
+      const taskStatus = (id: string) =>
+        database.task.findUniqueOrThrow({
+          where: { id },
+          select: { status: true },
+        });
+
+      async function openPrompt(taskId: string) {
+        expect((await page.goto(`/tasks/${taskId}`))?.status()).toBe(200);
+        await expect(page.locator("html")).toHaveAttribute(
+          "dir",
+          phone ? "rtl" : "ltr",
+        );
+        const start = button(detail, copy.MyDay.action.START);
+        await expect(start).toBeEnabled();
+        const bounced = await statusWrite(page, taskId, () => activate(start));
+        expect(bounced.status()).toBe(409);
+        expect(await bounced.json()).toEqual({
+          error: { code: "WIP_LIMIT", messageKey: "TaskErrors.wipLimit" },
+        });
+        await expect(prompt).toBeVisible();
+        await expect(taskStatus(taskId)).resolves.toEqual({ status: "TODO" });
+      }
+
+      await openPrompt(targetId);
+      const pauseOne = button(prompt, dialogs.pauseOne);
+      await expect(pauseOne).toBeEnabled();
+      await activate(pauseOne);
+      const choose = prompt.getByRole("combobox", { name: dialogs.pauseTask });
+      const pauseAndStart = button(prompt, dialogs.pauseAndStart);
+      await expect(pauseAndStart).toBeDisabled();
+      await activate(choose);
+      const selected = page.getByRole("option", {
+        name: pausedTitle,
+        exact: true,
+      });
+      await expect(selected).toBeVisible();
+      await expect(
+        page.getByRole("option", { name: otherTitle, exact: true }),
+      ).toHaveCount(0);
+      await activate(selected);
+      await expect(pauseAndStart).toBeEnabled();
+      const paused = await statusWrite(page, targetId, () =>
+        activate(pauseAndStart),
+      );
+      expect(paused.status()).toBe(200);
+      expect(paused.request().postDataJSON()).toMatchObject({
+        action: "START",
+        pauseTaskId: pausedId,
+      });
+      await expect(prompt).toHaveCount(0);
+      await expect(button(detail, copy.MyDay.action.COMPLETE)).toBeVisible();
+      await expect(taskStatus(targetId)).resolves.toEqual({
+        status: "IN_PROGRESS",
+      });
+      await expect(taskStatus(pausedId)).resolves.toEqual({ status: "TODO" });
+      await expect(taskStatus(otherId)).resolves.toEqual({
+        status: "IN_PROGRESS",
+      });
+
+      await openPrompt(anywayId);
+      const anyway = await statusWrite(page, anywayId, () =>
+        activate(button(prompt, dialogs.startAnyway)),
+      );
+      expect(anyway.status()).toBe(200);
+      expect(anyway.request().postDataJSON()).toEqual({
+        action: "START",
+        startAnyway: true,
+      });
+      await expect(prompt).toHaveCount(0);
+      await expect(taskStatus(anywayId)).resolves.toEqual({
+        status: "IN_PROGRESS",
+      });
+      await expect(taskStatus(targetId)).resolves.toEqual({
+        status: "IN_PROGRESS",
+      });
+    } finally {
+      try {
+        await context.close();
+      } finally {
+        await database.notification.deleteMany({
+          where: { taskId: { startsWith: prefix } },
+        });
+        await database.task.deleteMany({
+          where: { id: { startsWith: prefix } },
+        });
+        await database.user.update({
+          where: { id: ownerId },
+          data: originalPreferences,
+        });
+        if (originalLimit) {
+          const value =
+            originalLimit.value === null
+              ? Prisma.JsonNull
+              : originalLimit.value;
+          await database.setting.upsert({
+            where: { key: limitKey },
+            create: { key: limitKey, value },
+            update: { value },
+          });
+        } else await database.setting.deleteMany({ where: { key: limitKey } });
+      }
+    }
+  });
+}

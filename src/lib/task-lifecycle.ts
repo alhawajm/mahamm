@@ -21,8 +21,13 @@ export const taskStatusInputSchema = z.discriminatedUnion("action", [
     .object({
       action: z.literal("START"),
       startAnyway: z.boolean().default(false),
+      pauseTaskId: taskIdentifierSchema.optional(),
     })
-    .strict(),
+    .strict()
+    .refine(
+      ({ startAnyway, pauseTaskId }) =>
+        !startAnyway || pauseTaskId === undefined,
+    ),
   z.object({ action: z.literal("PAUSE") }).strict(),
   z.object({ action: z.literal("COMPLETE") }).strict(),
   z
@@ -48,6 +53,13 @@ export const taskBlockInputSchema = z.discriminatedUnion("action", [
 ]);
 export type TaskStatusInput = z.infer<typeof taskStatusInputSchema>;
 export type TaskBlockInput = z.infer<typeof taskBlockInputSchema>;
+export const taskWipActorHeader = "x-mahamm-wip-actor";
+export const taskWipOptionsSchema = z.strictObject({
+  pauseOptions: z.array(
+    z.strictObject({ id: taskIdentifierSchema, title: z.string() }),
+  ),
+});
+export type TaskWipOptions = z.infer<typeof taskWipOptionsSchema>;
 export type LifecycleTask = Readonly<
   Pick<
     Task,

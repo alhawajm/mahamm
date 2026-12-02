@@ -322,7 +322,9 @@ The Team person page puts each task in the first matching section: current in-pr
 ### 5.5 WIP soft limit
 - Starting a task when the owner already has `wip.softLimit` tasks IN_PROGRESS shows a non-blocking prompt: "You have 3 tasks in progress. Start this one anyway?" with options *Start anyway* · *Pause one* (pick one to move back to TODO).
 
-The P1-01b API expresses that confirmation as `WIP_LIMIT`/409 on START without writes, then permits an explicit `startAnyway: true` retry after ordinary authorization. The count is ACCEPTED IN_PROGRESS work for the task owner, AND `visibleTasksWhere(actor)`; hidden private work never contributes to another actor's threshold signal. The response contains the machine code/message key, not workload counts. RETURN has no WIP confirmation gate. PAUSE supplies the documented operation used by the future UI's Pause one choice.
+The API returns `WIP_LIMIT`/409 on START without writes and permits a `startAnyway: true` retry after ordinary authorization. The count includes visible ACCEPTED IN_PROGRESS work for the task owner. The response contains the machine code and message key. RETURN has no WIP confirmation gate.
+
+**Pause one** lists the visible accepted tasks with the same owner that the current person can pause. The selected task moves back to To Do and the new one starts in one transaction. Both use the normal lifecycle checks and history. This replacement works when the owner's existing workload is already above the threshold because it keeps the number of tasks in progress steady. The picker reads only task IDs and titles through the actor-bound status route.
 
 ### 5.6 Lifecycle command contract (P1-01b, D-61)
 
