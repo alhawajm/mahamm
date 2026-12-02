@@ -11,7 +11,13 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import * as DropdownMenu from "radix-ui/dropdown-menu";
 import { useDirection } from "radix-ui/direction";
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { StatusPill } from "../../components/ui/content";
 import { Button } from "../../components/ui/controls";
 import { useToast } from "../../components/ui/overlays";
@@ -55,6 +61,10 @@ import {
 } from "./detail-mentions";
 import { DetailRecurrence } from "./detail-recurrence";
 import styles from "./task-detail-view.module.css";
+
+const subscribe = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
 
 type FormResult = Promise<ActionProblem | undefined>;
 type Dialog =
@@ -290,6 +300,7 @@ export function TaskDetailView({
   const common = useTranslations("MyDay");
   const ui = useTranslations("Ui");
   const toast = useToast();
+  const hydrated = useSyncExternalStore(subscribe, clientReady, serverReady);
   const { enabled: shortcutsEnabled } = useShortcutPreference();
   const { task, owner, permissions, closedBy } = detail;
   const canOpenRepeat =
@@ -506,7 +517,7 @@ export function TaskDetailView({
                 className={styles.icon}
                 aria-label={t("more")}
                 title={t("more")}
-                disabled={disabled}
+                disabled={disabled || !hydrated}
               >
                 <Ellipsis size={20} aria-hidden="true" />
               </Button>

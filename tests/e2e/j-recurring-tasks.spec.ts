@@ -108,22 +108,27 @@ for (const { locale, theme, width, keyboard } of variants) {
       });
 
       async function openRepeat() {
-        const reading = page.waitForResponse(
-          (response) =>
-            new URL(response.url()).pathname === path &&
-            response.request().method() === "GET",
-          { timeout: 30_000 },
-        );
-        if (keyboard) {
-          await more.press("Enter");
-          await expect(menuItem).toBeVisible();
-          await menuItem.press("Enter");
-        } else {
-          await more.tap();
-          await menuItem.tap();
-        }
-        await expect(dialog).toBeVisible();
-        expect((await reading).status()).toBe(200);
+        await expect(more).toBeEnabled({ timeout: 20_000 });
+        const [response] = await Promise.all([
+          page.waitForResponse(
+            (response) =>
+              new URL(response.url()).pathname === path &&
+              response.request().method() === "GET",
+            { timeout: 30_000 },
+          ),
+          (async () => {
+            if (keyboard) {
+              await more.press("Enter");
+              await expect(menuItem).toBeVisible();
+              await menuItem.press("Enter");
+            } else {
+              await more.tap();
+              await menuItem.tap();
+            }
+            await expect(dialog).toBeVisible();
+          })(),
+        ]);
+        expect(response.status()).toBe(200);
         await expect(interval).toBeEnabled();
       }
 
@@ -184,13 +189,13 @@ for (const { locale, theme, width, keyboard } of variants) {
         weekdays: [0],
         everyNWeeks: 2,
       });
+      await expect(dialog).toHaveCount(0);
 
-      await page.reload();
       await openRepeat();
       await expect(interval).toHaveValue("2");
       expect(await submit(stop)).toEqual({ canManage: true, rule: null });
+      await expect(dialog).toHaveCount(0);
 
-      await page.reload();
       await openRepeat();
       await expect(stop).toHaveCount(0);
       expect((await context.request.get(path)).status()).toBe(200);
