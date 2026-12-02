@@ -8,12 +8,10 @@ import {
   ChevronDown,
   Ellipsis,
   Folder,
+  House,
   Inbox,
-  LayoutDashboard,
   Settings,
-  Sun,
   Users,
-  type LucideIcon,
 } from "lucide-react";
 import * as Tooltip from "radix-ui/tooltip";
 import { useId, useState, type ReactNode } from "react";
@@ -25,29 +23,23 @@ import { Button } from "../ui/controls";
 import { Sheet } from "../ui/overlays";
 import styles from "./shell-navigation.module.css";
 
-export interface ShellUser {
-  nameEn: string;
-  nameAr: string | null;
-  role: "MEMBER" | "MANAGER" | "EXECUTIVE" | "ADMIN";
-}
-
 export interface PinnedProject {
   id: string;
   name: string;
 }
 
-interface NavigationItem {
-  key:
-    | "myDay"
-    | "inbox"
-    | "team"
-    | "projects"
-    | "review"
-    | "overview"
-    | "settings";
-  href: string;
-  icon: LucideIcon;
-}
+const destinations = {
+  home: { href: "/", icon: House },
+  inbox: { href: "/inbox", icon: Inbox },
+  calendar: { href: "/calendar", icon: CalendarDays },
+  projects: { href: "/projects", icon: Folder },
+  team: { href: "/team", icon: Users },
+  settings: { href: "/settings", icon: Settings },
+} as const;
+type NavigationKey = keyof typeof destinations;
+const primary = ["home", "inbox", "calendar", "projects", "team"] as const;
+const more = ["projects", "team", "settings"] as const;
+const homePages = ["/my-tasks", "/review", "/overview"] as const;
 
 export function ShellHint({
   label,
@@ -73,17 +65,13 @@ function selected(pathname: string, href: string) {
 }
 
 export function ShellNavigation({
-  user,
   inboxCount,
   pinnedProjects,
   accountMenu,
-  reviewToday = false,
 }: {
-  user: ShellUser;
   inboxCount: number;
   pinnedProjects: readonly PinnedProject[];
   accountMenu: ReactNode;
-  reviewToday?: boolean;
 }) {
   const t = useTranslations("Shell");
   const app = useTranslations("App");
@@ -94,50 +82,17 @@ export function ShellNavigation({
   const [pinsOpen, setPinsOpen] = useState(true);
   const [moreOpen, setMoreOpen] = useState(false);
   const pinsId = useId();
-  const elevated =
-    user.role === "MANAGER" ||
-    user.role === "EXECUTIVE" ||
-    user.role === "ADMIN";
   const number = new Intl.NumberFormat(preferences.locale, {
     numberingSystem: "latn",
   });
-  const primary: NavigationItem[] = [
-    { key: "myDay", href: "/", icon: Sun },
-    { key: "inbox", href: "/inbox", icon: Inbox },
-    { key: "team", href: "/team", icon: Users },
-    { key: "projects", href: "/projects", icon: Folder },
-    { key: "review", href: "/review", icon: CalendarDays },
-    ...(elevated
-      ? [{ key: "overview" as const, href: "/overview", icon: LayoutDashboard }]
-      : []),
-  ];
-  const settings: NavigationItem = {
-    key: "settings",
-    href: "/settings",
-    icon: Settings,
-  };
-  const more = [
-    ...primary.filter((item) =>
-      ["projects", "review", "overview"].includes(item.key),
-    ),
-    settings,
-  ];
 
-  function badge(key: NavigationItem["key"]) {
-    if (key === "review" && reviewToday) {
-      return (
-        <span className={`${styles.badge} ${styles.reviewBadge}`}>
-          {t("todayBadge")}
-        </span>
-      );
-    }
+  function badge(key: NavigationKey) {
     return key === "inbox" && inboxCount > 0 ? (
       <bdi className={styles.badge}>{number.format(inboxCount)}</bdi>
     ) : null;
   }
 
-  function navigationName(key: NavigationItem["key"], badgeFirst = false) {
-    if (key === "review" && reviewToday) return t("reviewToday");
+  function navigationName(key: NavigationKey, badgeFirst = false) {
     if (key !== "inbox" || inboxCount <= 0) return t(key);
     return t(badgeFirst ? "inboxBadgeFirst" : "inboxBadgeLast", {
       count: inboxCount,
@@ -145,26 +100,56 @@ export function ShellNavigation({
     });
   }
 
-  function link(item: NavigationItem, inSheet = false) {
-    const Icon = item.icon;
-    const active = selected(pathname, item.href);
+  function isActive(key: NavigationKey) {
+    return (
+      selected(pathname, destinations[key].href) ||
+      (key === "home" && homePages.some((href) => selected(pathname, href)))
+    );
+  }
+
+  function currentPage(key: NavigationKey) {
+    return (
+      key === "home" || key === "projects"
+        ? pathname === destinations[key].href
+        : isActive(key)
+    )
+      ? "page"
+      : undefined;
+  }
+
+  function link(key: NavigationKey, inSheet = false) {
+    const { href, icon: Icon } = destinations[key];
     return (
       <Link
-        href={item.href}
+        href={href}
         className={styles.navLink}
-        data-active={active || undefined}
-        data-review-today={(item.key === "review" && reviewToday) || undefined}
-        aria-current={
-          (item.key === "projects" ? pathname === item.href : active)
-            ? "page"
-            : undefined
-        }
-        aria-label={navigationName(item.key)}
+        data-active={isActive(key) || undefined}
+        aria-current={currentPage(key)}
+        aria-label={navigationName(key)}
         onClick={inSheet ? () => setMoreOpen(false) : undefined}
       >
         <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-        <span className={styles.navLabel}>{t(item.key)} </span>
-        {badge(item.key)}
+        <span className={styles.navLabel}>{t(key)} </span>
+        {badge(key)}
+      </Link>
+    );
+  }
+
+  function phoneLink(key: NavigationKey) {
+    const { href, icon: Icon } = destinations[key];
+    return (
+      <Link
+        href={href}
+        className={styles.bottomItem}
+        data-active={isActive(key) || undefined}
+        aria-label={navigationName(key, true)}
+        aria-current={currentPage(key)}
+      >
+        <span className={styles.bottomIcon}>
+          <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+          {badge(key)}
+        </span>
+        <span> {t(key)}</span>
       </Link>
     );
   }
@@ -183,21 +168,12 @@ export function ShellNavigation({
           </Link>
         </div>
         <nav className={styles.navigation} aria-label={t("navigationLabel")}>
-          {primary.map((item) => {
-            const showPins =
-              item.key === "projects" && pinnedProjects.length > 0;
+          {primary.map((key) => {
+            const showPins = key === "projects" && pinnedProjects.length > 0;
             return (
-              <div key={item.key}>
+              <div key={key}>
                 <div className={styles.projectRow}>
-                  <ShellHint
-                    label={
-                      item.key === "review" && reviewToday
-                        ? t("reviewToday")
-                        : t(item.key)
-                    }
-                  >
-                    {link(item)}
-                  </ShellHint>
+                  <ShellHint label={t(key)}>{link(key)}</ShellHint>
                   {showPins && (
                     <Button
                       variant="ghost"
@@ -249,7 +225,7 @@ export function ShellNavigation({
           })}
         </nav>
         <div className={styles.sidebarFooter}>
-          <ShellHint label={t("settings")}>{link(settings)}</ShellHint>
+          <ShellHint label={t("settings")}>{link("settings")}</ShellHint>
           {accountMenu}
           <ShellHint label={t(collapsed ? "expandSidebar" : "collapseSidebar")}>
             <Button
@@ -274,35 +250,10 @@ export function ShellNavigation({
         className={styles.bottomNavigation}
         aria-label={t("navigationLabel")}
       >
-        {primary.slice(0, 2).map((item) => {
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.key}
-              href={item.href}
-              className={styles.bottomItem}
-              aria-label={navigationName(item.key, true)}
-              aria-current={selected(pathname, item.href) ? "page" : undefined}
-            >
-              <span className={styles.bottomIcon}>
-                <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-                {badge(item.key)}
-              </span>
-              <span> {t(item.key)}</span>
-            </Link>
-          );
-        })}
+        {phoneLink("home")}
+        {phoneLink("inbox")}
         <PhoneCapture />
-        <Link
-          href="/team"
-          className={styles.bottomItem}
-          aria-current={selected(pathname, "/team") ? "page" : undefined}
-        >
-          <span className={styles.bottomIcon}>
-            <Users size={20} strokeWidth={1.75} aria-hidden="true" />
-          </span>
-          <span>{t("team")}</span>
-        </Link>
+        {phoneLink("calendar")}
         <Sheet
           open={moreOpen}
           onOpenChange={setMoreOpen}
@@ -313,9 +264,7 @@ export function ShellNavigation({
             <button
               type="button"
               className={styles.bottomItem}
-              data-active={
-                more.some((item) => selected(pathname, item.href)) || undefined
-              }
+              data-active={more.some(isActive) || undefined}
             >
               <span className={styles.bottomIcon}>
                 <Ellipsis size={20} strokeWidth={1.75} aria-hidden="true" />
@@ -325,8 +274,8 @@ export function ShellNavigation({
           }
         >
           <nav className={styles.moreNavigation} aria-label={t("moreTitle")}>
-            {more.map((item) => (
-              <div key={item.key}>{link(item, true)}</div>
+            {more.map((key) => (
+              <div key={key}>{link(key, true)}</div>
             ))}
           </nav>
         </Sheet>

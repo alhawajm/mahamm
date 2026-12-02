@@ -10,7 +10,7 @@ Rule for every screen: **one thing leads.** If you can't say in one sentence wha
 
 ### Desktop (≥ 1024 px)
 - **Sidebar** on the start side (left in English, right in Arabic), 240 px, collapsible to 64 px icons.
-  - My Day · Inbox (badge) · Team · Projects (expandable list of pinned projects) · Review · Overview (managers, executive, admin only)
+  - Home · Inbox (badge) · Calendar · Projects (expandable list of pinned projects) · Team
   - Bottom: Settings, user avatar menu (language, theme, sign out)
 - **Top bar**: capture bar (always visible, `N` or `/` focuses it), search (`Ctrl/⌘ K`), notifications bell.
 - Task detail opens as a **side panel** (480 px) on the end side; the list stays visible. `Esc` closes.
@@ -19,7 +19,7 @@ Rule for every screen: **one thing leads.** If you can't say in one sentence wha
 - Sidebar collapsed to icons; task detail opens as a full-height overlay panel.
 
 ### Phone (< 640 px)
-- **Bottom navigation** (5 slots): My Day · Inbox · **＋** (capture, raised, center) · Team · More (Projects, Review, Overview, Settings)
+- **Bottom navigation** (5 slots): Home · Inbox · **＋** (capture, raised, center) · Calendar · More (Projects, Team, Settings)
 - Task detail is a full screen with a back button (mirrored in RTL).
 - Sheets slide up from the bottom for capture, plan, decline reasons, date pickers.
 - Minimum touch target 44 × 44 px.
@@ -31,7 +31,7 @@ Capture availability (P1-03b): the desktop/tablet bar and phone center plus open
 |---|---|
 | `N` or `/` | Focus capture bar |
 | `Ctrl/⌘ K` | Search / jump to |
-| `G` then `D` / `I` / `T` / `P` | Go to My Day / Inbox / Team / Projects |
+| `G` then `D` / `I` / `T` / `P` | Go to Home / Inbox / Team / Projects |
 | `J` / `K` | Next / previous task in list |
 | `Enter` | Open task |
 | `S` | Start |
@@ -56,13 +56,13 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
 
 ## S02 · Welcome (first run, 3 steps)
 - **Purpose:** choose a language and appearance, then start using Mahamm. **Primary action:** Continue.
-- **Layout:** one step per screen, progress dots, Skip in the corner. The third step suggests adding one real task with a short title and a due date. Completing setup opens My Day with capture focused.
+- **Layout:** one step per screen, progress dots, Skip in the corner. The third step suggests adding one real task with a short title and a due date. Completing setup opens Home with capture focused.
 - **Notes:** see J1. Settings has the same language, appearance and device notification options. Step 3 offers optional notification setup and an Install Mahamm action when the browser can show its install prompt. On iPhone or iPad, the device instructions explain how to add and open Mahamm from the Home Screen.
 
-## S03 · My Day (home)
+## S03 · Home and My Day
 - **Purpose:** what do I do now? **Primary action:** start the next task (or plan the day if not planned).
 - **Layout (top to bottom):**
-  1. Greeting + today's date (Gregorian, see decision D-05): "Good morning, Sara · Wednesday 28 October"
+  1. **Home** with a greeting, today’s Bahrain date, and a quick summary of the work that needs the viewer’s attention.
   2. **Plan your day** card (only if not planned yet; hides at 12:00)
      - **Daily digest** is collapsed by default. Open it from My Day or from its notification to see new requests, reviews, overdue and due-today shared work, and Sunday rollovers. Links open in the focused Inbox or Task Detail. See D-79.
   3. **Waiting for your review** (only if any) — always first, unblocks others
@@ -75,9 +75,16 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
 - **Needs decision:** show the label in the task row details when open work reaches the configured rollover or overdue threshold. See `05` §9.
 - **Overdue decisions:** open the task row actions to set a new date, hand over where permitted, split, or drop with a reason. Split uses the same title and due date fields as Weekly Review and Overview. Task Detail activity links to the follow-up when the viewer can open it (D-105).
 - **Opening a task:** the title opens Task Detail and preserves the list behind the desktop panel. Phones show a full-screen task view. The task URL works directly on either size.
-- **Desktop:** two columns at ≥ 1280 px: main list (start) and a narrow "This week at a glance" column (end): mini calendar strip Sun–Thu with dots per day and the full date and count for screen readers, plus an inbox preview (3 items).
+- **Home links:** Weekly review opens the existing meeting workspace and shows when it is review day. People with Overview access can open Team overview from Home. Calendar is available from the main navigation.
 - **States:** empty → "Nothing on your plate. Add a task or check the Inbox."; all done → "All done for today. Nice work." with a small illustration; loading → skeleton rows (never spinners).
-- **All my tasks:** open it from the My Day header to see every accepted task you own, including future dates and your private tasks. Active work is grouped by To Do, In Progress and In Review. Done and Dropped appear under Closed tasks. Each row shows the due date, project when present, current block reason when blocked, and the latest visible Task Detail comment when present. Open the task to see the full note and timeline. Pending requests are handled in Inbox.
+- **All my tasks:** open it from the Home header to see every accepted task you own, including future dates and your private tasks. Active work is grouped by To Do, In Progress and In Review. Done and Dropped appear under Closed tasks. Each row shows the due date, project when present, current block reason when blocked, and the latest visible Task Detail comment when present. Open the task to see the full note and timeline. Pending requests are handled in Inbox.
+
+## S03b · Calendar
+
+- **Purpose:** see your tasks by due date. **Primary action:** select a date, then open a task.
+- **Layout:** month grid opening on Bahrain today, with task counts on dates and a list for the selected date. The list sits beside the grid on a wide screen and below it on phones. Previous, Next and Today controls move between dates and months. The week starts Sunday and Friday and Saturday remain selectable.
+- **Scope:** accepted tasks you own, including completed work and your private tasks. Requests and dropped tasks stay in their existing views. The list shows status, due time and project when present. Holidays identify the day without shifting dues.
+- **States:** empty dates say there are no tasks due. Loading, error and offline states stay inside the list area so the month grid remains usable. Each date button announces the full date and task count when available.
 
 ## S04 · Capture (bar on desktop, sheet on phone)
 - **Purpose:** add a task in seconds. **Primary action:** Add (Enter).

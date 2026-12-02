@@ -14,6 +14,7 @@ export default defineConfig({
     "**/j07-overdue-decisions.spec.ts",
     "**/j08-weekly-review.spec.ts",
     "**/j-attachments.spec.ts",
+    "**/j-home-calendar.spec.ts",
     "**/j-my-tasks.spec.ts",
     "**/j-recurring-tasks.spec.ts",
   ],

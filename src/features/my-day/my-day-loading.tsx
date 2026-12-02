@@ -5,8 +5,13 @@ import { useEffect, useState } from "react";
 import { Skeleton } from "../../components/ui/content";
 import styles from "./my-day-screen.module.css";
 
-export function MyDayLoadingRows() {
+export function MyDayLoadingRows({
+  showHomeTitle = false,
+}: {
+  showHomeTitle?: boolean;
+}) {
   const t = useTranslations("MyDay");
+  const home = useTranslations("Home");
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const delay = setTimeout(() => setVisible(true), 150);
@@ -15,14 +20,21 @@ export function MyDayLoadingRows() {
   if (!visible) return null;
   const label = t("loading");
   return (
-    <div className={styles.loading}>
-      <Skeleton kind="row" label={label} />
-      <div aria-hidden="true">
+    <>
+      {showHomeTitle && (
+        <header className={styles.header}>
+          <h1 className={styles.pageTitle}>{home("title")}</h1>
+        </header>
+      )}
+      <div className={styles.loading}>
         <Skeleton kind="row" label={label} />
+        <div aria-hidden="true">
+          <Skeleton kind="row" label={label} />
+        </div>
+        <div aria-hidden="true">
+          <Skeleton kind="row" label={label} />
+        </div>
       </div>
-      <div aria-hidden="true">
-        <Skeleton kind="row" label={label} />
-      </div>
-    </div>
+    </>
   );
 }
