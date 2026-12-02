@@ -11,7 +11,13 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import * as DropdownMenu from "radix-ui/dropdown-menu";
 import { useDirection } from "radix-ui/direction";
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { StatusPill } from "../../components/ui/content";
 import { Button } from "../../components/ui/controls";
 import { useToast } from "../../components/ui/overlays";
@@ -53,10 +59,16 @@ import {
   mentionIds,
   MentionTextarea,
 } from "./detail-mentions";
+import { DetailRecurrence } from "./detail-recurrence";
 import styles from "./task-detail-view.module.css";
 
+const subscribe = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
+
 type FormResult = Promise<ActionProblem | undefined>;
-type Dialog = FormCommand | "WIP" | "properties" | "privacy" | "delete";
+type Dialog =
+  FormCommand | "WIP" | "properties" | "privacy" | "delete" | "repeat";
 
 export type TaskDetailViewProps = {
   detail: TaskDetailDto;
@@ -72,7 +84,7 @@ export type TaskDetailViewProps = {
   onComment(input: TaskCommentInput): FormResult;
 };
 
-type MoreAction = "duplicate" | "privacy" | "DROP" | "delete";
+type MoreAction = "duplicate" | "privacy" | "DROP" | "delete" | "repeat";
 type MenuOption<Key extends string> = {
   key: Key;
   label: string;
@@ -288,11 +300,15 @@ export function TaskDetailView({
   const common = useTranslations("MyDay");
   const ui = useTranslations("Ui");
   const toast = useToast();
+  const hydrated = useSyncExternalStore(subscribe, clientReady, serverReady);
   const { enabled: shortcutsEnabled } = useShortcutPreference();
   const { task, owner, permissions, closedBy } = detail;
+  const canOpenRepeat =
+    task.acceptance === "ACCEPTED" && task.ownerId === detail.actor.id;
   const [editing, setEditing] = useState<"title" | "description" | null>(null);
   const titleEdit = useRef<HTMLButtonElement>(null);
   const descriptionEdit = useRef<HTMLButtonElement>(null);
+  const moreTrigger = useRef<HTMLButtonElement>(null);
   const submitting = useRef(false);
   const disabled = !online || pending || editing !== null;
   const actions = taskCommands({
@@ -308,6 +324,7 @@ export function TaskDetailView({
       ? "BLOCK"
       : null,
   );
+  if (dialog === "repeat" && !canOpenRepeat) setDialog(null);
   const primary = nextWorkflowAction(actions, task.isBlocked);
   const closed = task.status === "DONE" || task.status === "DROPPED";
   const mentionPeople = task.isPrivate
@@ -324,6 +341,7 @@ export function TaskDetailView({
   const more: MenuOption<MoreAction>[] = [
     { key: "duplicate", label: t("duplicate") },
   ];
+  if (canOpenRepeat) more.push({ key: "repeat", label: t("repeat.menu") });
   if (permissions.privacy)
     more.push({
       key: "privacy",
@@ -398,6 +416,7 @@ export function TaskDetailView({
   }
   function selectMore(action: MoreAction) {
     if (disabled || submitting.current) return;
+    if (action === "repeat" && !canOpenRepeat) return;
     if (action === "duplicate") onDuplicate();
     else if (action === "DROP") perform(action);
     else setDialog(action);
@@ -440,10 +459,14 @@ export function TaskDetailView({
       : primary;
   const canReopen = !editing && primary === "REOPEN";
   const propertiesOpen = dialog === "properties";
+  const repeatOpen = dialog === "repeat" && canOpenRepeat;
   const confirmation =
     dialog === "privacy" || dialog === "delete" ? dialog : null;
   const workflowDialog =
-    dialog === "properties" || dialog === "privacy" || dialog === "delete"
+    dialog === "properties" ||
+    dialog === "privacy" ||
+    dialog === "delete" ||
+    dialog === "repeat"
       ? null
       : dialog;
 
@@ -489,11 +512,12 @@ export function TaskDetailView({
             onSelect={selectMore}
             trigger={
               <Button
+                ref={moreTrigger}
                 variant="ghost"
                 className={styles.icon}
                 aria-label={t("more")}
                 title={t("more")}
-                disabled={disabled}
+                disabled={disabled || !hydrated}
               >
                 <Ellipsis size={20} aria-hidden="true" />
               </Button>
@@ -701,6 +725,19 @@ export function TaskDetailView({
           online={online}
           busy={pending}
           onPatch={onPatch}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {repeatOpen && (
+        <DetailRecurrence
+          key={`${detail.actor.id}:${task.id}`}
+          actorId={detail.actor.id}
+          taskId={task.id}
+          dueDate={task.dueDate}
+          today={detail.today}
+          online={online}
+          busy={pending}
+          opener={moreTrigger}
           onClose={() => setDialog(null)}
         />
       )}

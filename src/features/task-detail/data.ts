@@ -44,7 +44,7 @@ type DetailWrite = DetailCommand & { pendingId: string };
 type DetailProblem = ActionProblem | "wipLimit";
 
 const taskPath = (id: string) => `/api/tasks/${encodeURIComponent(id)}`;
-const detailKey = (actorId: string, id: string) =>
+export const detailKey = (actorId: string, id: string) =>
   ["task-detail", actorId, id] as const;
 const deletedSchema = z.object({ id: taskIdentifierSchema }).strict();
 

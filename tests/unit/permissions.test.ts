@@ -50,6 +50,30 @@ interface PermissionCase {
 // Expected outcomes are the product permission table, not role ranking.
 const matrix: readonly PermissionCase[] = [
   {
+    name: "create recurrence on a task one owns",
+    action: "task.recurrence.manage",
+    resource: { ...ownTask, recurrenceOwnerId: null },
+    allowed: allRoles,
+  },
+  {
+    name: "manage a recurrence one owns from a task one owns",
+    action: "task.recurrence.manage",
+    resource: { ...ownPrivate, recurrenceOwnerId: currentId },
+    allowed: allRoles,
+  },
+  {
+    name: "cannot manage a recurrence owned by another person",
+    action: "task.recurrence.manage",
+    resource: { ...ownTask, recurrenceOwnerId: "another-member" },
+    allowed: [],
+  },
+  {
+    name: "cannot manage a recurrence from a task one does not own",
+    action: "task.recurrence.manage",
+    resource: { ...publicTask, recurrenceOwnerId: currentId },
+    allowed: [],
+  },
+  {
     name: "add an attachment to a visible shared task",
     action: "attachment.add",
     resource: publicTask,

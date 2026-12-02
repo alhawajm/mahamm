@@ -38,6 +38,8 @@ const testTimes = [
 const runKeys = [
   firstKey,
   secondKey,
+  `recur:${weekEnd}`,
+  `recur:${friday}`,
   ...testTimes.map((time) => `heartbeat:${time.toISOString()}`),
 ];
 const taskScope = { id: { startsWith: prefix } };

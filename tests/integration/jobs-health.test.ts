@@ -46,6 +46,7 @@ const nextKey = "heartbeat:2026-10-28T07:05:00.000Z";
 const fixtureKeys = [runKey, nextKey];
 const cliDate = "2026-10-31";
 const cliRunKey = `heartbeat:${cliDate}T07:00:00.000Z`;
+const cliRecurrenceKey = `recur:${cliDate}`;
 const cwd = mkdtempSync(join(tmpdir(), "mahamm-jobs-cli-integration-"));
 const loader = pathToFileURL(
   createRequire(import.meta.url).resolve("tsx"),
@@ -63,7 +64,7 @@ afterAll(async () => {
   rmdirSync(cwd);
 });
 
-async function isolatedHeartbeats(keys: string[], work: () => Promise<void>) {
+async function isolatedJobRuns(keys: string[], work: () => Promise<void>) {
   // Concurrent independent clients must commit to exercise the actual unique key.
   // Refuse pre-existing rows; cleanup matches only the exact fixture keys.
   if (await database.jobRun.count({ where: { runKey: { in: keys } } }))
@@ -74,7 +75,7 @@ async function isolatedHeartbeats(keys: string[], work: () => Promise<void>) {
     await work();
   } finally {
     await database.jobRun.deleteMany({
-      where: { job: "heartbeat", runKey: { in: keys } },
+      where: { runKey: { in: keys } },
     });
   }
 }
@@ -84,7 +85,7 @@ describe("real PostgreSQL scheduler and health", () => {
     expect(await getHealth(healthDatabase)).toEqual({ status: "ok" });
   });
   test("overlapping ticks create exactly one successful heartbeat and preserve it on retry", async () => {
-    await isolatedHeartbeats(fixtureKeys, async () => {
+    await isolatedJobRuns(fixtureKeys, async () => {
       const results = await Promise.all(
         Array.from({ length: 8 }, () => tick(database, clock)),
       );
@@ -119,7 +120,7 @@ describe("real PostgreSQL scheduler and health", () => {
   });
   test("the executable CLI commits once, reports a duplicate, and exits both times", async () => {
     // The CLI test uses a weekend, outside the working-day browser fixtures.
-    await isolatedHeartbeats([cliRunKey], async () => {
+    await isolatedJobRuns([cliRunKey, cliRecurrenceKey], async () => {
       const notices = await database.notification.count();
       for (const recorded of [true, false]) {
         const result = spawnSync(
@@ -153,6 +154,7 @@ describe("real PostgreSQL scheduler and health", () => {
           job: "heartbeat",
           runKey: cliRunKey,
           recorded,
+          recurrence: { runKey: cliRecurrenceKey, recorded, created: 0 },
           digest: { date: cliDate, workingDay: false, notified: 0, failed: 0 },
           failures: [],
         });

@@ -143,12 +143,19 @@ describe("previous-calendar-day scheduler failure summary", () => {
         ok: true,
         details: { recoveredFromFailure: true },
       }),
+      occurrence({
+        job: "recurrence",
+        runKey: `${prefix}:recur:${previousDay}`,
+        ok: true,
+        finishedAt: instant,
+        details: { recoveredFromFailure: true, error: "private fixture" },
+      }),
       occurrence({ job: failureSummaryJob }),
     ]);
     expect(await runFailureSummary(schedulerDatabase, clock)).toEqual({
       date: previousDay,
-      failedRuns: 6,
-      affectedJobs: 4,
+      failedRuns: 7,
+      affectedJobs: 5,
       notified: 1,
     });
     const notices = await database.notification.findMany({
@@ -160,7 +167,7 @@ describe("previous-calendar-day scheduler failure summary", () => {
       taskId: null,
       actorId: null,
       projectId: null,
-      data: { date: previousDay, failedRuns: 6, affectedJobs: 4 },
+      data: { date: previousDay, failedRuns: 7, affectedJobs: 5 },
     });
     expect(JSON.stringify(notices)).not.toContain("private fixture");
     expect(JSON.stringify(notices)).not.toContain("inbox");

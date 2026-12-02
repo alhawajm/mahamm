@@ -118,6 +118,7 @@ Every product or technical decision that shapes the build. When something change
 | D-99 | 2026-12-01 | **Keep keyboard focus in Weekly Review after recovery.** | When the focused Retry button disappears, focus moves to the Present or Exit presentation link. Existing focus elsewhere stays in place. | Active |
 | D-100 | 2026-12-01 | **Use Weekly Review to make decisions together.** | The TV shows the team workload total. Personal counts in the workspace are visible to the person and management. Needs a decision includes any open shared task that is overdue or has rolled over. Assigning someone to unblock a task adds them as a helper. Management can finish the review. Everyone can follow the same meeting flow, with plain language and short actions. | Active |
 | D-101 | 2026-12-01 | **Let task viewers add files where they work together.** | Anyone who can open an accepted shared task can add files. The uploader or a person who may edit the task can remove a file. Private files follow the existing owner-only task rule. | Active |
+| D-102 | 2026-12-02 | **Keep weekly repeats in Task Detail and create one copy per scheduled workday.** | A task owner can set and stop repeats. Copies use the original title, owner, project, privacy and an unchecked checklist. When holiday shifts put multiple dates for one series on the same workday, one copy covers them. The build resumed with these recommended rules after the user reactivated the goal. | Active |
 
 ## Open questions (current defaults in brackets)
 

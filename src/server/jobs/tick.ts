@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from "../../generated/prisma/client";
 import { fixedClock, type Clock } from "../../lib/clock";
+import { recurrenceRunWindow } from "../../lib/recurrence-calendar";
 import type { AttachmentStorage } from "../attachments/storage";
 import type { MailRuntime } from "../notify/mail-runtime";
 import { taskInstant } from "../services/task-transaction";
@@ -14,6 +15,7 @@ import {
   morningReminderKey,
   runMorningReminder,
 } from "./morning-reminders";
+import { recurrenceJob, runRecurrence } from "./recurrence";
 import { readJobSchedule } from "./schedule";
 import {
   runWeeklyRollover,
@@ -112,6 +114,14 @@ export async function runJobsTick(
         rolloverWindow.runKey,
       )
     : null;
+  const recurrenceWindow = recurrenceRunWindow(now);
+  const recurrence = recurrenceWindow
+    ? await run(
+        recurrenceJob,
+        () => runRecurrence(database, recurrenceWindow),
+        recurrenceWindow.runKey,
+      )
+    : null;
   const day = await run("schedule", () => readJobSchedule(database, snapshot));
   const reminders = [];
   if (day) {
@@ -153,6 +163,7 @@ export async function runJobsTick(
   return {
     ...heartbeat,
     rollover,
+    recurrence,
     reminders,
     digest,
     heldPush,
