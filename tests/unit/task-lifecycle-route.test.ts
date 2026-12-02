@@ -385,7 +385,7 @@ describe("pause-and-start writes", () => {
   test.each([undefined, "previous-account"])(
     "rejects unbound or stale pause selections in both transports without database access",
     async (expectedActor) => {
-      const headers = expectedActor
+      const headers: Record<string, string> = expectedActor
         ? { [taskWipActorHeader]: expectedActor }
         : {};
       await failure(
