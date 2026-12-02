@@ -30,6 +30,9 @@ afterEach(fixtures.cleanup);
 afterAll(fixtures.dispose);
 
 test("returns configured decision rules and keeps the previous My Day response shape available", async () => {
+  const overdue = await fixtureTask({
+    dueDate: calendarDateToStorage("2026-10-27"),
+  });
   await fixtures.withSetting("rollover.decisionThreshold", 6, () =>
     fixtures.withSetting("overdue.escalateAfterWD", -1, async () => {
       const day = await getMyDay(database, actors.owner, clock);
@@ -39,6 +42,12 @@ test("returns configured decision rules and keeps the previous My Day response s
       });
 
       const legacy = await getMyDay(database, actors.owner, clock, false);
+      expect(
+        day.tasks.find(({ id }) => id === overdue.id)?.splitRevision,
+      ).toMatch(/^[a-f0-9]{64}$/u);
+      expect(
+        legacy.tasks.find(({ id }) => id === overdue.id),
+      ).not.toHaveProperty("splitRevision");
       const legacySchema = myDayDtoSchema.omit({ decisionRules: true });
       expect(legacySchema.safeParse(legacy).success).toBe(true);
       expect(legacySchema.safeParse(day).success).toBe(false);

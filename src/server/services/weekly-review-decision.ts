@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { Prisma, Task } from "../../generated/prisma/client";
 import type { Clock } from "../../lib/clock";
 import { taskStatusTransitions } from "../../lib/task-lifecycle";
@@ -12,7 +11,11 @@ import type {
   WeeklyReviewMutation,
 } from "../../lib/weekly-review-decision";
 import { can, type Actor } from "../auth/permissions";
-import { applyTaskStatus } from "./task-lifecycle";
+import {
+  applyTaskDecision,
+  taskDecisionFingerprint,
+  taskDecisionRevision,
+} from "./task-decisions";
 import {
   TaskError,
   taskActor,
@@ -21,39 +24,8 @@ import {
   visibleTask,
   type TaskDatabase,
 } from "./task-transaction";
-import { applyTaskPatch } from "./tasks";
 
 const activityType = "DECIDED_IN_REVIEW";
-type ReviewVersion = Pick<
-  Task,
-  | "updatedAt"
-  | "status"
-  | "acceptance"
-  | "ownerId"
-  | "isPrivate"
-  | "dueDate"
-  | "dueTime"
-  | "rolloverCount"
-  | "isBlocked"
->;
-
-function digest(value: unknown) {
-  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
-}
-
-export function weeklyReviewTaskRevision(task: ReviewVersion): string {
-  return digest([
-    task.updatedAt,
-    task.status,
-    task.acceptance,
-    task.ownerId,
-    task.isPrivate,
-    task.dueDate,
-    task.dueTime,
-    task.rolloverCount,
-    task.isBlocked,
-  ]);
-}
 
 async function addHelper(
   transaction: Prisma.TransactionClient,
@@ -95,8 +67,14 @@ export async function applyWeeklyReviewDecision(
 
   const { weekStart, taskId, decisionId, revision, action, ...input } =
     decision;
-  const requestHash = digest([weekStart, taskId, revision, action, input]);
-  const id = `weekly-review-decision:${digest([current.id, decisionId])}`;
+  const requestHash = taskDecisionFingerprint([
+    weekStart,
+    taskId,
+    revision,
+    action,
+    input,
+  ]);
+  const id = `weekly-review-decision:${taskDecisionFingerprint([current.id, decisionId])}`;
   const receipt = await transaction.activity.findUnique({ where: { id } });
   if (receipt) {
     const data = receipt.data;
@@ -122,46 +100,17 @@ export async function applyWeeklyReviewDecision(
     weekStart !== weeklyReviewPeriod(now).weekStart ||
     task.acceptance !== "ACCEPTED" ||
     !taskStatusTransitions.DROP.from.some((status) => status === task.status) ||
-    revision !== weeklyReviewTaskRevision(task) ||
+    revision !== taskDecisionRevision(task) ||
     (action === "ADD_HELPER"
       ? !task.isBlocked
       : !isWeeklyReviewCandidate(task, now))
   )
     throw new TaskError("CONFLICT");
 
-  let updated: Task;
-  switch (decision.action) {
-    case "NEW_DATE":
-      updated = await applyTaskPatch(
-        transaction,
-        current,
-        task,
-        { dueDate: decision.dueDate },
-        now,
-      );
-      break;
-    case "HAND_OVER":
-      updated = await applyTaskPatch(
-        transaction,
-        current,
-        task,
-        { ownerId: decision.ownerId },
-        now,
-      );
-      break;
-    case "DROP":
-      updated = await applyTaskStatus(
-        transaction,
-        current,
-        task,
-        { action: "DROP", reason: decision.reason },
-        now,
-      );
-      break;
-    case "ADD_HELPER":
-      updated = await addHelper(transaction, task, decision.helperId, now);
-      break;
-  }
+  const updated =
+    decision.action === "ADD_HELPER"
+      ? await addHelper(transaction, task, decision.helperId, now)
+      : await applyTaskDecision(transaction, current, task, decision, now);
   if (updated === task) return task;
 
   await transaction.activity.create({

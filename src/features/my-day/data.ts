@@ -9,8 +9,19 @@ import {
   type MyDayTask,
 } from "../../lib/my-day";
 import { myDayKey } from "../../lib/my-day-key";
-import type { TaskBlockInput, TaskStatusInput } from "../../lib/task-lifecycle";
+import { overviewAttentionKey } from "../../lib/overview-attention-key";
+import { detailKey } from "../../lib/task-detail-key";
+import {
+  taskWipActorHeader,
+  type TaskBlockInput,
+  type TaskStatusInput,
+} from "../../lib/task-lifecycle";
+import {
+  myDayTaskSplitActorHeader,
+  type MyDayTaskSplit,
+} from "../../lib/task-split";
 import { taskDtoSchema, type TaskDto } from "../../lib/tasks";
+import { weeklyReviewKey } from "../../lib/weekly-review-key";
 import { projectBoardKey } from "../project-board/cache";
 import { lockProjectCache, projectCacheKey } from "../projects/cache";
 import { teamKey } from "../team/cache";
@@ -19,7 +30,8 @@ export type MyDayAction =
   | TaskStatusInput
   | TaskBlockInput
   | { action: "SCHEDULE"; dueDate: string }
-  | { action: "HAND_OVER"; ownerId: string };
+  | { action: "HAND_OVER"; ownerId: string }
+  | ({ action: "SPLIT" } & MyDayTaskSplit);
 
 export class MyDayApiError extends Error {
   constructor(
@@ -94,6 +106,14 @@ export function taskActionPatch(
       return { dueDate: input.dueDate };
     case "HAND_OVER":
       return { ownerId: input.ownerId };
+    case "SPLIT":
+      return {
+        status: "DROPPED",
+        droppedAt: now,
+        isBlocked: false,
+        blockedReason: null,
+        blockedSince: null,
+      };
     case "BLOCK":
       return {
         isBlocked: true,
@@ -175,9 +195,30 @@ function reconcile(day: MyDay, task: MyDayTask, saved: TaskDto): MyDayTask[] {
 
 type Command = { id: string; input: MyDayAction };
 
-export async function submitTaskAction({ id, input }: Command) {
+export async function submitTaskAction(
+  { id, input }: Command,
+  actorId: string,
+) {
   if (!navigator.onLine) throw new MyDayApiError(503);
   const base = `/api/tasks/${encodeURIComponent(id)}`;
+  if (input.action === "SPLIT") {
+    const body = {
+      decisionId: input.decisionId,
+      revision: input.revision,
+      title: input.title,
+      dueDate: input.dueDate,
+    };
+    const response = await fetch(`${base}/split`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        [myDayTaskSplitActorHeader]: actorId,
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) throw await taskApiError(response);
+    return taskDtoSchema.parse(await response.json());
+  }
   const edit = input.action === "SCHEDULE" || input.action === "HAND_OVER";
   const block = input.action === "BLOCK" || input.action === "UNBLOCK";
   const payload =
@@ -190,7 +231,11 @@ export async function submitTaskAction({ id, input }: Command) {
     edit ? base : base + (block ? "/block" : "/status"),
     {
       method: edit ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(input.action === "START" &&
+          input.pauseTaskId && { [taskWipActorHeader]: actorId }),
+      },
       body: JSON.stringify(payload),
     },
   );
@@ -202,20 +247,24 @@ export function useMyDayAction(actorId: string) {
   const client = useQueryClient();
   const key = myDayKey(actorId);
   return useMutation({
-    mutationFn: submitTaskAction,
+    mutationFn: (command: Command) => submitTaskAction(command, actorId),
     onMutate: async ({ id, input }) => {
       await client.cancelQueries({ queryKey: key });
+      const pausedId = input.action === "START" ? input.pauseTaskId : undefined;
       const previous = client
         .getQueryData<MyDay | null>(key)
-        ?.tasks.find((task) => task.id === id);
+        ?.tasks.filter((task) => task.id === id || task.id === pausedId);
       client.setQueryData<MyDay | null>(
         key,
         (current) =>
           current && {
             ...current,
-            tasks: current.tasks.map((task) =>
-              task.id === id ? preview(task, input, current) : task,
-            ),
+            tasks: current.tasks.map((task) => {
+              if (task.id === id) return preview(task, input, current);
+              if (task.id === pausedId)
+                return preview(task, { action: "PAUSE" }, current);
+              return task;
+            }),
           },
       );
       return { previous };
@@ -223,30 +272,25 @@ export function useMyDayAction(actorId: string) {
     onError: (error, { id }, context) => {
       if (error instanceof MyDayApiError && error.status === 401) {
         client.setQueryData(key, null);
-      } else if (error instanceof MyDayApiError && error.status === 404) {
+      } else {
+        const missing = error instanceof MyDayApiError && error.status === 404;
+        const previous = context?.previous ?? [];
         client.setQueryData<MyDay | null>(
           key,
           (current) =>
             current && {
               ...current,
-              tasks: current.tasks.filter((task) => task.id !== id),
-            },
-        );
-      } else if (context?.previous) {
-        const previous = context.previous;
-        client.setQueryData<MyDay | null>(
-          key,
-          (current) =>
-            current && {
-              ...current,
-              tasks: current.tasks.map((task) =>
-                task.id === previous.id ? previous : task,
-              ),
+              tasks: current.tasks
+                .filter((task) => !missing || task.id !== id)
+                .map(
+                  (task) =>
+                    previous.find((item) => item.id === task.id) ?? task,
+                ),
             },
         );
       }
     },
-    onSuccess: (saved, { id }) => {
+    onSuccess: (saved, { id, input }) => {
       client.setQueryData<MyDay | null>(key, (current) => {
         if (!current) return current;
         return {
@@ -269,6 +313,13 @@ export function useMyDayAction(actorId: string) {
       void client.invalidateQueries({ queryKey: ["capture-context", actorId] });
       void client.invalidateQueries({ queryKey: inboxKey(actorId) });
       void client.invalidateQueries({ queryKey: teamKey(actorId) });
+      void client.invalidateQueries({
+        queryKey: overviewAttentionKey(actorId),
+      });
+      if (input.action === "SPLIT") {
+        void client.invalidateQueries({ queryKey: detailKey(actorId, id) });
+        void client.invalidateQueries({ queryKey: weeklyReviewKey(actorId) });
+      }
     },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: key });

@@ -58,7 +58,7 @@ export const weeklyReviewSchema = z
         dueDate: taskDateSchema,
         rolloverCount: count,
         revision,
-        actions: z.array(z.enum(["NEW_DATE", "HAND_OVER", "DROP"])),
+        actions: z.array(z.enum(["NEW_DATE", "HAND_OVER", "SPLIT", "DROP"])),
       }),
     ),
     blocked: z.array(

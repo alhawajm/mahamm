@@ -50,6 +50,10 @@ export const myDayTaskSchema = taskDtoSchema
     canReview: z.boolean(),
     canSchedule: z.boolean(),
     canHandOver: z.boolean(),
+    splitRevision: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/u)
+      .optional(),
   })
   .strict();
 

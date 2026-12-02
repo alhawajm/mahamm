@@ -133,6 +133,14 @@ export function DetailActivity({
                   {eventText(entry)}
                 </span>
                 {timestamp(entry.createdAt)}
+                {entry.followUpTaskId && (
+                  <a
+                    className={styles.activityLink}
+                    href={`/tasks/${encodeURIComponent(entry.followUpTaskId)}`}
+                  >
+                    {t("openFollowUp")}
+                  </a>
+                )}
               </li>
             ),
           )}

@@ -1,3 +1,4 @@
+import { taskSplitCapabilityHeader } from "../../../lib/task-split";
 import {
   weeklyReviewActorHeader,
   weeklyReviewModeHeader,
@@ -44,7 +45,15 @@ export async function GET(request: Request) {
     );
     if (dto.presenting !== presenting || dto.actorId !== actor.id)
       throw new TaskError("UNAVAILABLE");
-    return taskJson(dto);
+    if (request.headers.get(taskSplitCapabilityHeader) === "1")
+      return taskJson(dto);
+    return taskJson({
+      ...dto,
+      decisions: dto.decisions.map((task) => ({
+        ...task,
+        actions: task.actions.filter((action) => action !== "SPLIT"),
+      })),
+    });
   });
 }
 

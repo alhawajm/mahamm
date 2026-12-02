@@ -3,6 +3,7 @@ import {
   projectBoardDtoSchema,
 } from "../../../../../lib/project-board";
 import { projectTaskFiltersSchema } from "../../../../../lib/projects";
+import { taskWipActorHeader } from "../../../../../lib/task-lifecycle";
 import { getActor } from "../../../../../server/auth/auth";
 import {
   projectActor,
@@ -55,6 +56,13 @@ export async function POST(request: Request, context: ProjectRouteContext) {
     if (!input.success) throw new TaskError("INVALID_INPUT");
     const actor = await getActor();
     if (!actor) throw new TaskError("UNAUTHENTICATED");
+    const { command } = input.data;
+    if (
+      command.action === "START" &&
+      command.pauseTaskId &&
+      request.headers.get(taskWipActorHeader) !== actor.id
+    )
+      throw new TaskError("FORBIDDEN");
     const { projectId } = await context.params;
     const { db } = await import("../../../../../server/db");
     return taskResponse(

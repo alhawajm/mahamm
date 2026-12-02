@@ -6,6 +6,9 @@ import { z } from "zod";
 import { inboxKey } from "../../lib/inbox-key";
 import type { MyDay } from "../../lib/my-day";
 import { myDayKey, myTasksKey } from "../../lib/my-day-key";
+import { overviewAttentionKey } from "../../lib/overview-attention-key";
+import { detailKey } from "../../lib/task-detail-key";
+import { taskSplitCapabilityHeader } from "../../lib/task-split";
 import {
   taskChecklistResultSchema,
   taskCommentResultSchema,
@@ -44,8 +47,6 @@ type DetailWrite = DetailCommand & { pendingId: string };
 type DetailProblem = ActionProblem | "wipLimit";
 
 const taskPath = (id: string) => `/api/tasks/${encodeURIComponent(id)}`;
-export const detailKey = (actorId: string, id: string) =>
-  ["task-detail", actorId, id] as const;
 const deletedSchema = z.object({ id: taskIdentifierSchema }).strict();
 
 async function writeJson<T>(
@@ -71,6 +72,7 @@ async function readDetail(actorId: string, id: string, signal?: AbortSignal) {
   const response = await fetch(`${taskPath(id)}/detail`, {
     signal,
     cache: "no-store",
+    headers: { [taskSplitCapabilityHeader]: "1" },
   });
   if ([401, 403, 404].includes(response.status)) return null;
   if (!response.ok) throw await taskApiError(response);
@@ -211,7 +213,7 @@ function optimistic(
   return detail;
 }
 
-async function write(id: string, command: DetailCommand) {
+async function write(actorId: string, id: string, command: DetailCommand) {
   if (!navigator.onLine) throw new MyDayApiError(503, "OFFLINE");
   const path = taskPath(id);
   switch (command.kind) {
@@ -223,7 +225,7 @@ async function write(id: string, command: DetailCommand) {
     case "ACTION":
       return {
         kind: "TASK",
-        task: await submitTaskAction({ id, input: command.input }),
+        task: await submitTaskAction({ id, input: command.input }, actorId),
       } as const;
     case "CHECKLIST":
       return {
@@ -280,6 +282,7 @@ function refreshRelated(
     );
   }
   void client.invalidateQueries({ queryKey: myDayKey(actorId) });
+  void client.invalidateQueries({ queryKey: overviewAttentionKey(actorId) });
   void client.invalidateQueries({ queryKey: inboxKey(actorId) });
   void client.invalidateQueries({ queryKey: ["capture-context", actorId] });
   const team = { queryKey: teamKey(actorId) };
@@ -317,7 +320,7 @@ export function useTaskDetailWrite(actorId: string, id: string) {
   const key = detailKey(actorId, id);
   const inFlight = useRef(false);
   const mutation = useMutation({
-    mutationFn: (command: DetailWrite) => write(id, command),
+    mutationFn: (command: DetailWrite) => write(actorId, id, command),
     onMutate: async (command) => {
       await client.cancelQueries({ queryKey: key });
       const previous = client.getQueryData<TaskDetailDto | null>(key);

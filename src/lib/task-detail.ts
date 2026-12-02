@@ -40,6 +40,7 @@ export const taskDetailEventTypes = [
   "DECIDED_IN_REVIEW",
   "REOPENED",
   "DROPPED",
+  "SPLIT_INTO",
   "ACCEPTED",
   "MERGED",
   "PLANNED",
@@ -66,6 +67,7 @@ export const taskDetailEventSchema = z
     createdAt: instant,
     status: taskDtoSchema.shape.status.optional(),
     dueDate: taskDateSchema.nullable().optional(),
+    followUpTaskId: id.optional(),
   })
   .strict();
 export type TaskDetailComment = z.infer<typeof taskDetailCommentSchema>;

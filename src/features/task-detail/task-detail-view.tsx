@@ -310,7 +310,7 @@ export function TaskDetailView({
   const descriptionEdit = useRef<HTMLButtonElement>(null);
   const moreTrigger = useRef<HTMLButtonElement>(null);
   const submitting = useRef(false);
-  const disabled = !online || pending || editing !== null;
+  const disabled = !hydrated || !online || pending || editing !== null;
   const actions = taskCommands({
     status: task.status,
     isBlocked: task.isBlocked,
@@ -408,7 +408,13 @@ export function TaskDetailView({
   }
 
   function perform(command: TaskCommand) {
-    if (disabled || submitting.current || !actions.includes(command)) return;
+    if (
+      command === "SPLIT" ||
+      disabled ||
+      submitting.current ||
+      !actions.includes(command)
+    )
+      return;
     if (requiresForm(command)) setDialog(command);
     else if (command === "START")
       void writeAction({ action: command, startAnyway: false });
@@ -517,7 +523,7 @@ export function TaskDetailView({
                 className={styles.icon}
                 aria-label={t("more")}
                 title={t("more")}
-                disabled={disabled || !hydrated}
+                disabled={disabled}
               >
                 <Ellipsis size={20} aria-hidden="true" />
               </Button>
@@ -758,6 +764,7 @@ export function TaskDetailView({
       {workflowDialog && (
         <TaskActionSheet
           key={workflowDialog}
+          actorId={detail.actor.id}
           task={task}
           day={detail}
           command={workflowDialog}

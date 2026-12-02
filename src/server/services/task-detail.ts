@@ -11,7 +11,12 @@ import {
   type TaskDetailEvent,
   type TaskDetailTimelineEntry,
 } from "../../lib/task-detail";
-import { taskDateSchema, taskDto, taskDtoSchema } from "../../lib/tasks";
+import {
+  taskDateSchema,
+  taskDto,
+  taskDtoSchema,
+  taskIdentifierSchema,
+} from "../../lib/tasks";
 import { calendarDateFromStorage, todayInBusinessTz } from "../../lib/time";
 import { can, visibleTasksWhere, type Actor } from "../auth/permissions";
 import { notify } from "../notify";
@@ -86,11 +91,23 @@ function timelineEvent(
   return event;
 }
 
-async function readTimeline(transaction: Prisma.TransactionClient, task: Task) {
+async function readTimeline(
+  transaction: Prisma.TransactionClient,
+  current: Actor,
+  task: Task,
+  includeSplit: boolean,
+) {
   const activity = await transaction.activity.findMany({
     where: {
       taskId: task.id,
-      type: { in: [...taskDetailEventTypes, "COMMENTED"] },
+      type: {
+        in: [
+          ...taskDetailEventTypes.filter(
+            (type) => includeSplit || type !== "SPLIT_INTO",
+          ),
+          "COMMENTED",
+        ],
+      },
     },
     select: {
       id: true,
@@ -100,6 +117,32 @@ async function readTimeline(transaction: Prisma.TransactionClient, task: Task) {
       data: true,
     },
   });
+  const followUpsByEvent = new Map<string, string>();
+  for (const { id, type, data } of activity) {
+    if (type !== "SPLIT_INTO") continue;
+    const followUp = taskIdentifierSchema.safeParse(
+      dataObject(data).followUpTaskId,
+    );
+    if (followUp.success) followUpsByEvent.set(id, followUp.data);
+  }
+  const visibleFollowUps = followUpsByEvent.size
+    ? new Set(
+        (
+          await transaction.task.findMany({
+            where: {
+              AND: [
+                visibleTasksWhere(current),
+                {
+                  id: { in: [...new Set(followUpsByEvent.values())] },
+                  acceptance: "ACCEPTED",
+                },
+              ],
+            },
+            select: { id: true },
+          })
+        ).map(({ id }) => id),
+      )
+    : new Set<string>();
   const ids = [
     ...new Set(activity.flatMap(({ actorId }) => (actorId ? [actorId] : []))),
   ];
@@ -133,7 +176,11 @@ async function readTimeline(transaction: Prisma.TransactionClient, task: Task) {
       row,
       row.actorId ? (actorsById.get(row.actorId) ?? null) : null,
     );
-    if (entry) timeline.push(entry);
+    if (!entry) continue;
+    const followUpId = followUpsByEvent.get(row.id);
+    if (followUpId && visibleFollowUps.has(followUpId))
+      entry.followUpTaskId = followUpId;
+    timeline.push(entry);
   }
   return timeline.sort(
     (a, b) =>
@@ -146,6 +193,7 @@ export async function getTaskDetail(
   actor: Actor | null | undefined,
   id: string,
   clock: Clock,
+  includeSplit = true,
 ): Promise<TaskDetailDto> {
   const now = taskInstant(clock);
   return taskTransaction(database, async (transaction) => {
@@ -184,7 +232,12 @@ export async function getTaskDetail(
       select: { date: true },
       orderBy: { date: "asc" },
     });
-    const timeline = await readTimeline(transaction, task);
+    const timeline = await readTimeline(
+      transaction,
+      current,
+      task,
+      includeSplit,
+    );
     const closed = timeline.findLast(
       (entry) =>
         entry.kind === "event" &&

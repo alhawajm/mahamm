@@ -93,6 +93,7 @@ export function taskCommands(
     | "canTransition"
     | "canSchedule"
     | "canHandOver"
+    | "splitRevision"
   >,
 ): TaskCommand[] {
   const commands: TaskCommand[] = [];
@@ -106,6 +107,7 @@ export function taskCommands(
   }
   if (open && task.canSchedule) commands.push("SCHEDULE");
   if (open && task.canHandOver) commands.push("HAND_OVER");
+  if (open && task.splitRevision) commands.push("SPLIT");
   return commands;
 }
 

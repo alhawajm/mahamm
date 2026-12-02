@@ -73,6 +73,7 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
   8. **Done today** — collapsed, count only ("4 done today ✓")
 - **Task row content:** status icon (tap to cycle To Do → In Progress → Done; long-press/right-click for all statuses) · title · chips: project, due (relative: "Today", "Thu", "2d late"), rollover ↻n, blocked, priority icon · owner avatar (only when not me) · checklist progress "3/7".
 - **Needs decision:** show the label in the task row details when open work reaches the configured rollover or overdue threshold. See `05` §9.
+- **Overdue decisions:** open the task row actions to set a new date, hand over where permitted, split, or drop with a reason. Split uses the same title and due date fields as Weekly Review and Overview. Task Detail activity links to the follow-up when the viewer can open it (D-105).
 - **Opening a task:** the title opens Task Detail and preserves the list behind the desktop panel. Phones show a full-screen task view. The task URL works directly on either size.
 - **Desktop:** two columns at ≥ 1280 px: main list (start) and a narrow "This week at a glance" column (end): mini calendar strip Sun–Thu with dots per day and the full date and count for screen readers, plus an inbox preview (3 items).
 - **States:** empty → "Nothing on your plate. Add a task or check the Inbox."; all done → "All done for today. Nice work." with a small illustration; loading → skeleton rows (never spinners).
@@ -147,7 +148,7 @@ The Repeat label follows the familiar task-level controls in Planner. The existi
 - **Layout:** presentation mode, five sections (see J8): Done last week · Needs a decision · Blocked · Coming up · Load check. Large type (base 18 px), arrow-key navigation, section progress at top, works on a 1080p TV at 3 m distance.
 - **Notes:** available to everyone; decision buttons enabled for managers and the task owner. Available all week but highlighted on Sundays.
 - **Shared screen (D-97).** Present review opens a focused meeting view. Task and event titles are text in the presentation and link to detail in the workspace. Coming up groups open shared tasks due this Bahrain work week by person, in alphabetical order, after upcoming events. The timestamp shows when the data was refreshed. The current section stays in place when data refreshes every five minutes or the connection returns. A completed review shows the Bahrain completion date in the last section.
-- **Meeting decisions (D-100).** An action menu beside each eligible task keeps the list easy to scan. Task owners and management can pick a new date, drop with a reason, or add a helper to blocked work where applicable. Direct handover follows the existing management permission. The presentation shows the team total in Load check. The workspace also shows the viewer's named count or all named counts for management. Everyone can see when the review is complete.
+- **Meeting decisions (D-100, D-105).** An action menu beside each eligible task keeps the list easy to scan. Task owners and management can pick a new date, split overdue work, drop with a reason, or add a helper to blocked work where applicable. Direct handover follows the existing management permission. The presentation shows the team total in Load check. The workspace also shows the viewer's named count or all named counts for management. Everyone can see when the review is complete.
 
 ## S12 · Overview (managers, executive, admin)
 - **Purpose:** company health at a glance (5-second test). **Primary action:** open an item from "Needs attention".
@@ -160,6 +161,7 @@ The Repeat label follows the familiar task-level controls in Planner. The existi
   6. **Upcoming events** — next 60 days, countdown + progress.
 - **Phone:** tiles in a 2×2 grid, then Needs attention; charts below the fold.
 - **Every chart has a "View as table" toggle.**
+- **P2-10 Needs attention.** Show up to five shared, open, accepted tasks that reach the working-day escalation threshold. Each row links to Task Detail and names the owner and project where relevant. The Decide menu offers New date, Hand over when permitted, Split, and Drop with a reason. If the task changes while a decision is open, Mahamm keeps the newer details and asks the person to review them before trying again. P3-02 adds the full overview sections.
 
 ## S13 · My stats (personal)
 - **Purpose:** private reflection, not judgement. **Primary action:** none (read).

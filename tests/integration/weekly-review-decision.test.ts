@@ -14,6 +14,7 @@ import {
   weeklyReviewMutationSchema,
   type WeeklyReviewDecision,
 } from "../../src/lib/weekly-review-decision";
+import { taskDecisionRevision } from "../../src/server/services/task-decisions";
 import { getTaskDetail } from "../../src/server/services/task-detail";
 import {
   taskActor,
@@ -25,7 +26,6 @@ import { updateTask } from "../../src/server/services/tasks";
 import {
   applyWeeklyReviewDecision,
   submitWeeklyReviewMutation,
-  weeklyReviewTaskRevision,
 } from "../../src/server/services/weekly-review-decision";
 import {
   before,
@@ -61,7 +61,7 @@ function command(task: Task, action: Record<string, unknown>) {
     weekStart,
     taskId: task.id,
     decisionId: randomUUID(),
-    revision: weeklyReviewTaskRevision(task),
+    revision: taskDecisionRevision(task),
     ...action,
   });
   if (decision.action === "FINISH")
@@ -203,6 +203,94 @@ test("concurrent Drop retries close once and replay safely after closure", async
   ).toHaveLength(1);
 });
 
+test("Split requires an overdue deadline and creates one follow-up on concurrent Review retries", async () => {
+  const source = await fixtureTask({
+    dueDate: calendarDateToStorage("2026-10-28"),
+    dueTime: "09:59",
+    status: "IN_PROGRESS",
+  });
+  const rolledOnly = await fixtureTask({
+    dueDate: calendarDateToStorage("2026-10-28"),
+    dueTime: "10:00",
+  });
+  const input = {
+    action: "SPLIT",
+    title: "Draft the workshop outline",
+    dueDate: "2026-11-01",
+  };
+  await unchangedAfterRejection(
+    rolledOnly,
+    () => submit(actors.owner, command(rolledOnly, input)),
+    "CONFLICT",
+  );
+  const decision = command(source, input);
+  await unchangedAfterRejection(
+    source,
+    () => submit(actors.outsider, decision),
+    "FORBIDDEN",
+  );
+  await unchangedAfterRejection(
+    source,
+    () => submit(actors.owner, decision, { rollback: true }),
+    "UNAVAILABLE",
+  );
+  await expect(
+    database.task.count({
+      where: { creatorId: actors.owner.id, title: input.title },
+    }),
+  ).resolves.toBe(0);
+
+  const outcomes = await Promise.all([
+    submit(actors.owner, decision),
+    submit(actors.owner, decision),
+  ]);
+  for (const original of outcomes)
+    expect(original).toMatchObject({ status: "DROPPED", droppedAt: instant });
+  const followUps = await database.task.findMany({
+    where: { creatorId: actors.owner.id, title: input.title },
+  });
+  expect(followUps).toEqual([
+    expect.objectContaining({
+      ownerId: source.ownerId,
+      requesterId: source.requesterId,
+      dueDate: calendarDateToStorage(input.dueDate),
+      status: "TODO",
+      acceptance: "ACCEPTED",
+    }),
+  ]);
+  expect(await activity(source.id)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        type: "SPLIT_INTO",
+        data: { followUpTaskId: followUps[0]?.id },
+      }),
+      expect.objectContaining({
+        type: "DECIDED_IN_REVIEW",
+        data: {
+          action: "SPLIT",
+          weekStart,
+          requestHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+        },
+      }),
+    ]),
+  );
+  expect((await activity(source.id)).map(({ type }) => type).sort()).toEqual([
+    "DECIDED_IN_REVIEW",
+    "DROPPED",
+    "SPLIT_INTO",
+  ]);
+  const changedTitle = command(source, {
+    ...input,
+    title: "Different follow-up",
+  });
+  await expect(
+    submit(actors.owner, {
+      ...changedTitle,
+      decisionId: decision.decisionId,
+    }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+});
+
 test("a receipt is bound to its original task and cannot reveal work made private", async () => {
   const task = await fixtureTask({ creatorId: actors.owner.id });
   const original = command(task, { action: "NEW_DATE", dueDate: "2026-11-01" });
@@ -211,7 +299,7 @@ test("a receipt is bound to its original task and cannot reveal work made privat
   const reused = {
     ...original,
     taskId: otherTask.id,
-    revision: weeklyReviewTaskRevision(otherTask),
+    revision: taskDecisionRevision(otherTask),
   };
   await unchangedAfterRejection(
     otherTask,

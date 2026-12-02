@@ -9,6 +9,7 @@ import {
   taskDetailEventSchema,
 } from "../../src/lib/task-detail";
 import { taskBlockInputSchema } from "../../src/lib/task-lifecycle";
+import { taskSplitCapabilityHeader } from "../../src/lib/task-split";
 import type { SessionIdentity } from "../../src/server/auth/identity";
 import type {
   addTaskComment,
@@ -128,7 +129,24 @@ describe("Task detail HTTP adapters", () => {
     expect(await hidden.json()).toEqual({
       error: { code: "NOT_FOUND", messageKey: "TaskErrors.notFound" },
     });
-    expect(mocks.detail).toHaveBeenCalledWith({}, actor, taskId, systemClock);
+    expect(mocks.detail).toHaveBeenCalledWith(
+      {},
+      actor,
+      taskId,
+      systemClock,
+      false,
+    );
+    const updated = get();
+    updated.headers.set(taskSplitCapabilityHeader, "1");
+    mocks.detail.mockRejectedValueOnce(new TaskError("NOT_FOUND"));
+    expect((await detailGet(updated, context)).status).toBe(404);
+    expect(mocks.detail).toHaveBeenLastCalledWith(
+      {},
+      actor,
+      taskId,
+      systemClock,
+      true,
+    );
   });
 
   test("checklist/comment require valid same-origin strict commands and a signed-in actor", async () => {

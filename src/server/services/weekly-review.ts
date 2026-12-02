@@ -1,5 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
 import type { Clock } from "../../lib/clock";
+import { canOfferTaskSplit } from "../../lib/task-split";
 import {
   addCalendarDays,
   calendarDateFromStorage,
@@ -20,7 +21,7 @@ import {
   taskTransaction,
   type TaskDatabase,
 } from "./task-transaction";
-import { weeklyReviewTaskRevision } from "./weekly-review-decision";
+import { taskDecisionRevision } from "./task-decision-version";
 
 const owner = {
   select: { id: true, nameEn: true, nameAr: true, active: true },
@@ -45,17 +46,25 @@ const decisionFields = {
   rolloverCount: true,
   isBlocked: true,
 } satisfies Prisma.TaskSelect;
+const candidateFields = {
+  ...decisionFields,
+  project: { select: { ...project.select, status: true } },
+  requester: { select: { active: true } },
+} satisfies Prisma.TaskSelect;
 
 type DecisionActions = WeeklyReviewData["decisions"][number]["actions"];
 
 function decisionActions(
   actor: Actor,
-  task: Prisma.TaskGetPayload<{ select: typeof decisionFields }>,
+  task: Prisma.TaskGetPayload<{ select: typeof candidateFields }>,
+  now: Date,
 ): DecisionActions {
   if (!can(actor, "review.decide", task)) return [];
-  return can(actor, "task.changeOwner", task)
-    ? ["NEW_DATE", "HAND_OVER", "DROP"]
-    : ["NEW_DATE", "DROP"];
+  const actions: DecisionActions = ["NEW_DATE"];
+  if (can(actor, "task.changeOwner", task)) actions.push("HAND_OVER");
+  if (canOfferTaskSplit(task, now)) actions.push("SPLIT");
+  actions.push("DROP");
+  return actions;
 }
 
 function weeklyLoad(
@@ -240,7 +249,7 @@ export function readWeeklyReview(
           { dueTime: { sort: "asc", nulls: "last" } },
           { id: "asc" },
         ],
-        select: decisionFields,
+        select: candidateFields,
       }),
       transaction.user.findMany({
         where: { active: true },
@@ -278,11 +287,14 @@ export function readWeeklyReview(
                 id: task.id,
                 title: task.title,
                 owner: task.owner,
-                project: task.project,
+                project: task.project && {
+                  id: task.project.id,
+                  name: task.project.name,
+                },
                 dueDate: calendarDateFromStorage(task.dueDate),
                 rolloverCount: task.rolloverCount,
-                revision: weeklyReviewTaskRevision(task),
-                actions: decisionActions(current, task),
+                revision: taskDecisionRevision(task),
+                actions: decisionActions(current, task, now),
               },
             ]
           : [],
@@ -294,7 +306,7 @@ export function readWeeklyReview(
         project: task.project,
         blockedReason: task.blockedReason,
         blockedSince: task.blockedSince?.toISOString() ?? null,
-        revision: weeklyReviewTaskRevision(task),
+        revision: taskDecisionRevision(task),
         canAddHelper: can(current, "review.decide", task),
         helperIds: task.helpers.map(({ userId }) => userId),
       })),

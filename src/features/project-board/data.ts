@@ -9,6 +9,7 @@ import {
 import type { ZodType } from "zod";
 import { inboxKey } from "../../lib/inbox-key";
 import { myDayKey } from "../../lib/my-day-key";
+import { overviewAttentionKey } from "../../lib/overview-attention-key";
 import {
   boardMoveInputSchema,
   projectBoardDtoSchema,
@@ -20,6 +21,7 @@ import {
   projectTaskFiltersSchema,
   type ProjectTaskFilters,
 } from "../../lib/projects";
+import { taskWipActorHeader } from "../../lib/task-lifecycle";
 import { taskDtoSchema, type TaskDto } from "../../lib/tasks";
 import { MyDayApiError, taskActionPatch, taskApiError } from "../my-day/data";
 import { lockProjectCache, projectCacheKey } from "../projects/cache";
@@ -58,10 +60,14 @@ async function result<T>(response: Response, schema: ZodType<T>): Promise<T> {
   return parsed.data;
 }
 
-function jsonRequest(method: "POST" | "PATCH", body: unknown): RequestInit {
+function jsonRequest(
+  method: "POST" | "PATCH",
+  body: unknown,
+  headers?: Record<string, string>,
+): RequestInit {
   return {
     method,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
   };
 }
@@ -187,9 +193,16 @@ export function useMoveBoardTask(actorId: string, projectId: string) {
   return useMutation({
     mutationKey: board.queryKey,
     mutationFn: async ({ input }: Move) => {
+      const { command } = input;
       const response = await request(
         boardEndpoint(projectId),
-        jsonRequest("POST", input),
+        jsonRequest(
+          "POST",
+          input,
+          command.action === "START" && command.pauseTaskId
+            ? { [taskWipActorHeader]: actorId }
+            : undefined,
+        ),
       );
       const saved = await result(response, taskDtoSchema);
       if (
@@ -253,6 +266,7 @@ export function useMoveBoardTask(actorId: string, projectId: string) {
             projectCacheKey(actorId),
             ["task-detail", actorId, input.taskId],
             myDayKey(actorId),
+            overviewAttentionKey(actorId),
             teamKey(actorId),
             inboxKey(actorId),
             ["capture-context", actorId],
