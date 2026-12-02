@@ -43,12 +43,16 @@ export interface DatePickerProps {
 
 const noHolidays: ReadonlySet<string> = new Set();
 
-function dateForCalendar(date: string): TZDate {
+export function dateForCalendar(date: string): TZDate {
   // Date-only display surrogate. Noon avoids historical midnight transitions.
   return new TZDate(`${date}T12:00:00.000Z`, BUSINESS_TZ);
 }
 
-function CalendarChevron({ orientation, className, style }: ChevronProps) {
+export function CalendarChevron({
+  orientation,
+  className,
+  style,
+}: ChevronProps) {
   // navLayout="after" supplies logical left/right; DirectionalIcon mirrors once.
   return (
     <DirectionalIcon

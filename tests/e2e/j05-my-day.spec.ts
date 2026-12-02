@@ -399,6 +399,13 @@ test.describe("J5 My Day", () => {
       await setSession(context, "sara", locale, "LIGHT");
       await page.setViewportSize({ width: 1440, height: 1000 });
       await openDay(page);
+      const workspace = page.getByRole("navigation", {
+        name: messages.Home.workspace,
+      });
+      await expect(workspace).toBeVisible();
+      await expect(
+        workspace.getByRole("link", { name: messages.Home.teamOverview }),
+      ).toHaveCount(0);
       await expect(firstTitle).toBeVisible();
       await expect(firstTitle).toHaveAttribute("href", `/tasks/${first.id}`);
       await firstRow
@@ -1262,78 +1269,86 @@ test.describe("J5 My Day", () => {
         }) => {
           const persona = "layla";
           await setSession(context, persona, locale, theme);
-          const [working, ready, overdue, upcoming, waiting, done, inbox] =
-            await Promise.all([
-              task(
-                locale === "ar"
-                  ? "تجهيز قائمة الحضور"
-                  : "Prepare the guest list",
-                persona,
-                fixedToday,
-                {
-                  status: "IN_PROGRESS",
-                  startedAt: instant,
-                  priority: "HIGH",
-                  projectId: SEED_IDS.projects.gala,
-                },
-              ),
-              task(
-                locale === "ar"
-                  ? "مراجعة موجز الفعالية مع فريق التسويق"
-                  : "Review the event brief with the marketing team",
-                persona,
-                fixedToday,
-                { priority: "URGENT" },
-              ),
-              task(
-                locale === "ar"
-                  ? "تأكيد تفاصيل المكان"
-                  : "Confirm venue details",
-                persona,
-                "2026-10-26",
-                {
-                  rolloverCount: 3,
-                  isBlocked: true,
-                  blockedReason: "Waiting on venue confirmation",
-                  blockedSince: instant,
-                },
-              ),
-              task(
-                locale === "ar"
-                  ? "ترتيب صور الحملة"
-                  : "Organize the campaign photos",
-                persona,
-                "2026-10-29",
-              ),
-              task(
-                locale === "ar"
-                  ? "تنسيق ملف الرعاة"
-                  : "Format the sponsor file",
-                persona,
-                "2026-10-29",
-                { ownerId: users.sara },
-              ),
-              task(
-                locale === "ar"
-                  ? "مشاركة مسودة الدعوة"
-                  : "Share the invitation draft",
-                persona,
-                fixedToday,
-                { status: "DONE", completedAt: instant },
-              ),
-              task(
-                locale === "ar"
-                  ? "مراجعة قائمة الرعاة"
-                  : "Review the sponsor list",
-                persona,
-                "2026-10-29",
-                {
-                  acceptance: "PENDING",
-                  requesterId: users.hassan,
-                  creatorId: users.hassan,
-                },
-              ),
-            ]);
+          const [
+            working,
+            ready,
+            overdue,
+            upcoming,
+            waiting,
+            done,
+            inbox,
+            planned,
+          ] = await Promise.all([
+            task(
+              locale === "ar" ? "تجهيز قائمة الحضور" : "Prepare the guest list",
+              persona,
+              fixedToday,
+              {
+                status: "IN_PROGRESS",
+                startedAt: instant,
+                priority: "HIGH",
+                projectId: SEED_IDS.projects.gala,
+              },
+            ),
+            task(
+              locale === "ar"
+                ? "مراجعة موجز الفعالية مع فريق التسويق"
+                : "Review the event brief with the marketing team",
+              persona,
+              fixedToday,
+              { priority: "URGENT" },
+            ),
+            task(
+              locale === "ar" ? "تأكيد تفاصيل المكان" : "Confirm venue details",
+              persona,
+              "2026-10-26",
+              {
+                rolloverCount: 3,
+                isBlocked: true,
+                blockedReason: "Waiting on venue confirmation",
+                blockedSince: instant,
+              },
+            ),
+            task(
+              locale === "ar"
+                ? "ترتيب صور الحملة"
+                : "Organize the campaign photos",
+              persona,
+              "2026-10-29",
+            ),
+            task(
+              locale === "ar" ? "تنسيق ملف الرعاة" : "Format the sponsor file",
+              persona,
+              "2026-10-29",
+              { ownerId: users.sara },
+            ),
+            task(
+              locale === "ar"
+                ? "مشاركة مسودة الدعوة"
+                : "Share the invitation draft",
+              persona,
+              fixedToday,
+              { status: "DONE", completedAt: instant },
+            ),
+            task(
+              locale === "ar"
+                ? "مراجعة قائمة الرعاة"
+                : "Review the sponsor list",
+              persona,
+              "2026-10-29",
+              {
+                acceptance: "PENDING",
+                requesterId: users.hassan,
+                creatorId: users.hassan,
+              },
+            ),
+            task(
+              locale === "ar" ? "إرسال خريطة المكان" : "Send the venue map",
+              persona,
+              "2026-10-29",
+              { plannedDate: calendarDateToStorage(fixedToday) },
+            ),
+          ]);
           await database.checklistItem.createMany({
             data: [
               {
@@ -1355,6 +1370,27 @@ test.describe("J5 My Day", () => {
           });
           await freezeDay(page, persona);
           await openDay(page);
+          const main = page.getByRole("main");
+          await expect(
+            main.getByRole("heading", {
+              name: messages.Home.title,
+              level: 1,
+              exact: true,
+            }),
+          ).toBeVisible();
+          await expect(
+            main.getByRole("heading", {
+              name: messages.MyDay.title,
+              level: 2,
+              exact: true,
+            }),
+          ).toBeVisible();
+          await expect(
+            main.getByRole("link", {
+              name: messages.MyDay.allTasks,
+              exact: true,
+            }),
+          ).toHaveAttribute("href", "/my-tasks");
           await expect(
             page.locator("[data-my-day] > header time"),
           ).toHaveAttribute("datetime", fixedToday);
@@ -1379,25 +1415,57 @@ test.describe("J5 My Day", () => {
             working.id,
           );
           await expect(row(section(page, "today"), ready.id)).toBeVisible();
+          await expect(row(section(page, "today"), planned.id)).toBeVisible();
           await expect(row(section(page, "week"), upcoming.id)).toBeVisible();
           await expect(row(section(page, "waiting"), waiting.id)).toBeHidden();
           await expect(row(section(page, "done"), done.id)).toBeHidden();
-          const glance = page
-            .locator("aside")
-            .filter({ hasText: messages.MyDay.glance });
-          if (width === 1440) {
-            await expect(glance).toBeVisible();
+          const summary = main.getByRole("list", {
+            name: messages.Home.summary,
+          });
+          await expect(summary).toBeVisible();
+          for (const [label, group, count] of [
+            [messages.Home.dueToday, "today", 2],
+            [
+              messages.Home.overdue,
+              "overdue",
+              await section(page, "overdue")
+                .locator("li[data-task-id]")
+                .count(),
+            ],
+            [
+              messages.Home.toReview,
+              "review",
+              await section(page, "review").locator("li[data-task-id]").count(),
+            ],
+          ] as const) {
+            const tile = summary.getByRole("link", { name: label });
+            await expect(tile).toHaveAttribute(
+              "href",
+              `#my-day-${group}-heading`,
+            );
             await expect(
-              glance.getByText(inbox.title, { exact: true }),
+              tile.getByText(String(count), { exact: true }),
             ).toBeVisible();
-            const current = glance.locator(`time[datetime="${fixedToday}"]`);
-            await expect(current).toHaveAttribute("aria-current", "date");
-            const fullDate =
-              locale === "ar"
-                ? "الأربعاء، 28 أكتوبر 2026"
-                : "Wednesday, 28 October 2026";
-            await expect.poll(() => current.ariaSnapshot()).toContain(fullDate);
-          } else await expect(glance).toBeHidden();
+          }
+          const workspace = main.getByRole("navigation", {
+            name: messages.Home.workspace,
+          });
+          await expect(workspace).toBeVisible();
+          await expect(
+            workspace.getByRole("link", {
+              name: messages.Shell.review,
+              exact: true,
+            }),
+          ).toHaveAttribute("href", "/review");
+          await expect(
+            workspace.getByRole("link", {
+              name: messages.Home.teamOverview,
+              exact: true,
+            }),
+          ).toHaveAttribute("href", "/overview");
+          await expect(
+            main.getByText(inbox.title, { exact: true }),
+          ).toHaveCount(0);
           const order = [
             "review",
             "overdue",

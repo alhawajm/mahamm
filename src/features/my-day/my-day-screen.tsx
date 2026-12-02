@@ -1,6 +1,13 @@
 "use client";
 
-import { Check, CircleCheck, ChevronDown, Plus } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  CircleCheck,
+  ClipboardList,
+  LayoutDashboard,
+  Plus,
+} from "lucide-react";
 import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
 import { lazy, Suspense, useRef, useState, type KeyboardEvent } from "react";
@@ -16,7 +23,7 @@ import {
   type MyDaySection,
   type MyDayTask,
 } from "../../lib/my-day";
-import { addCalendarDays, startOfWorkWeek } from "../../lib/time";
+import { calendarWeekday } from "../../lib/time";
 import { useCaptureControls } from "../capture/provider";
 import { DayPlanEntry } from "../day-plan/day-plan-entry";
 import { useShortcutPreference } from "../search/keyboard-preference";
@@ -57,95 +64,116 @@ type Panel =
   | { kind: "SPLIT"; taskId: string; taskTitle: string; revision: string };
 const firstWeekRows = 5;
 
-function WeekGlance({ day }: { day: MyDay }) {
-  const locale = useLocale();
-  const t = useTranslations("MyDay");
-  const week = startOfWorkWeek(day.today);
-  const dates = Array.from({ length: 5 }, (_, offset) =>
-    addCalendarDays(week, offset),
-  );
-  const ownedWork = day.tasks.filter(
-    (task) =>
-      task.ownerId === day.actor.id &&
-      task.status !== "DROPPED" &&
-      task.status !== "DONE",
-  );
+function HomeSummary({
+  today,
+  groups,
+}: {
+  today: string;
+  groups: ReturnType<typeof groupMyDay>;
+}) {
+  const t = useTranslations("Home");
+  const counts = [
+    {
+      section: "today",
+      label: t("dueToday"),
+      count: groups.today.filter(({ dueDate }) => dueDate === today).length,
+    },
+    { section: "overdue", label: t("overdue"), count: groups.overdue.length },
+    { section: "review", label: t("toReview"), count: groups.review.length },
+  ];
 
   return (
-    <aside className={styles.glance} aria-labelledby="my-day-glance-heading">
-      <h2 id="my-day-glance-heading">{t("glance")}</h2>
-      <ol className={styles.calendar}>
-        {dates.map((date) => {
-          const count = ownedWork.filter(
-            (task) =>
-              (task.plannedDate === day.today
-                ? task.plannedDate
-                : task.dueDate) === date,
-          ).length;
-          return (
-            <li
-              key={date}
-              className={styles.calendarDate}
-              data-current={date === day.today || undefined}
+    <ul className={styles.summary} aria-label={t("summary")} role="list">
+      {counts.map(({ section, label, count }) => {
+        const detail = (
+          <>
+            <span className={styles.summaryLabel}>{label}</span>
+            <strong
+              data-overdue={(section === "overdue" && count > 0) || undefined}
+              className={styles.summaryCount}
             >
-              <time
-                dateTime={date}
-                aria-current={date === day.today ? "date" : undefined}
+              {count}
+            </strong>
+          </>
+        );
+        return (
+          <li key={section}>
+            {count > 0 ? (
+              <a
+                className={styles.summaryItem}
+                href={`#my-day-${section}-heading`}
               >
-                <span aria-hidden="true">
-                  {formatDate(date, locale, { weekday: "short" })}
-                </span>
-                <span className="sr-only">
-                  {t("calendarDay", {
-                    date: formatDate(date, locale, { dateStyle: "full" }),
-                    count,
-                  })}
-                </span>
-              </time>
-              <span className={styles.dots} aria-hidden="true">
-                {Array.from({ length: Math.min(count, 3) }, (_, index) => (
-                  <span key={index} />
-                ))}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-      <div className={styles.inboxHeading}>
-        <h3>{t("inboxPreview")}</h3>
-        <Link href="/inbox" aria-label={t("openInbox")} title={t("openInbox")}>
-          <DirectionalIcon name="arrow-right" size={18} />
+                {detail}
+              </a>
+            ) : (
+              <div className={styles.summaryItem}>{detail}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function HomeWorkspaceLinks({
+  today,
+  canReadOverview,
+}: {
+  today?: string;
+  canReadOverview: boolean;
+}) {
+  const t = useTranslations("Home");
+  const shell = useTranslations("Shell");
+  const reviewToday = today !== undefined && calendarWeekday(today) === 0;
+  return (
+    <nav className={styles.workspaceLinks} aria-label={t("workspace")}>
+      <Link
+        href="/review"
+        className={styles.workspaceLink}
+        prefetch={false}
+        aria-label={reviewToday ? shell("reviewToday") : undefined}
+      >
+        <ClipboardList size={18} aria-hidden="true" />
+        <span>{shell("review")} </span>
+        {reviewToday && (
+          <span className={styles.reviewToday}>{shell("todayBadge")}</span>
+        )}
+        <DirectionalIcon
+          name="chevron-right"
+          size={16}
+          className={styles.linkChevron}
+        />
+      </Link>
+      {canReadOverview && (
+        <Link
+          href="/overview"
+          className={styles.workspaceLink}
+          prefetch={false}
+        >
+          <LayoutDashboard size={18} aria-hidden="true" />
+          <span>{t("teamOverview")}</span>
+          <DirectionalIcon
+            name="chevron-right"
+            size={16}
+            className={styles.linkChevron}
+          />
         </Link>
-      </div>
-      {day.inbox.length > 0 ? (
-        <ul className={styles.inboxPreview}>
-          {day.inbox.map((request) => (
-            <li key={request.id}>
-              <bdi dir="auto" className={styles.requestTitle}>
-                {request.title}
-              </bdi>
-              <div className={styles.requestFrom}>
-                <bdi dir="auto">{personName(request.requester, locale)}</bdi>
-                {request.fromChairman && <span>{t("fromChairman")}</span>}
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className={styles.inboxEmpty}>{t("inboxEmpty")}</p>
       )}
-    </aside>
+    </nav>
   );
 }
 
 export function MyDayScreen({
   actorId,
+  canReadOverview,
   initialData,
 }: {
   actorId: string;
+  canReadOverview: boolean;
   initialData?: MyDay;
 }) {
   const t = useTranslations("MyDay");
+  const home = useTranslations("Home");
   const locale = useLocale();
   const toast = useToast();
   const { enabled: shortcutsEnabled } = useShortcutPreference();
@@ -328,21 +356,27 @@ export function MyDayScreen({
     : undefined;
   const header = (
     <header className={styles.header}>
-      <h1 ref={heading} tabIndex={-1}>
-        {day
-          ? t.rich("greeting", {
-              name: () => <bdi dir="auto">{firstName}</bdi>,
-            })
-          : t("title")}
+      <h1 ref={heading} tabIndex={-1} className={styles.pageTitle}>
+        {home("title")}
       </h1>
       {day && (
-        <time dateTime={day.today}>
-          {formatDate(day.today, locale, {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-          })}
-        </time>
+        <p className={styles.welcome}>
+          {firstName && (
+            <span>
+              {t.rich("greeting", {
+                name: () => <bdi dir="auto">{firstName}</bdi>,
+              })}
+            </span>
+          )}
+          {firstName && <span aria-hidden="true">·</span>}
+          <time dateTime={day.today}>
+            {formatDate(day.today, locale, {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            })}
+          </time>
+        </p>
       )}
       <Link href="/my-tasks" prefetch={false} className={styles.allTasksLink}>
         {t("allTasks")}
@@ -362,9 +396,10 @@ export function MyDayScreen({
 
   if (!day)
     return (
-      <div data-my-day="">
+      <div data-my-day="" className={styles.day}>
         {header}
         {notice ?? <MyDayLoadingRows />}
+        <HomeWorkspaceLinks canReadOverview={canReadOverview} />
       </div>
     );
 
@@ -386,7 +421,7 @@ export function MyDayScreen({
           aria-labelledby="my-day-today-heading"
         >
           <CircleCheck size={32} aria-hidden="true" />
-          <h2 id="my-day-today-heading">{t("allDoneTitle")}</h2>
+          <h3 id="my-day-today-heading">{t("allDoneTitle")}</h3>
         </section>
       );
     }
@@ -410,10 +445,11 @@ export function MyDayScreen({
         className={styles.section}
         aria-labelledby={headingId}
       >
-        <h2
+        <h3
           id={headingId}
           className={styles.sectionHeading}
           data-overdue={overdue || undefined}
+          tabIndex={collapsible ? undefined : -1}
         >
           {collapsible ? (
             <button
@@ -449,7 +485,7 @@ export function MyDayScreen({
               )}
             </>
           )}
-        </h2>
+        </h3>
         {!tasks.length ? (
           <p className={styles.todayEmpty}>{t("todayEmpty")}</p>
         ) : (
@@ -492,13 +528,21 @@ export function MyDayScreen({
       {header}
       {notice}
       <div className={styles.layout}>
+        <HomeSummary today={day.today} groups={groups} />
+        <HomeWorkspaceLinks
+          today={day.today}
+          canReadOverview={canReadOverview}
+        />
         <div className={styles.work}>
+          <h2 id="my-day-work-heading" className={styles.workHeading}>
+            {t("title")}
+          </h2>
           <DayPlanEntry day={day} heading={heading} empty={empty} />
           <DailyDigest actorId={actorId} online={online} />
           {empty ? (
             <div className={styles.empty}>
               <EmptyState
-                headingLevel={2}
+                headingLevel={3}
                 title={t("emptyTitle")}
                 description={t("emptyDescription")}
                 action={
@@ -516,7 +560,7 @@ export function MyDayScreen({
               className={styles.list}
               tabIndex={0}
               role="region"
-              aria-label={t("title")}
+              aria-labelledby="my-day-work-heading"
               onKeyDown={listShortcut}
               onFocusCapture={(event) =>
                 setFocusId(
@@ -534,7 +578,6 @@ export function MyDayScreen({
             </div>
           )}
         </div>
-        <WeekGlance day={day} />
       </div>
       {splitPanel && activeTask && (
         <Suspense

@@ -189,6 +189,8 @@ The [foundation review pack](phase-0-review.md) provides one simple preview, eig
 
 **P2-10 · Decisions everywhere & WIP limit** — New date / Hand over / Split / Drop quick actions on overdue rows (My Day, Review, Overview); WIP soft-limit prompt. *Done when:* e2e J7 in en + ar.
 
+**P2-10b · Home and Calendar** — Home is the first destination and puts the work summary and My Day together. A dated task calendar replaces Review’s calendar icon in the navigation. Home links to Weekly Review and the role-gated Team Overview. *Done when:* the bilingual browser journey verifies navigation, an upcoming month’s tasks, and opening Task Detail, and integration tests verify Calendar access and date bounds.
+
 **P2-11 · Admin: holidays, thresholds, system** — S15 admin pages; System page with versions, job runs, test buttons. *Done when:* changing a threshold changes job behavior in tests.
 
 **P2-12 · Marketing readiness** — native Arabic copy review complete; 20-minute onboarding session script in `docs/onboarding.md`.

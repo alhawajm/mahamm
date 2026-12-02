@@ -21,6 +21,7 @@ const refreshTimeout = 15_000;
 const appRoutes = [
   "/",
   "/inbox",
+  "/calendar",
   "/team",
   "/projects",
   "/review",
@@ -255,17 +256,29 @@ async function verifyShellControls(
   await page.keyboard.press("Escape");
   await expect(searchDialog).toBeHidden();
   await expect(search).toBeFocused();
+  const navigation = page.getByRole("navigation", {
+    name: messages.Shell.navigationLabel,
+    exact: true,
+  });
+  await expect(navigation).toBeVisible();
+  const links = navigation.locator('a:not([href^="/projects/"])');
+  const destinations =
+    width < 640
+      ? ["/", "/inbox", "/calendar"]
+      : ["/", "/inbox", "/calendar", "/projects", "/team"];
+  await expect(links).toHaveCount(destinations.length);
+  for (const [index, href] of destinations.entries())
+    await expect(links.nth(index)).toHaveAttribute("href", href);
+  await expect(links.first()).toHaveAccessibleName(messages.Shell.home);
+  await expect(links.first()).toHaveAttribute("aria-current", "page");
+  await expect(links.nth(2)).toHaveAccessibleName(messages.Shell.calendar);
   if (width < 640) {
-    const navigation = page.getByRole("navigation", {
-      name: messages.Shell.navigationLabel,
-      exact: true,
-    });
-    await expect(navigation).toBeVisible();
     const slots = navigation.locator(
       ":scope > a, :scope > button, :scope > div:has(#phone-capture-trigger)",
     );
     await expect(slots).toHaveCount(5);
     await expect(slots.nth(2).locator("#phone-capture-trigger")).toBeVisible();
+    await expect(slots.nth(3)).toHaveAttribute("href", "/calendar");
     await expect(page.locator("#phone-capture-trigger")).toBeEnabled();
     const more = page.getByRole("button", {
       name: messages.Shell.more,
@@ -278,9 +291,11 @@ async function verifyShellControls(
       exact: true,
     });
     await expect(dialog).toBeVisible();
-    for (const href of ["/projects", "/review", "/settings"])
+    for (const href of ["/projects", "/team", "/settings"])
       await expect(dialog.locator(`a[href="${href}"]`)).toBeVisible();
-    await expect(dialog.locator('a[href="/overview"]')).toHaveCount(0);
+    await expect(
+      dialog.locator('a[href="/overview"], a[href="/review"]'),
+    ).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
   }
@@ -903,14 +918,14 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
       });
       await page.keyboard.press("Escape");
       await expect(account).toBeFocused();
-      if (role === "MEMBER")
-        await expect(page.locator('a[href="/overview"]')).toHaveCount(0);
-      else
-        await expect(page.locator('a[href="/overview"]').first()).toBeVisible();
       if (role === "ADMIN")
         await expect(page.locator('a[href="/settings/admin"]')).toBeVisible();
       else
         await expect(page.locator('a[href="/settings/admin"]')).toHaveCount(0);
+      await page.goto("/");
+      const overviewLink = page.locator('main a[href="/overview"]');
+      if (role === "MEMBER") await expect(overviewLink).toHaveCount(0);
+      else await expect(overviewLink).toBeVisible();
       if (role === "MEMBER") {
         // Existing cookies must not preserve a role after an administrator changes it.
         await database.user.update({
@@ -919,14 +934,14 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
         });
         expect((await context.request.get("/overview")).status()).toBe(200);
         await page.goto("/");
-        await expect(page.locator('a[href="/overview"]').first()).toBeVisible();
+        await expect(overviewLink).toBeVisible();
         await database.user.update({
           where: { id: SEED_IDS.users.ali },
           data: { role: "MEMBER" },
         });
         expect((await context.request.get("/overview")).status()).toBe(403);
         await page.reload();
-        await expect(page.locator('a[href="/overview"]')).toHaveCount(0);
+        await expect(overviewLink).toHaveCount(0);
       }
     });
   }

@@ -40,6 +40,7 @@ export default defineConfig({
     "e2e/j06-review.spec.ts",
     "e2e/j07-overdue-decisions.spec.ts",
     "e2e/j08-weekly-review.spec.ts",
+    "e2e/j-home-calendar.spec.ts",
     "e2e/j-my-tasks.spec.ts",
     "e2e/j-recurring-tasks.spec.ts",
   ],

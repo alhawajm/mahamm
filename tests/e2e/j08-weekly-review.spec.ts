@@ -311,19 +311,18 @@ for (const { locale, theme, display } of [
         await expect(
           region.getByRole("link", { name: taskTitle }),
         ).toBeVisible();
-        await expect(
-          page.getByRole("link", { name: messages.Shell.review, exact: true }),
-        ).toBeVisible();
+        await page.goto("/");
+        const homeReview = page.locator('main a[href="/review"]');
+        await expect(homeReview).toBeVisible();
+        await expect(homeReview).toHaveAccessibleName(messages.Shell.review);
         await context.setExtraHTTPHeaders({
           "x-mahamm-test-now": "2026-10-31T21:00:00Z",
         });
-        await page.goto("/review");
-        await expect(
-          page.getByRole("link", {
-            name: messages.Shell.reviewToday,
-            exact: true,
-          }),
-        ).toBeVisible();
+        await page.goto("/");
+        await expect(homeReview).toBeVisible();
+        await expect(homeReview).toHaveAccessibleName(
+          messages.Shell.reviewToday,
+        );
       }
     } finally {
       await context.close();

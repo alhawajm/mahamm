@@ -21,17 +21,20 @@ import {
   ShellHint,
   ShellNavigation,
   type PinnedProject,
-  type ShellUser,
 } from "./shell-navigation";
 import styles from "./app-shell.module.css";
 import { ConnectivityNotice } from "./connectivity-notice";
+
+interface ShellUser {
+  nameEn: string;
+  nameAr: string | null;
+}
 
 export interface AppShellProps {
   actorId: string;
   user: ShellUser;
   inboxCount: number;
   pinnedProjects: readonly PinnedProject[];
-  reviewToday?: boolean;
   children: ReactNode;
 }
 
@@ -136,7 +139,6 @@ export function AppShell({
   user,
   inboxCount,
   pinnedProjects,
-  reviewToday = false,
   children,
 }: AppShellProps) {
   const t = useTranslations("Shell");
@@ -153,10 +155,8 @@ export function AppShell({
             </a>
             {!presenting && (
               <ShellNavigation
-                user={user}
                 inboxCount={inboxCount}
                 pinnedProjects={pinnedProjects}
-                reviewToday={reviewToday}
                 accountMenu={<AccountMenu actorId={actorId} user={user} />}
               />
             )}

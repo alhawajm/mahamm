@@ -1,6 +1,6 @@
 # Mahamm Tech Team Pilot Tutorial
 
-Start with work the team needs to do today. By the end of the first session, everyone should know how to add a task, accept a request with a due date, and update their work from **My Day**. [Open Mahamm](https://web-production-ba935f0e.up.railway.app/)
+Start with work the team needs to do today. By the end of the first session, everyone should know how to add a task, accept a request with a due date, and update their work from **My Day** on **Home**. [Open Mahamm](https://web-production-ba935f0e.up.railway.app/)
 
 ## First day walkthrough
 
@@ -15,7 +15,7 @@ Start with work the team needs to do today. By the end of the first session, eve
 
 If a pilot teammate needs to join with a personal email address, a verified Raedat colleague can use **Settings → Invitation links → Invite someone**. They copy the link and send it directly to the invitee, who sets up a passkey and uses **Sign in with a passkey** on return.
 
-Use Mahamm for the team’s real work each workday of the two-week pilot. Start in **My Day** and **Inbox**. At the end of the day, update any task whose status or deadline changed. Keep a short list of places where staff got stuck and review the recurring issues together.
+Use Mahamm for the team’s real work each workday. Start on **Home** and check **Inbox**. At the end of the day, update any task whose status or deadline changed. Keep a short list of places where staff got stuck and review the recurring issues together.
 
 **Pilot maintainer.** Mohamed Al Hawaj handles day-to-day maintenance during the tech pilot.
 
@@ -26,7 +26,7 @@ Use Mahamm for the team’s real work each workday of the two-week pilot. Start 
 3. **Accept a request.** Open **Inbox**. Select **Accept**, check or change the date, and select **Confirm date**. Look in **My Day** for accepted work due this week.
 4. **Choose today’s work.** Check **Overdue** and **Today** in **My Day**. If you open **Plan your day**, review any overdue items, pick today’s tasks, and select **Start my day**. Choosing **Today** for an overdue task adds it to your plan and keeps its original deadline. Work due today appears even if you skip planning.
 5. **Keep the status current.** Open the task and use **Change task status**. Select **Start** when you begin. Choose **Mark blocked** and add a short reason if you need something to move forward. Choose **Unblock** when you can continue. Select **Mark done** when the work is finished, or **Send for review** and choose a reviewer if it needs approval. The reviewer can **Approve** or **Return with changes**.
-6. **Find future work.** From **My Day**, select **All my tasks** to see your work by stage with due dates and the latest notes. Open a task to read the full note or add an update. Expand **Closed tasks** to see past work.
+6. **Find future work.** Open **Calendar** and choose a date to see what’s due. From **Home**, select **All my tasks** to see your work by stage with due dates and the latest notes. Open a task to read the full note or add an update. Expand **Closed tasks** to see past work.
 
 For something you do regularly, open your task and choose **More actions → Repeat**. Pick the days and save. Open **Repeat** again to see when the next copy is due or to stop the schedule.
 
