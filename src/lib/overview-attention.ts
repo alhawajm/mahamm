@@ -1,10 +1,17 @@
 import { z } from "zod";
+import { taskDropInputSchema } from "./task-lifecycle";
 import { taskDateSchema, taskDtoSchema, taskIdentifierSchema } from "./tasks";
 
 export const overviewAttentionActorHeader = "x-mahamm-overview-actor";
 export const overviewAttentionLimit = 5;
 
 const id = taskIdentifierSchema;
+const revision = z.string().regex(/^[a-f0-9]{64}$/u);
+const submission = {
+  taskId: id,
+  revision,
+  decisionId: z.uuid().transform((value) => value.toLowerCase()),
+};
 const person = z.strictObject({
   id,
   nameEn: z.string(),
@@ -22,7 +29,7 @@ const task = z.strictObject({
   requesterId: id,
   project: z.strictObject({ id, name: z.string() }).nullable(),
   canHandOver: z.boolean(),
-  revision: z.string().regex(/^[a-f0-9]{64}$/u),
+  revision,
 });
 
 export const overviewAttentionSchema = z.strictObject({
@@ -36,3 +43,20 @@ export const overviewAttentionSchema = z.strictObject({
 
 export type OverviewAttentionData = z.infer<typeof overviewAttentionSchema>;
 export type OverviewAttentionTask = z.infer<typeof task>;
+
+export const overviewAttentionDecisionSchema = z.discriminatedUnion("action", [
+  z.strictObject({
+    ...submission,
+    action: z.literal("NEW_DATE"),
+    dueDate: taskDateSchema,
+  }),
+  z.strictObject({
+    ...submission,
+    action: z.literal("HAND_OVER"),
+    ownerId: id,
+  }),
+  taskDropInputSchema.extend(submission),
+]);
+export type OverviewAttentionDecision = z.infer<
+  typeof overviewAttentionDecisionSchema
+>;

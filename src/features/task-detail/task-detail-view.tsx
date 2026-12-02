@@ -310,7 +310,7 @@ export function TaskDetailView({
   const descriptionEdit = useRef<HTMLButtonElement>(null);
   const moreTrigger = useRef<HTMLButtonElement>(null);
   const submitting = useRef(false);
-  const disabled = !online || pending || editing !== null;
+  const disabled = !hydrated || !online || pending || editing !== null;
   const actions = taskCommands({
     status: task.status,
     isBlocked: task.isBlocked,
@@ -517,7 +517,7 @@ export function TaskDetailView({
                 className={styles.icon}
                 aria-label={t("more")}
                 title={t("more")}
-                disabled={disabled || !hydrated}
+                disabled={disabled}
               >
                 <Ellipsis size={20} aria-hidden="true" />
               </Button>

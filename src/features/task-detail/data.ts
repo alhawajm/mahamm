@@ -6,6 +6,7 @@ import { z } from "zod";
 import { inboxKey } from "../../lib/inbox-key";
 import type { MyDay } from "../../lib/my-day";
 import { myDayKey, myTasksKey } from "../../lib/my-day-key";
+import { overviewAttentionKey } from "../../lib/overview-attention-key";
 import {
   taskChecklistResultSchema,
   taskCommentResultSchema,
@@ -280,6 +281,7 @@ function refreshRelated(
     );
   }
   void client.invalidateQueries({ queryKey: myDayKey(actorId) });
+  void client.invalidateQueries({ queryKey: overviewAttentionKey(actorId) });
   void client.invalidateQueries({ queryKey: inboxKey(actorId) });
   void client.invalidateQueries({ queryKey: ["capture-context", actorId] });
   const team = { queryKey: teamKey(actorId) };

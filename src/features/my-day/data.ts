@@ -9,6 +9,7 @@ import {
   type MyDayTask,
 } from "../../lib/my-day";
 import { myDayKey } from "../../lib/my-day-key";
+import { overviewAttentionKey } from "../../lib/overview-attention-key";
 import type { TaskBlockInput, TaskStatusInput } from "../../lib/task-lifecycle";
 import { taskDtoSchema, type TaskDto } from "../../lib/tasks";
 import { projectBoardKey } from "../project-board/cache";
@@ -268,6 +269,9 @@ export function useMyDayAction(actorId: string) {
       void client.invalidateQueries({ queryKey: ["capture-context", actorId] });
       void client.invalidateQueries({ queryKey: inboxKey(actorId) });
       void client.invalidateQueries({ queryKey: teamKey(actorId) });
+      void client.invalidateQueries({
+        queryKey: overviewAttentionKey(actorId),
+      });
     },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: key });

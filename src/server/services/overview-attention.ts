@@ -1,10 +1,12 @@
-import type { Prisma } from "../../generated/prisma/client";
+import type { Prisma, Task } from "../../generated/prisma/client";
 import type { Clock } from "../../lib/clock";
 import {
   overviewAttentionLimit,
   type OverviewAttentionData,
+  type OverviewAttentionDecision,
 } from "../../lib/overview-attention";
 import { overdueWorkingDays } from "../../lib/reminders";
+import { taskStatusTransitions } from "../../lib/task-lifecycle";
 import {
   calendarDateFromStorage,
   calendarDateToStorage,
@@ -13,13 +15,21 @@ import {
 import { can, visibleTasksWhere, type Actor } from "../auth/permissions";
 import { readReminderContext } from "./reminder-context";
 import {
+  applyTaskDecision,
+  taskDecisionFingerprint,
+  taskDecisionRevision,
+} from "./task-decisions";
+import {
   TaskError,
   taskActor,
   taskInstant,
   taskTransaction,
+  visibleTask,
   type TaskDatabase,
 } from "./task-transaction";
-import { weeklyReviewTaskRevision } from "./weekly-review-decision";
+
+const openStatuses = taskStatusTransitions.DROP.from;
+const receiptType = "OVERVIEW_DECISION_RECEIPT";
 
 const person = {
   id: true,
@@ -27,6 +37,25 @@ const person = {
   nameAr: true,
   active: true,
 } satisfies Prisma.UserSelect;
+
+function escalatedWorkingDays(
+  dueDate: Date,
+  dueTime: string | null,
+  today: string,
+  now: Date,
+  reminders: Awaited<ReturnType<typeof readReminderContext>>,
+) {
+  const daysLate = overdueWorkingDays(
+    dueDate,
+    dueTime,
+    today,
+    now,
+    reminders.holidays,
+  );
+  return daysLate !== null && daysLate >= reminders.thresholds.overdueEscalation
+    ? daysLate
+    : null;
+}
 
 export function readOverviewAttention(
   database: TaskDatabase,
@@ -49,7 +78,7 @@ export function readOverviewAttention(
             {
               isPrivate: false,
               acceptance: "ACCEPTED",
-              status: { in: ["TODO", "IN_PROGRESS", "IN_REVIEW"] },
+              status: { in: [...openStatuses] },
               dueDate: { lte: date },
               createdAt: { lte: now },
             },
@@ -105,18 +134,14 @@ export function readOverviewAttention(
       ].sort(),
       tasks: rows.flatMap((task) => {
         if (!task.dueDate) return [];
-        const daysLate = overdueWorkingDays(
+        const daysLate = escalatedWorkingDays(
           task.dueDate,
           task.dueTime,
           today,
           now,
-          reminders.holidays,
+          reminders,
         );
-        if (
-          daysLate === null ||
-          daysLate < reminders.thresholds.overdueEscalation
-        )
-          return [];
+        if (daysLate === null) return [];
         return [
           {
             id: task.id,
@@ -128,10 +153,94 @@ export function readOverviewAttention(
             project: task.project,
             daysLate,
             canHandOver: can(current, "task.changeOwner", task),
-            revision: weeklyReviewTaskRevision(task),
+            revision: taskDecisionRevision(task),
           },
         ];
       }),
     };
+  });
+}
+
+export function submitOverviewAttentionDecision(
+  database: TaskDatabase,
+  actor: Pick<Actor, "id"> | null | undefined,
+  decision: OverviewAttentionDecision,
+  clock: Clock,
+): Promise<Task> {
+  const now = taskInstant(clock);
+  const today = todayInBusinessTz(now);
+  return taskTransaction(database, async (transaction) => {
+    const current = await taskActor(transaction, actor);
+    if (!can(current, "overview.read")) throw new TaskError("FORBIDDEN");
+    const task = await visibleTask(transaction, current, decision.taskId);
+    if (task.isPrivate) throw new TaskError("NOT_FOUND");
+
+    const { taskId, revision, decisionId, action, ...input } = decision;
+    const requestHash = taskDecisionFingerprint([
+      taskId,
+      revision,
+      action,
+      input,
+    ]);
+    const id = `overview-decision:${taskDecisionFingerprint([current.id, decisionId])}`;
+    const receipt = await transaction.activity.findUnique({ where: { id } });
+    if (receipt) {
+      const data = receipt.data;
+      if (
+        receipt.type !== receiptType ||
+        receipt.taskId !== task.id ||
+        receipt.actorId !== current.id ||
+        !data ||
+        typeof data !== "object" ||
+        Array.isArray(data) ||
+        data.requestHash !== requestHash
+      )
+        throw new TaskError("CONFLICT");
+      return task;
+    }
+
+    if (
+      revision !== taskDecisionRevision(task) ||
+      task.acceptance !== "ACCEPTED" ||
+      !openStatuses.some((status) => status === task.status) ||
+      task.createdAt > now ||
+      !task.dueDate
+    )
+      throw new TaskError("CONFLICT");
+    const reminders = await readReminderContext(transaction, today);
+    if (
+      escalatedWorkingDays(
+        task.dueDate,
+        task.dueTime,
+        today,
+        now,
+        reminders,
+      ) === null
+    )
+      throw new TaskError("CONFLICT");
+
+    const updated = await applyTaskDecision(
+      transaction,
+      current,
+      task,
+      decision,
+      now,
+    );
+    const recorded = await transaction.activity.createMany({
+      data: [
+        {
+          id,
+          type: receiptType,
+          taskId: task.id,
+          projectId: task.projectId,
+          actorId: current.id,
+          createdAt: now,
+          data: { requestHash },
+        },
+      ],
+      skipDuplicates: true,
+    });
+    if (!recorded.count) throw new TaskError("CONFLICT");
+    return updated;
   });
 }

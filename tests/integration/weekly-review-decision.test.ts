@@ -14,6 +14,7 @@ import {
   weeklyReviewMutationSchema,
   type WeeklyReviewDecision,
 } from "../../src/lib/weekly-review-decision";
+import { taskDecisionRevision } from "../../src/server/services/task-decisions";
 import { getTaskDetail } from "../../src/server/services/task-detail";
 import {
   taskActor,
@@ -25,7 +26,6 @@ import { updateTask } from "../../src/server/services/tasks";
 import {
   applyWeeklyReviewDecision,
   submitWeeklyReviewMutation,
-  weeklyReviewTaskRevision,
 } from "../../src/server/services/weekly-review-decision";
 import {
   before,
@@ -61,7 +61,7 @@ function command(task: Task, action: Record<string, unknown>) {
     weekStart,
     taskId: task.id,
     decisionId: randomUUID(),
-    revision: weeklyReviewTaskRevision(task),
+    revision: taskDecisionRevision(task),
     ...action,
   });
   if (decision.action === "FINISH")
@@ -211,7 +211,7 @@ test("a receipt is bound to its original task and cannot reveal work made privat
   const reused = {
     ...original,
     taskId: otherTask.id,
-    revision: weeklyReviewTaskRevision(otherTask),
+    revision: taskDecisionRevision(otherTask),
   };
   await unchangedAfterRejection(
     otherTask,

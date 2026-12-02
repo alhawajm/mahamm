@@ -9,6 +9,7 @@ import {
 import type { ZodType } from "zod";
 import { inboxKey } from "../../lib/inbox-key";
 import { myDayKey } from "../../lib/my-day-key";
+import { overviewAttentionKey } from "../../lib/overview-attention-key";
 import {
   boardMoveInputSchema,
   projectBoardDtoSchema,
@@ -253,6 +254,7 @@ export function useMoveBoardTask(actorId: string, projectId: string) {
             projectCacheKey(actorId),
             ["task-detail", actorId, input.taskId],
             myDayKey(actorId),
+            overviewAttentionKey(actorId),
             teamKey(actorId),
             inboxKey(actorId),
             ["capture-context", actorId],

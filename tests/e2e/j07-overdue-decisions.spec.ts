@@ -142,7 +142,7 @@ for (const locale of ["en", "ar"] as const) {
           phone ? "rtl" : "ltr",
         );
         const start = button(detail, copy.MyDay.action.START);
-        await expect(start).toBeEnabled();
+        await expect(start).toBeEnabled({ timeout: 20_000 });
         const bounced = await statusWrite(page, taskId, () => activate(start));
         expect(bounced.status()).toBe(409);
         expect(await bounced.json()).toEqual({
@@ -229,6 +229,166 @@ for (const locale of ["en", "ar"] as const) {
             update: { value },
           });
         } else await database.setting.deleteMany({ where: { key: limitKey } });
+      }
+    }
+  });
+
+  test(`${locale}: reschedule overdue work from Overview`, async ({
+    browser,
+  }) => {
+    const phone = locale === "ar";
+    const copy = phone ? ar : en;
+    const actorId = SEED_IDS.users.mohamed;
+    const prefix = `j07-overview-${randomUUID()}`;
+    const shared = {
+      id: `${prefix}-shared`,
+      title: "Confirm the print order · تأكيد طلب الطباعة",
+      ownerId,
+      dueDate: calendarDateToStorage("2026-10-01"),
+      isPrivate: false,
+    };
+    const privateTask = {
+      id: `${prefix}-private`,
+      title: "Personal reminder · تذكير شخصي",
+      ownerId: SEED_IDS.users.sara,
+      dueDate: calendarDateToStorage("2026-09-30"),
+      isPrivate: true,
+    };
+    const newDueDate = "2026-10-29";
+    const originalPreferences = await database.user.findUniqueOrThrow({
+      where: { id: actorId },
+      select: { locale: true, theme: true, updatedAt: true },
+    });
+    const context = await browser.newContext({
+      baseURL: fixtureOrigin,
+      viewport: phone
+        ? { width: 375, height: 844 }
+        : { width: 1440, height: 1000 },
+      hasTouch: phone,
+      isMobile: phone,
+      extraHTTPHeaders: { "x-mahamm-test-now": SEED_REFERENCE_ISO },
+    });
+    try {
+      await database.user.update({
+        where: { id: actorId },
+        data: { locale, theme: phone ? "DARK" : "LIGHT" },
+      });
+      await database.task.createMany({
+        data: [shared, privateTask].map((item) => ({
+          ...dates,
+          ...item,
+          creatorId: item.ownerId,
+          requesterId: item.ownerId,
+          acceptance: "ACCEPTED",
+          status: "TODO",
+        })),
+      });
+      await signInTaskPersona(context.request, "mohamed");
+      const page = await context.newPage();
+      const overview = page.getByRole("region", {
+        name: copy.Overview.attention,
+        exact: true,
+      });
+      const row = overview.locator(`[data-overview-task="${shared.id}"]`);
+      const activate = (control: Locator) =>
+        phone ? control.tap() : control.press("Enter");
+      const attentionPath = "/api/overview/attention";
+      const [loaded, navigation] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.request().method() === "GET" &&
+            new URL(response.url()).pathname === attentionPath,
+        ),
+        page.goto("/overview"),
+      ]);
+      expect(navigation?.status()).toBe(200);
+      expect(loaded.status()).toBe(200);
+      const loadedBody = await loaded.text();
+      expect(JSON.parse(loadedBody)).toMatchObject({
+        actorId,
+        tasks: expect.arrayContaining([
+          expect.objectContaining({ id: shared.id }),
+        ]),
+      });
+      expect(loadedBody).not.toContain(privateTask.id);
+      expect(loadedBody).not.toContain(privateTask.title);
+      await expect(page.locator("html")).toHaveAttribute(
+        "dir",
+        phone ? "rtl" : "ltr",
+      );
+      await expect(row.getByRole("link", { name: shared.title })).toBeVisible();
+      await expect(
+        overview.getByText(privateTask.title, { exact: true }),
+      ).toHaveCount(0);
+
+      await activate(
+        row.getByRole("button", {
+          name: copy.WeeklyReview.decide,
+          exact: true,
+        }),
+      );
+      await activate(
+        page.getByRole("menuitem", {
+          name: copy.WeeklyReview.actions.NEW_DATE,
+          exact: true,
+        }),
+      );
+      const dialog = page.getByRole("dialog", {
+        name: copy.MyDay.action.SCHEDULE,
+        exact: true,
+      });
+      await activate(dialog.getByRole("button", { name: copy.MyDay.dueDate }));
+      await activate(
+        page.getByRole("button", { name: copy.Ui.date.tomorrow, exact: true }),
+      );
+      const [saved] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.request().method() === "POST" &&
+            new URL(response.url()).pathname === attentionPath,
+        ),
+        activate(
+          dialog.getByRole("button", {
+            name: copy.MyDay.dialogs.saveDate,
+            exact: true,
+          }),
+        ),
+      ]);
+      expect(saved.status()).toBe(200);
+      expect(saved.request().postDataJSON()).toMatchObject({
+        action: "NEW_DATE",
+        taskId: shared.id,
+        dueDate: newDueDate,
+      });
+      await expect(dialog).toHaveCount(0);
+      await expect(row).toHaveCount(0);
+      await expect(
+        overview.getByRole("heading", { name: copy.Overview.attention }),
+      ).toBeFocused();
+      await expect(
+        database.task.findUniqueOrThrow({
+          where: { id: shared.id },
+          select: { dueDate: true, ownerId: true, status: true },
+        }),
+      ).resolves.toEqual({
+        dueDate: calendarDateToStorage(newDueDate),
+        ownerId,
+        status: "TODO",
+      });
+    } finally {
+      try {
+        await context.close();
+      } finally {
+        await database.notification.deleteMany({
+          where: { taskId: { startsWith: prefix } },
+        });
+        await database.task.deleteMany({
+          where: { id: { startsWith: prefix } },
+        });
+        await database.user.update({
+          where: { id: actorId },
+          data: originalPreferences,
+        });
       }
     }
   });

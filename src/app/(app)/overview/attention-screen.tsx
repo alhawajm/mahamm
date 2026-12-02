@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import * as DropdownMenu from "radix-ui/dropdown-menu";
+import { useDirection } from "radix-ui/direction";
 import {
   useCallback,
   useEffect,
@@ -12,14 +14,81 @@ import {
 } from "react";
 import { Skeleton } from "../../../components/ui/content";
 import { Button } from "../../../components/ui/controls";
+import { useToast } from "../../../components/ui/overlays";
 import { useCaptureControls } from "../../../features/capture/provider";
+import { MyDayApiError, type MyDayAction } from "../../../features/my-day/data";
+import {
+  TaskActionSheet,
+  type ActionProblem,
+} from "../../../features/my-day/task-dialogs";
 import { usePersonName } from "../../../features/projects/project-controls";
 import type {
-  OverviewAttentionData,
+  OverviewAttentionDecision,
   OverviewAttentionTask,
 } from "../../../lib/overview-attention";
-import { useOverviewAttention } from "./attention-data";
+import {
+  useOverviewAttention,
+  useOverviewAttentionDecision,
+} from "./attention-data";
 import styles from "./attention-screen.module.css";
+
+const decisionLabels = {
+  SCHEDULE: "NEW_DATE",
+  HAND_OVER: "HAND_OVER",
+  DROP: "DROP",
+} as const;
+type AttentionCommand = keyof typeof decisionLabels;
+
+function OverviewDecisionMenu({
+  task,
+  canHandOver,
+  disabled,
+  onChoose,
+}: {
+  task: OverviewAttentionTask;
+  canHandOver: boolean;
+  disabled: boolean;
+  onChoose(command: AttentionCommand, opener: HTMLButtonElement | null): void;
+}) {
+  const t = useTranslations("WeeklyReview");
+  const direction = useDirection();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const choices: AttentionCommand[] = canHandOver
+    ? ["SCHEDULE", "HAND_OVER", "DROP"]
+    : ["SCHEDULE", "DROP"];
+  return (
+    <DropdownMenu.Root dir={direction}>
+      <DropdownMenu.Trigger asChild>
+        <Button
+          ref={trigger}
+          disabled={disabled}
+          aria-describedby={`overview-title-${task.id}`}
+        >
+          {t("decide")}
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          className={styles.menu}
+          align="end"
+          sideOffset={4}
+        >
+          {choices.map((command) => (
+            <DropdownMenu.Item
+              key={command}
+              className={styles.menuItem}
+              onSelect={() =>
+                requestAnimationFrame(() => onChoose(command, trigger.current))
+              }
+            >
+              {t(`actions.${decisionLabels[command]}`)}
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
 
 function OverviewLoading() {
   const t = useTranslations("Overview");
@@ -50,6 +119,7 @@ export function OverviewAttentionList({
             <Link
               className={styles.taskLink}
               href={`/tasks/${encodeURIComponent(task.id)}`}
+              id={`overview-title-${task.id}`}
             >
               <bdi dir="auto">{task.title}</bdi>
             </Link>
@@ -71,21 +141,23 @@ export function OverviewAttentionList({
   );
 }
 
-export function OverviewAttentionScreen({
-  actorId,
-  renderActions,
-}: {
-  actorId: string;
-  renderActions?: (
-    task: OverviewAttentionTask,
-    data: OverviewAttentionData,
-    focusHeading: () => void,
-  ) => ReactNode;
-}) {
+export function OverviewAttentionScreen({ actorId }: { actorId: string }) {
   const t = useTranslations("Overview");
   const shell = useTranslations("Shell");
+  const taskMessages = useTranslations("MyDay");
+  const toast = useToast();
   const { online } = useCaptureControls();
   const query = useOverviewAttention(actorId, online);
+  const write = useOverviewAttentionDecision(actorId);
+  const [panel, setPanel] = useState<{
+    command: AttentionCommand;
+    task: OverviewAttentionTask;
+  } | null>(null);
+  const openedBy = useRef<HTMLButtonElement | null>(null);
+  const attempt = useRef<{
+    key: string;
+    decision: OverviewAttentionDecision;
+  } | null>(null);
   const data =
     online && !query.isError && query.isFetchedAfterMount
       ? query.data
@@ -94,6 +166,9 @@ export function OverviewAttentionScreen({
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const focusHeading = useCallback(() => heading.current?.focus(), []);
+  const currentTask =
+    panel && data?.tasks.find(({ id }) => id === panel.task.id);
+  if (panel && !currentTask && !write.isPending) setPanel(null);
   const preserveRetryFocus = useCallback(
     (button: HTMLButtonElement | null) => {
       if (!button) return;
@@ -107,6 +182,52 @@ export function OverviewAttentionScreen({
     },
     [focusHeading],
   );
+
+  async function decide(
+    input: MyDayAction,
+  ): Promise<ActionProblem | undefined> {
+    if (!online) return "offline";
+    if (!currentTask || write.isPending) return "changed";
+    const parts =
+      input.action === "SCHEDULE"
+        ? { action: "NEW_DATE" as const, dueDate: input.dueDate }
+        : input.action === "HAND_OVER"
+          ? { action: input.action, ownerId: input.ownerId }
+          : input.action === "DROP"
+            ? { action: input.action, reason: input.reason }
+            : null;
+    if (!parts) return "changed";
+    const key = JSON.stringify(parts);
+    if (attempt.current?.key !== key) {
+      attempt.current = {
+        key,
+        decision: {
+          ...parts,
+          taskId: currentTask.id,
+          revision: currentTask.revision,
+          decisionId: crypto.randomUUID(),
+        },
+      };
+    }
+    try {
+      await write.mutateAsync(attempt.current.decision);
+      setPanel(null);
+      toast({ message: taskMessages("saved") });
+    } catch (error) {
+      const status = error instanceof MyDayApiError ? error.status : 0;
+      const denied = [401, 403, 404].includes(status);
+      if (status >= 400 && status < 500) attempt.current = null;
+      if (denied) setPanel(null);
+      toast({
+        message: taskMessages(
+          denied ? "noAccess" : status === 409 ? "changed" : "couldNotSave",
+        ),
+        tone: "error",
+      });
+    }
+  }
+
+  const selected = currentTask || panel?.task;
 
   return (
     <div className={styles.overview}>
@@ -147,14 +268,46 @@ export function OverviewAttentionScreen({
         {data && (
           <OverviewAttentionList
             tasks={data.tasks}
-            renderActions={
-              renderActions
-                ? (task) => renderActions(task, data, focusHeading)
-                : undefined
-            }
+            renderActions={(task) => (
+              <OverviewDecisionMenu
+                task={task}
+                canHandOver={
+                  task.canHandOver &&
+                  data.people.some(
+                    ({ id, active }) => active && id !== task.owner.id,
+                  )
+                }
+                disabled={write.isPending}
+                onChoose={(command, trigger) => {
+                  if (write.isPending) return;
+                  openedBy.current = trigger;
+                  attempt.current = null;
+                  setPanel({ command, task });
+                }}
+              />
+            )}
           />
         )}
       </section>
+      {data && panel && selected && (currentTask || write.isPending) && (
+        <TaskActionSheet
+          actorId={actorId}
+          task={{ ...selected, ownerId: selected.owner.id, isPrivate: false }}
+          day={data}
+          command={panel.command}
+          online={online}
+          busy={write.isPending}
+          onSubmit={decide}
+          onClose={() => setPanel(null)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const trigger = openedBy.current;
+            if (trigger?.isConnected && !trigger.disabled)
+              trigger.focus({ preventScroll: true });
+            else focusHeading();
+          }}
+        />
+      )}
     </div>
   );
 }

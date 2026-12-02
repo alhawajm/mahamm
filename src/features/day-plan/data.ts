@@ -11,6 +11,7 @@ import {
 import type { MyDay } from "../../lib/my-day";
 import { myDayKey } from "../../lib/my-day-key";
 import { inboxKey } from "../../lib/inbox-key";
+import { overviewAttentionKey } from "../../lib/overview-attention-key";
 import { MyDayApiError, taskApiError } from "../my-day/data";
 import { projectBoardKey } from "../project-board/cache";
 import { lockProjectCache, projectCacheKey } from "../projects/cache";
@@ -124,6 +125,9 @@ export function useDayPlanWrite(actorId: string) {
       void client.invalidateQueries({ queryKey: inboxKey(actorId) });
       void client.invalidateQueries({ queryKey: ["capture-context", actorId] });
       void client.invalidateQueries({ queryKey: teamKey(actorId) });
+      void client.invalidateQueries({
+        queryKey: overviewAttentionKey(actorId),
+      });
       void lockProjectCache(client).then(async (release) => {
         try {
           void client.invalidateQueries({ queryKey: projectBoardKey(actorId) });

@@ -20,7 +20,7 @@ import {
   taskTransaction,
   type TaskDatabase,
 } from "./task-transaction";
-import { weeklyReviewTaskRevision } from "./weekly-review-decision";
+import { taskDecisionRevision } from "./task-decisions";
 
 const owner = {
   select: { id: true, nameEn: true, nameAr: true, active: true },
@@ -281,7 +281,7 @@ export function readWeeklyReview(
                 project: task.project,
                 dueDate: calendarDateFromStorage(task.dueDate),
                 rolloverCount: task.rolloverCount,
-                revision: weeklyReviewTaskRevision(task),
+                revision: taskDecisionRevision(task),
                 actions: decisionActions(current, task),
               },
             ]
@@ -294,7 +294,7 @@ export function readWeeklyReview(
         project: task.project,
         blockedReason: task.blockedReason,
         blockedSince: task.blockedSince?.toISOString() ?? null,
-        revision: weeklyReviewTaskRevision(task),
+        revision: taskDecisionRevision(task),
         canAddHelper: can(current, "review.decide", task),
         helperIds: task.helpers.map(({ userId }) => userId),
       })),

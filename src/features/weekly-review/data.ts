@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import type { Role } from "../../generated/prisma/client";
 import { dayPlanKey } from "../../lib/day-plan-key";
 import { myDayKey, myTasksKey } from "../../lib/my-day-key";
+import { overviewAttentionKey } from "../../lib/overview-attention-key";
 import {
   weeklyReviewActorHeader,
   weeklyReviewModeHeader,
@@ -203,6 +204,7 @@ export function useWeeklyReviewWrite(viewer: Viewer) {
           teamKey(actorId),
           projectCacheKey(actorId),
           projectBoardKey(actorId),
+          overviewAttentionKey(actorId),
           ["task-detail", actorId, change.taskId],
         ]) {
           void client.invalidateQueries({ queryKey });

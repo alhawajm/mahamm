@@ -49,6 +49,7 @@ export function TaskActionSheet({
   blockReasonPeople = [],
   onSubmit,
   onClose,
+  onCloseAutoFocus,
 }: {
   actorId: string;
   task: ActionTask;
@@ -60,6 +61,7 @@ export function TaskActionSheet({
   blockReasonPeople?: readonly TaskDetailPerson[];
   onSubmit(input: MyDayAction): Promise<ActionProblem | undefined>;
   onClose(): void;
+  onCloseAutoFocus?(event: Event): void;
 }) {
   const t = useTranslations("MyDay");
   const ui = useTranslations("Ui");
@@ -177,6 +179,7 @@ export function TaskActionSheet({
       onOpenChange={(open) => {
         if (!open && !submitting.current) onClose();
       }}
+      onCloseAutoFocus={onCloseAutoFocus}
       initialFocusRef={textField ? textFocus : undefined}
     >
       <form className={styles.form} onSubmit={submit}>

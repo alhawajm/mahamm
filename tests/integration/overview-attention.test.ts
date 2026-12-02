@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   afterAll,
   afterEach,
@@ -6,10 +7,18 @@ import {
   expect,
   test,
 } from "vitest";
+import type { Prisma, Task } from "../../src/generated/prisma/client";
 import { fixedClock } from "../../src/lib/clock";
-import { overviewAttentionSchema } from "../../src/lib/overview-attention";
+import {
+  overviewAttentionDecisionSchema,
+  overviewAttentionSchema,
+} from "../../src/lib/overview-attention";
 import { calendarDateToStorage } from "../../src/lib/time";
-import { readOverviewAttention } from "../../src/server/services/overview-attention";
+import {
+  readOverviewAttention,
+  submitOverviewAttentionDecision,
+} from "../../src/server/services/overview-attention";
+import { taskDecisionRevision } from "../../src/server/services/task-decisions";
 import {
   before,
   clock,
@@ -18,7 +27,14 @@ import {
 } from "../helpers/task-fixtures";
 
 const fixtures = taskFixtures("overview-attention");
-const { database, fixtureTask, fixtureProject, withSetting } = fixtures;
+const {
+  activity,
+  database,
+  fixtureTask,
+  fixtureProject,
+  withSetting,
+  wrappedTransactions,
+} = fixtures;
 let actors: TaskActors;
 
 beforeAll(fixtures.connect, 30_000);
@@ -198,4 +214,243 @@ test("requires a deadline to have passed even when escalation is set to zero", a
       { id: pastDue.id, daysLate: 0 },
     ]);
   });
+});
+
+function decisionContext(task: Task) {
+  return {
+    taskId: task.id,
+    decisionId: randomUUID(),
+    revision: taskDecisionRevision(task),
+  };
+}
+
+const overdueDate = calendarDateToStorage("2010-10-24");
+
+test("New date applies the ordinary date change once and replays a simultaneous request", async () => {
+  const task = await fixtureTask({ dueDate: overdueDate, dueTime: "14:30" });
+  const data = await readOverviewAttention(database, actors.manager, clock);
+  const row = data.tasks.find(({ id }) => id === task.id);
+  expect(row).toBeDefined();
+  const decision = overviewAttentionDecisionSchema.parse({
+    action: "NEW_DATE",
+    taskId: task.id,
+    revision: row?.revision,
+    decisionId: randomUUID().toUpperCase(),
+    dueDate: "2026-11-02",
+  });
+  expect(decision.decisionId).toBe(decision.decisionId.toLowerCase());
+  const submit = () =>
+    submitOverviewAttentionDecision(database, actors.manager, decision, clock);
+  const [first, second] = await Promise.all([submit(), submit()]);
+  expect(first).toMatchObject({
+    dueDate: calendarDateToStorage("2026-11-02"),
+    dueTime: "14:30",
+    status: "TODO",
+    ownerId: task.ownerId,
+  });
+  expect(first).toEqual(second);
+  await expect(submit()).resolves.toEqual(first);
+  const events = await activity(task.id);
+  expect(events.map(({ type }) => type).sort()).toEqual([
+    "DUE_CHANGED",
+    "OVERVIEW_DECISION_RECEIPT",
+  ]);
+  expect(
+    events.find(({ type }) => type === "OVERVIEW_DECISION_RECEIPT")?.data,
+  ).toEqual({ requestHash: expect.stringMatching(/^[a-f0-9]{64}$/u) });
+  await fixtures.unchangedAfterRejection(
+    first,
+    () =>
+      submitOverviewAttentionDecision(
+        database,
+        actors.manager,
+        {
+          ...decision,
+          action: "NEW_DATE",
+          dueDate: "2026-11-03",
+        },
+        clock,
+      ),
+    "CONFLICT",
+  );
+});
+
+test("Hand over and Drop keep the existing ownership, notice and lifecycle rules", async () => {
+  const task = await fixtureTask({
+    dueDate: overdueDate,
+    status: "IN_PROGRESS",
+    plannedDate: calendarDateToStorage("2026-10-28"),
+  });
+  const handover = overviewAttentionDecisionSchema.parse({
+    ...decisionContext(task),
+    action: "HAND_OVER",
+    ownerId: actors.outsider.id,
+  });
+  const changed = await submitOverviewAttentionDecision(
+    database,
+    actors.executive,
+    handover,
+    clock,
+  );
+  expect(changed).toMatchObject({
+    dueDate: task.dueDate,
+    status: "IN_PROGRESS",
+    ownerId: actors.outsider.id,
+    plannedDate: null,
+    acceptance: "ACCEPTED",
+  });
+  await expect(
+    submitOverviewAttentionDecision(
+      database,
+      actors.executive,
+      handover,
+      clock,
+    ),
+  ).resolves.toEqual(changed);
+  await expect(
+    database.notification.findMany({
+      where: {
+        taskId: task.id,
+        userId: actors.outsider.id,
+        type: "DIRECT_ASSIGNED",
+      },
+    }),
+  ).resolves.toHaveLength(1);
+  const drop = overviewAttentionDecisionSchema.parse({
+    ...decisionContext(changed),
+    action: "DROP",
+    reason: "  This work has been replaced. ",
+  });
+  const dropped = await submitOverviewAttentionDecision(
+    database,
+    actors.admin,
+    drop,
+    clock,
+  );
+  expect(dropped).toMatchObject({
+    status: "DROPPED",
+    dropReason: "This work has been replaced.",
+  });
+  await expect(
+    submitOverviewAttentionDecision(database, actors.admin, drop, clock),
+  ).resolves.toEqual(dropped);
+  expect((await activity(task.id)).map(({ type }) => type).sort()).toEqual([
+    "DROPPED",
+    "OVERVIEW_DECISION_RECEIPT",
+    "OVERVIEW_DECISION_RECEIPT",
+    "OWNER_CHANGED",
+  ]);
+});
+
+test("requires current management access, visibility, revision and escalation at write time", async () => {
+  const task = await fixtureTask({ dueDate: overdueDate });
+  const decide = (
+    actor: TaskActors[keyof TaskActors] | null,
+    target: Task,
+    revision?: string,
+  ) =>
+    submitOverviewAttentionDecision(
+      database,
+      actor,
+      {
+        ...decisionContext(target),
+        ...(revision === undefined ? {} : { revision }),
+        action: "DROP",
+        reason: "No longer needed",
+      },
+      clock,
+    );
+  await fixtures.unchangedAfterRejection(
+    task,
+    () => decide(null, task),
+    "UNAUTHENTICATED",
+  );
+  await fixtures.unchangedAfterRejection(
+    task,
+    () => decide(actors.owner, task),
+    "FORBIDDEN",
+  );
+  await database.user.update({
+    where: { id: actors.admin.id },
+    data: { role: "MEMBER" },
+  });
+  await fixtures.unchangedAfterRejection(
+    task,
+    () => decide(actors.admin, task),
+    "FORBIDDEN",
+  );
+  await fixtures.unchangedAfterRejection(
+    task,
+    () => decide(actors.manager, task, "0".repeat(64)),
+    "CONFLICT",
+  );
+  await withSetting("overdue.escalateAfterWD", 100_000, async () => {
+    await fixtures.unchangedAfterRejection(
+      task,
+      () => decide(actors.manager, task),
+      "CONFLICT",
+    );
+  });
+  const privateTask = await fixtureTask({
+    dueDate: overdueDate,
+    isPrivate: true,
+    ownerId: actors.manager.id,
+    creatorId: actors.manager.id,
+    requesterId: actors.manager.id,
+  });
+  await fixtures.unchangedAfterRejection(
+    privateTask,
+    () => decide(actors.manager, privateTask),
+    "NOT_FOUND",
+  );
+  for (const target of [
+    await fixtureTask({ dueDate: overdueDate, acceptance: "PENDING" }),
+    await fixtureTask({
+      dueDate: overdueDate,
+      status: "DONE",
+      completedAt: before,
+    }),
+    await fixtureTask({
+      dueDate: calendarDateToStorage("2026-10-28"),
+      dueTime: "10:00",
+    }),
+  ]) {
+    await fixtures.unchangedAfterRejection(
+      target,
+      () => decide(actors.manager, target),
+      "CONFLICT",
+    );
+  }
+});
+
+test("a failed receipt rolls back the ordinary mutation and audit", async () => {
+  const task = await fixtureTask({ dueDate: overdueDate });
+  const decision = overviewAttentionDecisionSchema.parse({
+    ...decisionContext(task),
+    action: "NEW_DATE",
+    dueDate: "2026-11-02",
+  });
+  const failing = wrappedTransactions((transaction) => {
+    const wrapped = Object.create(transaction) as Prisma.TransactionClient;
+    const delegate = Object.create(
+      transaction.activity,
+    ) as typeof transaction.activity;
+    Object.defineProperty(delegate, "createMany", {
+      value: (args: Prisma.ActivityCreateManyArgs) => {
+        if (args.skipDuplicates) throw new Error("Receipt failure fixture");
+        return transaction.activity.createMany(args);
+      },
+    });
+    Object.defineProperty(wrapped, "activity", { value: delegate });
+    return wrapped;
+  });
+  await fixtures.unchangedAfterRejection(
+    task,
+    () =>
+      submitOverviewAttentionDecision(failing, actors.manager, decision, clock),
+    "UNAVAILABLE",
+  );
+  await expect(
+    submitOverviewAttentionDecision(database, actors.manager, decision, clock),
+  ).resolves.toMatchObject({ dueDate: calendarDateToStorage("2026-11-02") });
 });
