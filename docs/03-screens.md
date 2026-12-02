@@ -160,7 +160,7 @@ The Repeat label follows the familiar task-level controls in Planner. The existi
   6. **Upcoming events** — next 60 days, countdown + progress.
 - **Phone:** tiles in a 2×2 grid, then Needs attention; charts below the fold.
 - **Every chart has a "View as table" toggle.**
-- **P2-10 Needs attention.** Show up to five shared, open, accepted tasks that reach the working-day escalation threshold. Each row links to Task Detail and names the owner and project where relevant. The Decide menu offers New date, Hand over when permitted, and Drop with a reason. P3-02 adds the full overview sections.
+- **P2-10 Needs attention.** Show up to five shared, open, accepted tasks that reach the working-day escalation threshold. Each row links to Task Detail and names the owner and project where relevant. The Decide menu offers New date, Hand over when permitted, and Drop with a reason. If the task changes while a decision is open, Mahamm keeps the newer details and asks the person to review them before trying again. P3-02 adds the full overview sections.
 
 ## S13 · My stats (personal)
 - **Purpose:** private reflection, not judgement. **Primary action:** none (read).

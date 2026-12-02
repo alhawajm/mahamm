@@ -5,6 +5,7 @@ import en from "../../messages/en.json" with { type: "json" };
 import { seedDatabase } from "../../prisma/seed";
 import { SEED_IDS, SEED_REFERENCE_ISO } from "../../prisma/seed-data";
 import { Prisma } from "../../src/generated/prisma/client";
+import { overviewAttentionSchema } from "../../src/lib/overview-attention";
 import { calendarDateToStorage } from "../../src/lib/time";
 import {
   browserTaskDatabase,
@@ -42,6 +43,144 @@ function statusWrite(
     activate(),
   ]).then(([response]) => response);
 }
+
+test("Overview preserves a newer deadline when an open draft becomes stale", async ({
+  browser,
+}) => {
+  const actorId = SEED_IDS.users.mohamed;
+  const id = `j07-overview-stale-${randomUUID()}`;
+  const openedDate = "2026-10-01";
+  const newerDate = "2026-10-08";
+  const draftDate = "2026-10-29";
+  const originalPreferences = await database.user.findUniqueOrThrow({
+    where: { id: actorId },
+    select: { locale: true, updatedAt: true },
+  });
+  const context = await browser.newContext({
+    baseURL: fixtureOrigin,
+    extraHTTPHeaders: { "x-mahamm-test-now": SEED_REFERENCE_ISO },
+  });
+  try {
+    await database.user.update({
+      where: { id: actorId },
+      data: { locale: "en" },
+    });
+    await database.task.create({
+      data: {
+        ...dates,
+        id,
+        title: "Check the room booking",
+        ownerId,
+        creatorId: ownerId,
+        requesterId: ownerId,
+        dueDate: calendarDateToStorage(openedDate),
+        acceptance: "ACCEPTED",
+        status: "TODO",
+      },
+    });
+    await signInTaskPersona(context.request, "mohamed");
+    const page = await context.newPage();
+    await page.clock.install({ time: new Date(SEED_REFERENCE_ISO) });
+    const waitForAttention = (method: "GET" | "POST") =>
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === method &&
+          new URL(response.url()).pathname === "/api/overview/attention",
+      );
+    const [openingRead] = await Promise.all([
+      waitForAttention("GET"),
+      page.goto("/overview"),
+    ]);
+    expect(openingRead.status()).toBe(200);
+    const opening = overviewAttentionSchema
+      .parse(await openingRead.json())
+      .tasks.find((task) => task.id === id);
+    expect(opening?.dueDate).toBe(openedDate);
+
+    const row = page.locator(`[data-overview-task="${id}"]`);
+    const decide = row.getByRole("button", {
+      name: en.WeeklyReview.decide,
+      exact: true,
+    });
+    const newDate = page.getByRole("menuitem", {
+      name: en.WeeklyReview.actions.NEW_DATE,
+      exact: true,
+    });
+    const dialog = page.getByRole("dialog", {
+      name: en.MyDay.action.SCHEDULE,
+      exact: true,
+    });
+    const dateField = dialog.getByRole("button", { name: en.MyDay.dueDate });
+    await decide.press("Enter");
+    await newDate.press("Enter");
+    await expect(dateField).toContainText("1 Oct 2026");
+    await dateField.press("Enter");
+    await page
+      .getByRole("button", { name: en.Ui.date.tomorrow, exact: true })
+      .press("Enter");
+    await expect(dateField).toContainText("29 Oct 2026");
+
+    const changed = await context.request.patch(`/api/tasks/${id}`, {
+      headers: { Origin: fixtureOrigin },
+      data: { dueDate: newerDate },
+    });
+    expect(changed.status()).toBe(200);
+    const [refetch] = await Promise.all([
+      waitForAttention("GET"),
+      page.clock.fastForward(5 * 60_000),
+    ]);
+    expect(refetch.status()).toBe(200);
+    const refreshed = overviewAttentionSchema
+      .parse(await refetch.json())
+      .tasks.find((task) => task.id === id);
+    expect(refreshed?.dueDate).toBe(newerDate);
+    expect(refreshed?.revision).not.toBe(opening?.revision);
+    await expect(row).toContainText(`${refreshed?.daysLate} working days late`);
+    await expect(dateField).toContainText("29 Oct 2026");
+
+    const [saved] = await Promise.all([
+      waitForAttention("POST"),
+      dialog
+        .getByRole("button", { name: en.MyDay.dialogs.saveDate, exact: true })
+        .press("Enter"),
+    ]);
+    expect(saved.request().postDataJSON()).toMatchObject({
+      action: "NEW_DATE",
+      taskId: id,
+      dueDate: draftDate,
+      revision: opening?.revision,
+    });
+    expect(saved.status()).toBe(409);
+    expect(await saved.json()).toEqual({
+      error: { code: "CONFLICT", messageKey: "TaskErrors.conflict" },
+    });
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      page.getByText(en.MyDay.changed, { exact: true }),
+    ).toBeVisible();
+
+    await decide.press("Enter");
+    await newDate.press("Enter");
+    await expect(dateField).toContainText("8 Oct 2026");
+    await expect(
+      database.task.findUniqueOrThrow({
+        where: { id },
+        select: { dueDate: true },
+      }),
+    ).resolves.toEqual({ dueDate: calendarDateToStorage(newerDate) });
+  } finally {
+    try {
+      await context.close();
+    } finally {
+      await database.notification.deleteMany({ where: { taskId: id } });
+      await database.task.deleteMany({ where: { id } });
+      await database.user.update({
+        where: { id: actorId },
+        data: originalPreferences,
+      });
+    }
+  }
+});
 
 for (const locale of ["en", "ar"] as const) {
   test(`${locale}: pause one task to start another, or start anyway`, async ({

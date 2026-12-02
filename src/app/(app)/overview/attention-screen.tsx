@@ -187,7 +187,7 @@ export function OverviewAttentionScreen({ actorId }: { actorId: string }) {
     input: MyDayAction,
   ): Promise<ActionProblem | undefined> {
     if (!online) return "offline";
-    if (!currentTask || write.isPending) return "changed";
+    if (!panel || !currentTask || write.isPending) return "changed";
     const parts =
       input.action === "SCHEDULE"
         ? { action: "NEW_DATE" as const, dueDate: input.dueDate }
@@ -203,8 +203,9 @@ export function OverviewAttentionScreen({ actorId }: { actorId: string }) {
         key,
         decision: {
           ...parts,
-          taskId: currentTask.id,
-          revision: currentTask.revision,
+          taskId: panel.task.id,
+          // Background refreshes can update the row while the form is open.
+          revision: panel.task.revision,
           decisionId: crypto.randomUUID(),
         },
       };
@@ -217,7 +218,7 @@ export function OverviewAttentionScreen({ actorId }: { actorId: string }) {
       const status = error instanceof MyDayApiError ? error.status : 0;
       const denied = [401, 403, 404].includes(status);
       if (status >= 400 && status < 500) attempt.current = null;
-      if (denied) setPanel(null);
+      if (denied || status === 409) setPanel(null);
       toast({
         message: taskMessages(
           denied ? "noAccess" : status === 409 ? "changed" : "couldNotSave",
@@ -226,8 +227,6 @@ export function OverviewAttentionScreen({ actorId }: { actorId: string }) {
       });
     }
   }
-
-  const selected = currentTask || panel?.task;
 
   return (
     <div className={styles.overview}>
@@ -289,10 +288,14 @@ export function OverviewAttentionScreen({ actorId }: { actorId: string }) {
           />
         )}
       </section>
-      {data && panel && selected && (currentTask || write.isPending) && (
+      {data && panel && (currentTask || write.isPending) && (
         <TaskActionSheet
           actorId={actorId}
-          task={{ ...selected, ownerId: selected.owner.id, isPrivate: false }}
+          task={{
+            ...panel.task,
+            ownerId: panel.task.owner.id,
+            isPrivate: false,
+          }}
           day={data}
           command={panel.command}
           online={online}
