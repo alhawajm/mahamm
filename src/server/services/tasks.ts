@@ -396,6 +396,18 @@ export async function deleteTask(
     await transaction.task.delete({
       where: { id: task.id, AND: [visibleTasksWhere(current)] },
     });
+    if (task.recurrenceId) {
+      // A schedule created from Task Detail needs a remaining task to manage it.
+      await transaction.recurrence.updateMany({
+        where: {
+          id: task.recurrenceId,
+          active: true,
+          sourceTaskId: { not: null },
+          tasks: { none: {} },
+        },
+        data: { active: false },
+      });
+    }
     await audit(transaction, current, task, now, [
       { type: "DELETED", data: {} },
     ]);

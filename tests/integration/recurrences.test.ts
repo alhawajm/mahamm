@@ -11,6 +11,7 @@ import {
   getTaskRecurrence,
   updateTaskRecurrence,
 } from "../../src/server/services/recurrences";
+import { deleteTask } from "../../src/server/services/tasks";
 import {
   clock,
   instant,
@@ -135,6 +136,40 @@ test("starts on the coming selected weekday and snapshots the original task with
   await expect(
     updateTaskRecurrence(database, actors.owner, pending.id, savedInput, clock),
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
+});
+
+test("deleting the last task stops its schedule, and other copies keep it available", async () => {
+  const source = await fixtureTask({
+    creatorId: actors.owner.id,
+    createdAt: instant,
+  });
+  await updateTaskRecurrence(
+    database,
+    actors.owner,
+    source.id,
+    savedInput,
+    clock,
+  );
+  const recurrence = await savedRule(source.id);
+  const other = await fixtureTask({
+    creatorId: actors.owner.id,
+    recurrenceId: recurrence.id,
+    createdAt: instant,
+  });
+
+  await deleteTask(database, actors.owner, other.id, clock);
+  await expect(
+    getTaskRecurrence(database, actors.owner, source.id),
+  ).resolves.toMatchObject({
+    rule: { weekdays: [0] },
+  });
+  await deleteTask(database, actors.owner, source.id, clock);
+  await expect(
+    database.recurrence.findUniqueOrThrow({
+      where: { id: recurrence.id },
+      select: { active: true },
+    }),
+  ).resolves.toEqual({ active: false });
 });
 
 test("uses the current Bahrain day and skips first nominal dates that would land on the anchor", async () => {
