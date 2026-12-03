@@ -11,6 +11,10 @@ import {
 import { inboxKey } from "../../lib/inbox-key";
 import { myDayKey } from "../../lib/my-day-key";
 import { taskDtoSchema, type TaskDto } from "../../lib/tasks";
+import {
+  notificationFeedKey,
+  notificationUnreadKey,
+} from "../notifications/data";
 import { projectBoardKey } from "../project-board/cache";
 import { lockProjectCache, projectCacheKey } from "../projects/cache";
 import { teamKey } from "../team/cache";
@@ -165,6 +169,10 @@ export function useInboxAction(actorId: string) {
       void client.invalidateQueries({ queryKey: ["capture-context", actorId] });
       void client.invalidateQueries({ queryKey: myDayKey(actorId) });
       void client.invalidateQueries({ queryKey: teamKey(actorId) });
+      void client.invalidateQueries({ queryKey: notificationFeedKey(actorId) });
+      void client.invalidateQueries({
+        queryKey: notificationUnreadKey(actorId),
+      });
       router.refresh();
     },
     onSettled: () => {

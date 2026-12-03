@@ -80,6 +80,7 @@ const task: Task = {
   dropReason: null,
   duplicateOfId: null,
   templateItemId: null,
+  eventRequestBatchId: null,
   recurrenceId: null,
   sortKey: null,
   createdAt: instant,
@@ -282,6 +283,7 @@ describe("task HTTP boundary", () => {
       "sortKey",
       "duplicateOfId",
       "templateItemId",
+      "eventRequestBatchId",
       "recurrenceId",
       "declineNote",
     ])

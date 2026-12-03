@@ -2,6 +2,7 @@ import { z } from "zod";
 import { declineReasonSchema } from "./inbox";
 import {
   dailyDigestNotificationHref,
+  eventRequestBatchHref,
   notificationUnreadSchema,
 } from "./notification-summary";
 import { taskDateSchema } from "./tasks";
@@ -122,11 +123,18 @@ const weeklySummaryNotificationSchema = weeklySummaryNotificationDataSchema
   })
   .refine(({ href, weekStart }) => href === weeklySummaryHref(weekStart));
 
+const eventRequestBatchNotificationSchema = z.strictObject({
+  ...notificationDetails,
+  kind: z.literal("eventRequestBatch"),
+  href: z.literal(eventRequestBatchHref),
+});
+
 const notificationSchema = z.discriminatedUnion("kind", [
   taskNotificationSchema,
   digestNotificationSchema,
   failureSummaryNotificationSchema,
   weeklySummaryNotificationSchema,
+  eventRequestBatchNotificationSchema,
 ]);
 export type NotificationFeedItem = z.infer<typeof notificationSchema>;
 

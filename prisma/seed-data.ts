@@ -1,5 +1,6 @@
 import type { Prisma } from "../src/generated/prisma/client.ts";
 import { normalizeForMatch } from "../src/lib/capture/normalize.ts";
+import { standardEventTemplate } from "../src/lib/event-templates.ts";
 
 // Development fixtures are anchored to Wednesday 28 October, 10:00 in Bahrain.
 export const SEED_REFERENCE_ISO = "2026-10-28T07:00:00.000Z";
@@ -34,7 +35,7 @@ export const SEED_IDS = {
     website: "seed-project-website",
     campaign: "seed-project-campaign",
   },
-  template: "seed-template-standard-event",
+  template: standardEventTemplate.id,
   tasks: {
     rollover: "seed-task-rollover-three",
     blocked: "seed-task-blocked-registration",
@@ -190,10 +191,10 @@ export const SEED_HOLIDAYS = [
 ] satisfies Prisma.HolidayCreateManyInput[];
 
 export const SEED_TEMPLATE = {
-  id: SEED_IDS.template,
-  nameEn: "Standard event",
-  nameAr: "فعالية قياسية",
-  description: "The standard event checklist from docs/05 section 11.",
+  id: standardEventTemplate.id,
+  nameEn: standardEventTemplate.nameEn,
+  nameAr: standardEventTemplate.nameAr,
+  description: standardEventTemplate.description,
   createdById: user.layla,
   createdAt: created,
 } satisfies Prisma.TemplateCreateManyInput;
@@ -201,32 +202,29 @@ export const SEED_TEMPLATE = {
 // Explicit fixture dates obey this sample calendar; no production time rules live here.
 // +3 days is Friday 18 December, so its fixed due date is Thursday 17 December.
 const eventRows = [
-  [-56, "Confirm event date, budget and goals", "2026-10-20", "yousif"],
-  [-56, "Shortlist and book venue", "2026-10-20", "layla"],
-  [-49, "Guest list draft", "2026-10-27", "huda"],
-  [-42, "Sponsor outreach list", "2026-11-03", "yousif"],
-  [-42, "Event branding and key visual", "2026-11-03", "sara"],
-  [-35, "Invitations designed", "2026-11-10", "sara"],
-  [-28, "Invitations sent", "2026-11-17", "omar"],
-  [-28, "Catering and AV booked", "2026-11-17", "layla"],
-  [-21, "Social media plan", "2026-11-24", "huda"],
-  [-14, "RSVP follow-up", "2026-12-01", "omar"],
-  [-14, "Run-of-show draft", "2026-12-01", "layla"],
-  [-7, "Final headcount to venue and caterer", "2026-12-08", "yousif"],
-  [-7, "Printed materials and signage ready", "2026-12-08", "sara"],
-  [-2, "Full rehearsal / venue walkthrough", "2026-12-13", "mohamed"],
-  [0, "Event day checklist", "2026-12-15", "layla"],
-  [3, "Thank-you messages and photo sharing", "2026-12-17", "huda"],
-  [7, "Event wrap-up: results and lessons", "2026-12-22", "yousif"],
+  ["2026-10-20", "yousif"],
+  ["2026-10-20", "layla"],
+  ["2026-10-27", "huda"],
+  ["2026-11-03", "yousif"],
+  ["2026-11-03", "sara"],
+  ["2026-11-10", "sara"],
+  ["2026-11-17", "omar"],
+  ["2026-11-17", "layla"],
+  ["2026-11-24", "huda"],
+  ["2026-12-01", "omar"],
+  ["2026-12-01", "layla"],
+  ["2026-12-08", "yousif"],
+  ["2026-12-08", "sara"],
+  ["2026-12-13", "mohamed"],
+  ["2026-12-15", "layla"],
+  ["2026-12-17", "huda"],
+  ["2026-12-22", "yousif"],
 ] as const;
 
-export const SEED_TEMPLATE_ITEMS = eventRows.map(
-  ([offsetDays, title], index) => ({
-    id: "seed-template-item-" + String(index + 1).padStart(2, "0"),
+export const SEED_TEMPLATE_ITEMS = standardEventTemplate.items.map(
+  (item, index) => ({
+    ...item,
     templateId: SEED_IDS.template,
-    title,
-    offsetDays,
-    checklist: [],
     sortKey: "a" + orderDigits.charAt(index),
   }),
 ) satisfies Prisma.TemplateItemCreateManyInput[];
@@ -285,10 +283,10 @@ function task(input: TaskInput): SeedTask {
   };
 }
 
-const eventTasks = eventRows.map(([, title, dueDate, owner], index) =>
+const eventTasks = eventRows.map(([dueDate, owner], index) =>
   task({
     id: "seed-task-event-" + String(index + 1).padStart(2, "0"),
-    title,
+    title: SEED_TEMPLATE_ITEMS[index].title,
     projectId: project.gala,
     ownerId: user[owner],
     creatorId: user.yousif,

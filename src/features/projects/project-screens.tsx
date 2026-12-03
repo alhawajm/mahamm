@@ -15,6 +15,7 @@ import {
 } from "../../components/ui/content";
 import { Button, Chip } from "../../components/ui/controls";
 import { Sheet } from "../../components/ui/overlays";
+import type { EventPlanCreateInput } from "../../lib/event-plan";
 import type { ProjectView } from "../../lib/project-view";
 import type {
   ProjectCreateInput,
@@ -29,11 +30,17 @@ import { useCapture } from "../capture/provider";
 import { useProjectBoard, useProjectView } from "../project-board/data";
 import { ProjectBoard } from "../project-board/project-board";
 import {
+  hidesCachedProjectContent,
   ProjectApiError,
   useProject,
   useProjectActions,
   useProjects,
 } from "./data";
+import {
+  EventCountdown,
+  EventPlanDrafts,
+  EventTaskWeeks,
+} from "./project-event";
 import {
   ProjectHealth,
   ProjectMark,
@@ -67,12 +74,6 @@ const onlineSnapshot = () => navigator.onLine;
 const serverOnline = () => true;
 function useOnline() {
   return useSyncExternalStore(subscribeOnline, onlineSnapshot, serverOnline);
-}
-function hidesCachedContent(error: unknown) {
-  return (
-    error instanceof ProjectApiError &&
-    ["UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND"].includes(error.code)
-  );
 }
 function useDelayedLoading(pending: boolean) {
   const [visible, setVisible] = useState(false);
@@ -191,9 +192,17 @@ function useProjectInteraction(actorId: string, options: ProjectListDto) {
     requestAnimationFrame(focus);
     void request.catch(setFailure).finally(() => requestAnimationFrame(focus));
   }
-  async function save(input: ProjectCreateInput, replaceOnCreate = false) {
+  async function save(
+    input: ProjectCreateInput,
+    replaceOnCreate = false,
+    eventPlan?: EventPlanCreateInput,
+  ) {
     const existing = editor?.project;
-    const saved = await actions.save.mutateAsync({ id: existing?.id, input });
+    const saved = await actions.save.mutateAsync({
+      id: existing?.id,
+      input,
+      eventPlan,
+    });
     setEditor(null);
     if (!existing) {
       const path = `/projects/${saved.id}`;
@@ -287,8 +296,8 @@ function ProjectDialogs({
               target.focus({ preventScroll: true });
             }
           }}
-          onSave={(input) =>
-            interaction.save(input, Boolean(dismissSearchCreate))
+          onSave={(input, eventPlan) =>
+            interaction.save(input, Boolean(dismissSearchCreate), eventPlan)
           }
           pending={actions.save.isPending}
           offline={!online}
@@ -373,14 +382,15 @@ function ProjectDialogs({
 export function ProjectsScreen({
   actorId,
   initialData,
+  today,
 }: {
   actorId: string;
   initialData: ProjectListDto;
+  today: string;
 }) {
   const t = useTranslations("Projects");
   const errors = useTranslations("ProjectErrors");
   const locale = useLocale();
-  const formatter = useFormatter();
   const name = usePersonName();
   const { search, setFilters } = useFilterUrl();
   const type = search.get("type");
@@ -390,7 +400,7 @@ export function ProjectsScreen({
     type: type === "EVENT" || type === "STANDARD" ? type : undefined,
   };
   const query = useProjects(actorId, initialData, filters);
-  const hidden = hidesCachedContent(query.error);
+  const hidden = hidesCachedProjectContent(query.error);
   const data = hidden ? undefined : query.data;
   const interaction = useProjectInteraction(actorId, initialData);
   const createFromSearch = search.get("new") === "1";
@@ -419,28 +429,9 @@ export function ProjectsScreen({
             <span>
               {t("ownerLabel")} <bdi>{name(project.owner)}</bdi>
             </span>
-            {isEvent && (
-              <span>
-                {t("types.EVENT")}
-                {project.eventDate && (
-                  <>
-                    {" "}
-                    ·{" "}
-                    <bdi>
-                      {formatter.dateTime(
-                        calendarDateToStorage(project.eventDate),
-                        {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                          timeZone: "UTC",
-                          numberingSystem: "latn",
-                        },
-                      )}
-                    </bdi>
-                  </>
-                )}
-              </span>
+            {isEvent && <span>{t("types.EVENT")}</span>}
+            {isEvent && project.eventDate && (
+              <EventCountdown date={project.eventDate} today={today} />
             )}
             <span>{t("openTasks", { count: project.metrics.open })}</span>
           </div>
@@ -639,11 +630,13 @@ export function ProjectScreen({
   initialData,
   initialView,
   options,
+  today,
 }: {
   actorId: string;
   initialData: ProjectDetailDto;
   initialView: ProjectView;
   options: ProjectListDto;
+  today: string;
 }) {
   const t = useTranslations("Projects");
   const boardText = useTranslations("ProjectBoard");
@@ -693,8 +686,82 @@ export function ProjectScreen({
     setProjectScope(isArchived ? null : project.id);
     return () => setProjectScope(null);
   }, [project.id, isArchived, setProjectScope]);
+  function renderTaskRows(tasks: ProjectDetailDto["tasks"]) {
+    return (
+      <ul className={styles.rows}>
+        {tasks.map((task) => {
+          const owner = project.people.find(
+            (person) => person.id === task.ownerId,
+          );
+          const hasPriority = task.priority !== "NORMAL";
+          return (
+            <li key={task.id} className={styles.taskRow} data-task-id={task.id}>
+              <StatusPill
+                status={task.status}
+                label={statusText(task.status)}
+              />
+              <div className={styles.taskContent}>
+                <Link
+                  href={`/tasks/${encodeURIComponent(task.id)}`}
+                  prefetch={false}
+                  dir="auto"
+                  className={styles.taskTitle}
+                  data-closed={
+                    task.status === "DONE" ||
+                    task.status === "DROPPED" ||
+                    undefined
+                  }
+                >
+                  {task.title}
+                </Link>
+                <div className={styles.meta}>
+                  {owner && task.ownerId !== actorId && (
+                    <bdi>{name(owner)}</bdi>
+                  )}
+                  {task.dueDate && (
+                    <span>
+                      <CalendarDays aria-hidden="true" size={14} />
+                      <bdi>
+                        {formatter.dateTime(
+                          calendarDateToStorage(task.dueDate),
+                          {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                            timeZone: "Asia/Bahrain",
+                            numberingSystem: "latn",
+                          },
+                        )}
+                      </bdi>
+                      {task.dueTime && <bdi>{task.dueTime}</bdi>}
+                    </span>
+                  )}
+                  {task.isBlocked && (
+                    <span className={styles.blocked}>
+                      <OctagonPause size={14} aria-hidden="true" />
+                      {t("blocked")}
+                    </span>
+                  )}
+                  {hasPriority && (
+                    <span
+                      className={styles.priority}
+                      data-priority={task.priority}
+                    >
+                      {t(
+                        task.priority === "URGENT" ? "urgent" : "highPriority",
+                      )}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
   const boardRevoked = boardVisible && board.data === null;
-  if (boardRevoked || hidesCachedContent(query.error))
+  if (boardRevoked || hidesCachedProjectContent(query.error))
     return (
       <section className={styles.screen} aria-labelledby="projects-heading">
         <h1 id="projects-heading" tabIndex={-1}>
@@ -731,29 +798,7 @@ export function ProjectScreen({
             <span>
               {t("ownerLabel")} <bdi>{name(project.owner)}</bdi>
             </span>
-            {isEvent && (
-              <span>
-                {t("types.EVENT")}
-                {project.eventDate && (
-                  <>
-                    {" "}
-                    ·{" "}
-                    <bdi>
-                      {formatter.dateTime(
-                        calendarDateToStorage(project.eventDate),
-                        {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                          timeZone: "UTC",
-                          numberingSystem: "latn",
-                        },
-                      )}
-                    </bdi>
-                  </>
-                )}
-              </span>
-            )}
+            {isEvent && <span>{t("types.EVENT")}</span>}
             {isArchived && <span>{t("archived")}</span>}
           </div>
         </div>
@@ -779,6 +824,9 @@ export function ProjectScreen({
           />
         </div>
       </header>
+      {isEvent && project.eventDate && (
+        <EventCountdown date={project.eventDate} today={today} banner />
+      )}
       {project.description && (
         <p className={styles.description} dir="auto">
           {project.description}
@@ -817,6 +865,15 @@ export function ProjectScreen({
           {t("archivedDescription")}
         </p>
       )}
+      <EventPlanDrafts
+        key={project.id}
+        actorId={actorId}
+        projectId={project.id}
+        event={isEvent}
+        editable={!isArchived && project.permissions.edit}
+        online={interaction.online}
+        owners={options.owners}
+      />
       <div className={styles.toolbar}>
         <h2 className={styles.workTitle}>{t("work")}</h2>
         <div
@@ -941,107 +998,38 @@ export function ProjectScreen({
               }
             />
           )}
-          {statuses.map((status) => {
-            const tasks = project.tasks.filter(
-              (task) => task.status === status,
-            );
-            if (!tasks.length) return null;
-            const closed = collapsed.includes(status);
-            return (
-              <section key={status} aria-label={statusText(status)}>
-                <SectionHeader
-                  title={statusText(status)}
-                  count={tasks.length}
-                  collapsed={closed}
-                  onToggle={() =>
-                    setCollapsed((current) =>
-                      closed
-                        ? current.filter((item) => item !== status)
-                        : [...current, status],
-                    )
-                  }
-                />
-                {!closed && (
-                  <ul className={styles.rows}>
-                    {tasks.map((task) => {
-                      const owner = project.people.find(
-                        (person) => person.id === task.ownerId,
-                      );
-                      const hasPriority = task.priority !== "NORMAL";
-                      return (
-                        <li
-                          key={task.id}
-                          className={styles.taskRow}
-                          data-task-id={task.id}
-                        >
-                          <StatusPill
-                            status={task.status}
-                            label={statusText(task.status)}
-                          />
-                          <div className={styles.taskContent}>
-                            <Link
-                              href={`/tasks/${encodeURIComponent(task.id)}`}
-                              prefetch={false}
-                              dir="auto"
-                              className={styles.taskTitle}
-                              data-closed={
-                                task.status === "DONE" ||
-                                task.status === "DROPPED" ||
-                                undefined
-                              }
-                            >
-                              {task.title}
-                            </Link>
-                            <div className={styles.meta}>
-                              {owner && task.ownerId !== actorId && (
-                                <bdi>{name(owner)}</bdi>
-                              )}
-                              {task.dueDate && (
-                                <span>
-                                  <CalendarDays aria-hidden="true" size={14} />
-                                  <bdi>
-                                    {formatter.dateTime(
-                                      calendarDateToStorage(task.dueDate),
-                                      {
-                                        day: "numeric",
-                                        month: "short",
-                                        year: "numeric",
-                                        timeZone: "Asia/Bahrain",
-                                        numberingSystem: "latn",
-                                      },
-                                    )}
-                                  </bdi>
-                                  {task.dueTime && <bdi>{task.dueTime}</bdi>}
-                                </span>
-                              )}
-                              {task.isBlocked && (
-                                <span className={styles.blocked}>
-                                  <OctagonPause size={14} aria-hidden="true" />
-                                  {t("blocked")}
-                                </span>
-                              )}
-                              {hasPriority && (
-                                <span
-                                  className={styles.priority}
-                                  data-priority={task.priority}
-                                >
-                                  {t(
-                                    task.priority === "URGENT"
-                                      ? "urgent"
-                                      : "highPriority",
-                                  )}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </section>
-            );
-          })}
+          {isEvent && project.eventDate ? (
+            <EventTaskWeeks
+              date={project.eventDate}
+              tasks={project.tasks}
+              renderTasks={renderTaskRows}
+            />
+          ) : (
+            statuses.map((status) => {
+              const tasks = project.tasks.filter(
+                (task) => task.status === status,
+              );
+              if (!tasks.length) return null;
+              const closed = collapsed.includes(status);
+              return (
+                <section key={status} aria-label={statusText(status)}>
+                  <SectionHeader
+                    title={statusText(status)}
+                    count={tasks.length}
+                    collapsed={closed}
+                    onToggle={() =>
+                      setCollapsed((current) =>
+                        closed
+                          ? current.filter((item) => item !== status)
+                          : [...current, status],
+                      )
+                    }
+                  />
+                  {!closed && renderTaskRows(tasks)}
+                </section>
+              );
+            })
+          )}
         </div>
       )}
       <ProjectDialogs

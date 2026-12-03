@@ -7,6 +7,21 @@ import type { z } from "zod";
 import { useToast } from "../../components/ui/overlays";
 import { captureContextKey } from "../../lib/capture-context-key";
 import {
+  eventPlanActorHeader,
+  eventPlanAssignmentResultSchema,
+  eventPlanCreateResultSchema,
+  eventPlanPreviewSchema,
+  eventPlanSchema,
+  type EventPlan,
+  type EventPlanCreateInput,
+} from "../../lib/event-plan";
+import {
+  eventTemplateActorHeader,
+  eventTemplateCatalogSchema,
+} from "../../lib/event-templates";
+import { inboxKey } from "../../lib/inbox-key";
+import { myDayKey } from "../../lib/my-day-key";
+import {
   projectDeletedDtoSchema,
   projectDetailDtoSchema,
   projectDtoSchema,
@@ -45,12 +60,20 @@ export class ProjectApiError extends Error {
   }
 }
 
+export function hidesCachedProjectContent(error: unknown) {
+  return (
+    error instanceof ProjectApiError &&
+    ["UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND"].includes(error.code)
+  );
+}
+
 async function request<T>(
   path: string,
   schema: z.ZodType<T>,
   method = "GET",
   body?: unknown,
   signal?: AbortSignal,
+  headers?: Record<string, string>,
 ): Promise<T> {
   try {
     const response = await fetch(path, {
@@ -58,9 +81,12 @@ async function request<T>(
       credentials: "same-origin",
       cache: "no-store",
       signal,
+      headers: {
+        ...headers,
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
       ...(body !== undefined
         ? {
-            headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
           }
         : {}),
@@ -139,6 +165,136 @@ export function useProject(
       !filters.ownerId && !filters.due && !filters.blocked
         ? initialData
         : undefined,
+  });
+}
+
+async function readEventData<T extends { actorId: string }>(
+  path: string,
+  schema: z.ZodType<T>,
+  actorId: string,
+  signal: AbortSignal,
+  actorHeader = eventPlanActorHeader,
+) {
+  const data = await request(path, schema, "GET", undefined, signal, {
+    [actorHeader]: actorId,
+  });
+  if (data.actorId !== actorId) throw new ProjectApiError("FORBIDDEN");
+  return data;
+}
+
+export function useEventTemplates(actorId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["event-templates", actorId],
+    enabled,
+    gcTime: 0,
+    queryFn: ({ signal }) =>
+      readEventData(
+        "/api/event-templates",
+        eventTemplateCatalogSchema,
+        actorId,
+        signal,
+        eventTemplateActorHeader,
+      ),
+  });
+}
+
+export function useEventTemplatePreview(
+  actorId: string,
+  templateId: string,
+  date: string,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: ["event-template-preview", actorId, templateId, date],
+    enabled: enabled && Boolean(templateId && date),
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const data = await readEventData(
+        `/api/event-templates/${encodeURIComponent(templateId)}/preview${search({ date })}`,
+        eventPlanPreviewSchema,
+        actorId,
+        signal,
+      );
+      if (data.templateId !== templateId || data.date !== date)
+        throw new ProjectApiError("UNAVAILABLE");
+      return data;
+    },
+  });
+}
+
+const eventPlanKey = (actorId: string, projectId: string) => [
+  "event-plan",
+  actorId,
+  projectId,
+];
+const eventPlanPath = (projectId: string) =>
+  `/api/projects/${encodeURIComponent(projectId)}/event-plan`;
+
+export function useProjectEventPlan(
+  actorId: string,
+  projectId: string,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: eventPlanKey(actorId, projectId),
+    enabled,
+    gcTime: 0,
+    queryFn: ({ signal }) =>
+      readEventData(eventPlanPath(projectId), eventPlanSchema, actorId, signal),
+  });
+}
+
+export function useAssignEventStep(actorId: string, projectId: string) {
+  const client = useQueryClient();
+  const toast = useToast();
+  const t = useTranslations("EventPlan");
+  const queryKey = eventPlanKey(actorId, projectId);
+  return useMutation({
+    networkMode: "always",
+    mutationFn: (input: { stepId: string; ownerId: string }) =>
+      request(
+        eventPlanPath(projectId),
+        eventPlanAssignmentResultSchema,
+        "POST",
+        input,
+        undefined,
+        {
+          [eventPlanActorHeader]: actorId,
+        },
+      ),
+    onMutate: async ({ stepId }) => {
+      await client.cancelQueries({ queryKey });
+      const before = client.getQueryData<EventPlan>(queryKey);
+      if (before)
+        client.setQueryData<EventPlan>(queryKey, {
+          ...before,
+          items: before.items.filter(({ id }) => id !== stepId),
+        });
+      return before;
+    },
+    onError: (_error, _input, before) => {
+      if (before) client.setQueryData(queryKey, before);
+      toast({ message: t("assignmentFailed"), tone: "error" });
+    },
+    onSuccess: (_result, { ownerId }) => {
+      toast({
+        message: t(ownerId === actorId ? "assigned" : "requestSent"),
+      });
+    },
+    onSettled: async (_result, error) => {
+      const refreshes = [client.invalidateQueries({ queryKey })];
+      if (!error) {
+        refreshes.push(
+          ...[
+            projectCacheKey(actorId),
+            projectBoardKey(actorId, projectId),
+            myDayKey(actorId),
+            inboxKey(actorId),
+          ].map((key) => client.invalidateQueries({ queryKey: key })),
+        );
+      }
+      await Promise.all(refreshes);
+    },
   });
 }
 
@@ -244,6 +400,7 @@ function useProjectCommand<Variables extends { retry?: () => void }, Result>(
                 client.invalidateQueries({
                   queryKey: projectBoardKey(actorId),
                 }),
+                client.invalidateQueries({ queryKey: ["event-plan", actorId] }),
               ]),
         ];
         if (!error && options.refreshCapture) {
@@ -270,6 +427,7 @@ function useProjectCommand<Variables extends { retry?: () => void }, Result>(
 type Save = {
   id?: string;
   input: ProjectCreateInput | ProjectUpdateInput;
+  eventPlan?: EventPlanCreateInput;
   retry?: () => void;
 };
 type Pin = { project: ProjectDto; pinned: boolean; retry?: () => void };
@@ -279,16 +437,31 @@ type Remove = { project: ProjectDto; retry?: () => void };
 export function useProjectActions(actorId: string, options: ProjectListDto) {
   const client = useQueryClient();
   const t = useTranslations("Projects");
+  const planText = useTranslations("EventPlan");
   const confirm = (project: ProjectDto) =>
     updateProjectCache(client, actorId, project.id, () => project, project);
   const save = useProjectCommand<Save, ProjectDto>(actorId, {
-    command: ({ id, input }) =>
-      request(
+    command: async ({ id, input, eventPlan }) => {
+      if (eventPlan) {
+        const { project } = await request(
+          "/api/projects/event-plan",
+          eventPlanCreateResultSchema,
+          "POST",
+          eventPlan,
+          undefined,
+          {
+            [eventPlanActorHeader]: actorId,
+          },
+        );
+        return project;
+      }
+      return request(
         id ? `/api/projects/${encodeURIComponent(id)}` : "/api/projects",
         projectDtoSchema,
         id ? "PATCH" : "POST",
         input,
-      ),
+      );
+    },
     optimistic: ({ id, input }) => {
       if (!id) return;
       updateProjectCache(client, actorId, id, (project) => ({
@@ -311,8 +484,15 @@ export function useProjectActions(actorId: string, options: ProjectListDto) {
           : project.departments,
       }));
     },
-    confirmed: confirm,
-    message: (_project, { id }) => t(id ? "saved" : "created"),
+    confirmed: (project, { eventPlan }) => {
+      confirm(project);
+      if (eventPlan) {
+        void client.invalidateQueries({ queryKey: myDayKey(actorId) });
+        void client.invalidateQueries({ queryKey: inboxKey(actorId) });
+      }
+    },
+    message: (_project, { id, eventPlan }) =>
+      eventPlan ? planText("created") : t(id ? "saved" : "created"),
     refreshCapture: true,
     // The form opens the newly created server ID; a concurrent refresh can cancel it.
     refresh: ({ id }) => Boolean(id),

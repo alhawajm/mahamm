@@ -13,11 +13,22 @@ import {
 } from "../../components/ui/controls";
 import { Sheet } from "../../components/ui/overlays";
 import {
+  eventPlanCreateInputSchema,
+  type EventPlanCreateInput,
+} from "../../lib/event-plan";
+import {
   projectCreateInputSchema,
   type ProjectCreateInput,
   type ProjectDto,
   type ProjectListDto,
 } from "../../lib/projects";
+import { taskDateSchema } from "../../lib/tasks";
+import {
+  ProjectApiError,
+  useEventTemplatePreview,
+  useEventTemplates,
+} from "./data";
+import { EventTemplateFields } from "./event-template-fields";
 import { projectErrorKey, usePersonName } from "./project-controls";
 import styles from "./project-screens.module.css";
 
@@ -36,11 +47,15 @@ export function ProjectForm({
   options: ProjectListDto;
   onClose: () => void;
   onCloseAutoFocus?: (event: Event) => void;
-  onSave: (input: ProjectCreateInput) => Promise<void>;
+  onSave: (
+    input: ProjectCreateInput,
+    eventPlan?: EventPlanCreateInput,
+  ) => Promise<void>;
   pending: boolean;
   offline: boolean;
 }) {
   const t = useTranslations("Projects");
+  const events = useTranslations("EventPlan");
   const errors = useTranslations("ProjectErrors");
   const locale = useLocale();
   const personName = usePersonName();
@@ -60,6 +75,24 @@ export function ProjectForm({
   const [nameInvalid, setNameInvalid] = useState(false);
   const [dateInvalid, setDateInvalid] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [templateId, setTemplateId] = useState("");
+  const [selectedOwners, setSelectedOwners] = useState<
+    ReadonlyMap<string, string>
+  >(() => new Map());
+  const submissions = useRef(new Map<string, string>());
+  const canSelectTemplate = isEvent && !project;
+  const hasTemplate = canSelectTemplate && Boolean(templateId);
+  const hasDate = taskDateSchema.safeParse(eventDate).success;
+  const catalog = useEventTemplates(actorId, canSelectTemplate && !offline);
+  const preview = useEventTemplatePreview(
+    actorId,
+    templateId,
+    eventDate,
+    hasTemplate && hasDate && !offline,
+  );
+  const previewReady = Boolean(
+    preview.data && !preview.isError && !preview.isFetching,
+  );
   const owners = [...options.owners];
   if (project && !owners.some((person) => person.id === project.owner.id))
     owners.unshift(project.owner);
@@ -91,10 +124,48 @@ export function ProjectForm({
       }
       return;
     }
+    let eventPlan: EventPlanCreateInput | undefined;
+    if (hasTemplate) {
+      if (!hasDate || !previewReady || !preview.data) {
+        setError(events(hasDate ? "previewNotReady" : "previewNeedsDate"));
+        if (!hasDate) dateField.current?.focus();
+        return;
+      }
+      const proposed = {
+        project: parsed.data,
+        templateId,
+        revision: preview.data.revision,
+        owners: preview.data.items.flatMap(({ id }) => {
+          const owner = selectedOwners.get(id);
+          return owner ? [{ itemId: id, ownerId: owner }] : [];
+        }),
+      };
+      const key = JSON.stringify(proposed);
+      const submissionId = submissions.current.get(key) ?? crypto.randomUUID();
+      submissions.current.set(key, submissionId);
+      const plan = eventPlanCreateInputSchema.safeParse({
+        ...proposed,
+        submissionId,
+      });
+      if (!plan.success) {
+        setError(errors("invalidInput"));
+        return;
+      }
+      eventPlan = plan.data;
+    }
     try {
-      await onSave(parsed.data);
+      await onSave(parsed.data, eventPlan);
     } catch (failure) {
-      setError(errors(projectErrorKey(failure)));
+      if (
+        eventPlan &&
+        failure instanceof ProjectApiError &&
+        failure.code === "CONFLICT"
+      ) {
+        setError(events("previewChanged"));
+        void preview.refetch();
+      } else {
+        setError(errors(projectErrorKey(failure)));
+      }
     }
   }
   return (
@@ -223,9 +294,31 @@ export function ProjectForm({
                   onChange={(event) => {
                     setEventDate(event.target.value);
                     setDateInvalid(false);
+                    setError(null);
                   }}
                 />
               </Field>
+            )}
+            {canSelectTemplate && !offline && (
+              <EventTemplateFields
+                catalog={catalog}
+                preview={preview}
+                templateId={templateId}
+                hasDate={hasDate}
+                owners={options.owners}
+                selectedOwners={selectedOwners}
+                pending={pending}
+                onTemplate={(id) => {
+                  setTemplateId(id);
+                  setSelectedOwners(new Map());
+                  setError(null);
+                }}
+                onOwner={(itemId, ownerId) =>
+                  setSelectedOwners((current) =>
+                    new Map(current).set(itemId, ownerId),
+                  )
+                }
+              />
             )}
           </div>
         </details>
@@ -248,7 +341,7 @@ export function ProjectForm({
             type="submit"
             id="project-form-save"
             loading={pending}
-            disabled={offline}
+            disabled={offline || (hasTemplate && (!hasDate || !previewReady))}
           >
             {t(project ? "save" : "create")}
           </Button>

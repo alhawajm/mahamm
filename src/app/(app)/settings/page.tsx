@@ -29,6 +29,7 @@ export default async function SettingsPage() {
       actorId={actor.id}
       initial={settings}
       canManage={can(actor, "admin.manage")}
+      canEditTemplates={can(actor, "template.edit")}
       canInvite={canInvite}
       problemReportMailto={problemReportMailto}
     />

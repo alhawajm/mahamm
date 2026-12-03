@@ -89,6 +89,7 @@ const task: Task = {
   dropReason: null,
   duplicateOfId: null,
   templateItemId: null,
+  eventRequestBatchId: null,
   recurrenceId: null,
   sortKey: null,
   createdAt: instant,

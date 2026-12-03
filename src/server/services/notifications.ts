@@ -3,6 +3,10 @@ import type { Prisma } from "../../generated/prisma/client";
 import type { Clock } from "../../lib/clock";
 import { declineReasonSchema } from "../../lib/inbox";
 import {
+  eventRequestBatchHref,
+  eventRequestBatchNotificationType,
+} from "../../lib/notification-summary";
+import {
   dailyDigestNotificationHref,
   dailyDigestNotificationKeyPrefix,
   failureSummaryDataSchema,
@@ -26,6 +30,7 @@ import {
   scheduledTaskNotificationTypes,
   taskNotificationTypes,
 } from "../notify";
+import { visibleEventRequestBatch } from "../notify/event-request-batch";
 import {
   taskActor,
   taskInstant,
@@ -54,6 +59,7 @@ type Row = Prisma.NotificationGetPayload<{ select: typeof selection }>;
 type NotificationVisibility = {
   reminderVersion?: 0 | 1 | 2;
   includeWeeklySummary?: boolean;
+  includeEventRequestBatches?: boolean;
 };
 
 /** The badge, feed, and read mutations use the same current authorization. */
@@ -62,6 +68,7 @@ export function visibleNotifications(
   {
     reminderVersion = 2,
     includeWeeklySummary = false,
+    includeEventRequestBatches = false,
   }: NotificationVisibility = {},
 ): Prisma.NotificationWhereInput {
   const hiddenTypes =
@@ -74,6 +81,9 @@ export function visibleNotifications(
     userId: actor.id,
     ...(hiddenTypes.length ? { type: { notIn: hiddenTypes } } : {}),
     OR: [
+      ...(includeEventRequestBatches
+        ? [visibleEventRequestBatch(actor.id)]
+        : []),
       ...(includeWeeklySummary && can(actor, "overview.read")
         ? [
             {
@@ -229,6 +239,12 @@ function notificationDto(
       ...details,
       kind: "dailyDigest",
       href: dailyDigestNotificationHref,
+    };
+  if (row.type === eventRequestBatchNotificationType)
+    return {
+      ...details,
+      kind: "eventRequestBatch",
+      href: eventRequestBatchHref,
     };
   if (row.type === "JOB_FAILURE_SUMMARY") {
     const metadata = failureSummaryDataSchema.safeParse(row.data);

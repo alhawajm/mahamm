@@ -10,6 +10,8 @@ import {
 import { supportsTaskPush } from "../../lib/push-notice";
 import { can, type Actor } from "../auth/permissions";
 
+export { notifyEventRequestBatch } from "./event-request-batch";
+
 type RequestAnswer =
   | { action: "ACCEPT"; dueDate: string }
   | { action: "DECLINE"; declineReason: DeclineReason }

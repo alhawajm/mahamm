@@ -9,6 +9,7 @@ import {
   projectPinInputSchema,
   projectTaskFiltersSchema,
   projectUpdateInputSchema,
+  type ProjectCreateInput,
   type ProjectDetailDto,
   type ProjectDto,
   type ProjectPerson,
@@ -205,6 +206,53 @@ async function audit(
   });
 }
 
+export async function insertProject(
+  transaction: Prisma.TransactionClient,
+  actor: Actor,
+  values: ProjectCreateInput,
+  now: Date,
+  id?: string,
+) {
+  if (!can(actor, "project.create")) throw new ProjectError("FORBIDDEN");
+  const ownerId = values.ownerId ?? actor.id;
+  await references(transaction, {
+    ownerId,
+    departmentIds: values.departmentIds,
+  });
+  const project = await transaction.project.create({
+    data: {
+      ...(id && { id }),
+      name: values.name,
+      description: values.description ?? null,
+      ownerId,
+      type: values.type,
+      eventDate: values.eventDate
+        ? calendarDateToStorage(values.eventDate)
+        : null,
+      departments: { connect: values.departmentIds.map((id) => ({ id })) },
+      searchText: normalizeForMatch(
+        `${values.name} ${values.description ?? ""}`.trim(),
+      ),
+      createdAt: now,
+      updatedAt: now,
+    },
+    include,
+  });
+  await audit(transaction, actor, project.id, now, "PROJECT_CREATED");
+  return project;
+}
+
+export async function readProjectSummary(
+  transaction: Prisma.TransactionClient,
+  actor: Actor,
+  project: ProjectRecord | string,
+  now: Date,
+) {
+  const row =
+    typeof project === "string" ? await record(transaction, project) : project;
+  return dto(transaction, actor, row, await context(transaction, now));
+}
+
 export async function createProject(
   database: ProjectDatabase,
   actor: Actor | null | undefined,
@@ -216,33 +264,8 @@ export async function createProject(
   const now = projectInstant(clock);
   return projectTransaction(database, async (transaction) => {
     const current = await projectActor(transaction, actor);
-    if (!can(current, "project.create")) throw new ProjectError("FORBIDDEN");
-    const values = parsed.data;
-    const ownerId = values.ownerId ?? current.id;
-    await references(transaction, {
-      ownerId,
-      departmentIds: values.departmentIds,
-    });
-    const project = await transaction.project.create({
-      data: {
-        name: values.name,
-        description: values.description ?? null,
-        ownerId,
-        type: values.type,
-        eventDate: values.eventDate
-          ? calendarDateToStorage(values.eventDate)
-          : null,
-        departments: { connect: values.departmentIds.map((id) => ({ id })) },
-        searchText: normalizeForMatch(
-          `${values.name} ${values.description ?? ""}`.trim(),
-        ),
-        createdAt: now,
-        updatedAt: now,
-      },
-      include,
-    });
-    await audit(transaction, current, project.id, now, "PROJECT_CREATED");
-    return dto(transaction, current, project, await context(transaction, now));
+    const project = await insertProject(transaction, current, parsed.data, now);
+    return readProjectSummary(transaction, current, project, now);
   });
 }
 
@@ -404,9 +427,14 @@ export async function deleteProject(
     const project = await record(transaction, id);
     if (!can(current, "project.delete", project))
       throw new ProjectError("FORBIDDEN");
-    // Every task/recurrence counts here, including hidden work; never return counts.
+    // Hidden work also blocks deletion. The response must never disclose its count.
     const deleted = await transaction.project.deleteMany({
-      where: { id: project.id, tasks: { none: {} }, recurrences: { none: {} } },
+      where: {
+        id: project.id,
+        tasks: { none: {} },
+        recurrences: { none: {} },
+        eventPlanSteps: { none: { taskId: null } },
+      },
     });
     if (deleted.count !== 1) throw new ProjectError("CONFLICT");
     await audit(transaction, current, project.id, now, "PROJECT_DELETED");

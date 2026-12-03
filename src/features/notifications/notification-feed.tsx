@@ -103,7 +103,7 @@ function NotificationItem({
             <Avatar name={name} />
           ) : summary ? (
             <CircleAlert size={16} />
-          ) : task ? (
+          ) : task || item.kind === "eventRequestBatch" ? (
             <Bell size={16} />
           ) : (
             <CalendarDays size={16} />
@@ -130,11 +130,13 @@ function NotificationItem({
                     runs: String(summary.failedRuns),
                     jobs: String(summary.affectedJobs),
                   })
-                : t(
-                    item.kind === "weeklySummary"
-                      ? "weeklySummaryReady"
-                      : "dailyDigestReady",
-                  )}
+                : item.kind === "eventRequestBatch"
+                  ? t("eventRequestBatch")
+                  : t(
+                      item.kind === "weeklySummary"
+                        ? "weeklySummaryReady"
+                        : "dailyDigestReady",
+                    )}
           </p>
           <div className={styles.meta}>
             <time dateTime={item.createdAt} dir="auto">

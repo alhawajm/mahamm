@@ -31,6 +31,18 @@ export async function projectTransaction<T>(
       });
     } catch (error) {
       if (error instanceof ProjectError) throw error;
+      // Serializable commit conflicts can arrive directly from the pg adapter.
+      if (
+        error instanceof Error &&
+        error.name === "DriverAdapterError" &&
+        error.cause &&
+        typeof error.cause === "object" &&
+        "kind" in error.cause &&
+        error.cause.kind === "TransactionWriteConflict"
+      ) {
+        if (attempt < 2) continue;
+        throw new ProjectError("CONFLICT");
+      }
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === "P2034" && attempt < 2) continue;
         if (["P2034", "P2025", "P2002", "P2003"].includes(error.code))

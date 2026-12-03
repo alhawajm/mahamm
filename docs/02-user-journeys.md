@@ -206,10 +206,10 @@ Management can finish the review. Mahamm saves the date for everyone and keeps t
 |---|---|---|---|
 | 1 | **New project › Event**, name "Annual Gala 2026", event date 15 Dec | New project | |
 | 2 | Picks template "Standard event" | New project | Preview shows tasks with dates counted back from the event: "Venue booked · 8 weeks before → 20 Oct". |
-| 3 | Assigns owners per task (or leaves them for later) | Template apply screen | Tasks with owners go to their inboxes in one batch (one notification per person, not per task). |
+| 3 | Picks owners for any steps ready to assign | Template apply screen | Each colleague receives one Inbox notice for the batch. Steps with no owner stay visible on the plan until assigned. A step assigned to the person creating the plan becomes their accepted task. |
 | 4 | Event project page shows a **countdown** and tasks grouped by "weeks before event" | Project (event) | Progress bar: done vs total, and "On track / At risk" label. |
 
-Templates are editable by managers (Settings › Templates).
+Managers and admins can edit templates from Settings › Templates. Editing a template applies to future plans.
 
 ---
 

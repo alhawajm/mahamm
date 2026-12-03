@@ -426,6 +426,7 @@ describe("safe notification navigation", () => {
     "/?digest=open#daily-digest",
     "/tasks/task-1",
     "/inbox",
+    "/inbox?tab=received",
     "/inbox?tab=received&task=task-1",
     "/inbox?tab=sent&task=task-1",
     "/settings",

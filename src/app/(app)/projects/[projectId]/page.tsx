@@ -9,6 +9,7 @@ import type {
   ProjectDetailDto,
   ProjectListDto,
 } from "../../../../lib/projects";
+import { todayInBusinessTz } from "../../../../lib/time";
 import { requireCompletedEntry } from "../../../../server/entry-context";
 import { requestClock } from "../../../../server/request-clock";
 import { getOwnProjectView } from "../../../../server/services/project-view";
@@ -26,11 +27,11 @@ export default async function ProjectPage({
   const { actor } = await requireCompletedEntry();
   const { projectId } = await params;
   const { db } = await import("../../../../server/db");
+  const clock = requestClock(await headers());
   let result: [ProjectDetailDto, ProjectListDto, ProjectView] | null = null;
   // Resolve access/resource failures before rendering any loading boundary (D-46).
   try {
     // Resolve the required resource before auxiliary form options can fail.
-    const clock = requestClock(await headers());
     const project = await getProject(db, actor, projectId, {}, clock);
     const [options, preference] = await Promise.all([
       listProjects(db, actor, {}, clock),
@@ -52,6 +53,7 @@ export default async function ProjectPage({
       initialData={project}
       initialView={initialView}
       options={options}
+      today={todayInBusinessTz(clock.now())}
     />
   );
 }

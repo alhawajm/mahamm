@@ -136,12 +136,15 @@ The Repeat label follows the familiar task-level controls in Planner. The existi
 
 **P1-02b implementation boundary (automated QA complete):** real project rows, create/edit sheets, actor-scoped pins, archive/restore and server-guarded empty deletion are implemented. Keep pinned active projects before other active projects and collapse archived projects. One Filters sheet reveals department/type/**Owned by me**; optional project metadata stays behind More details. Progress/health come from the service, with a tap/keyboard-accessible health reason. Event dates use localized day/month/year and Western digits; countdowns remain P3-05. Validation and publication evidence are tracked separately in [P1-02b](p1-02b-validation.md).
 
+**P3-05 event creation.** Choose Event, enter a date and pick a template if needed. The preview shows dates after Bahrain workday adjustments. Choose owners as needed from the preview before saving the project.
+
 ## S10 · Project page
 - **Purpose:** see a project's work. **Primary action:** add a task to this project (capture bar pre-filled with `#project`).
 - Capture refreshes its project choices after a project is created, edited, archived or restored. A new project is available when its detail page opens.
 - **Header:** name, owner, department tags, health label with reason on hover/tap ("2 tasks overdue"), progress bar, members.
 - **Views (toggle, remembered per user):** **List** (default; grouped by status, or by "weeks before event" for events) and **Board** (columns: To Do · In Progress · In Review · Done; drag between columns; Done column shows last 7 days only).
 - **Event projects:** countdown banner ("Gala · 15 Dec · in 48 days"), a horizontal timeline strip of weeks-before-event with task dots.
+- **Unassigned steps:** saved template steps with no owner stay in a separate section on the project. A project editor can choose an owner while the project is active. The accepted task groups and progress use the same visible work as the standard Project view.
 - **Filters:** owner, due (overdue / this week / later), blocked only.
 
 **P1-09 Board.** The work section has a List / Board switch. The account remembers this choice across projects and devices, with List as the first-use default. Status lanes run from the start side. Four lanes fit wide desktop. On narrower screens, scroll the board or choose a status. A task title opens Task Detail. Its move handle supports drag, keyboard, and a tap menu for the allowed destinations. Review and work-in-progress confirmation use the existing Task Detail forms. Done shows the current Bahrain date and the six previous calendar dates. List keeps closed history.
@@ -190,7 +193,8 @@ The Repeat label follows the familiar task-level controls in Planner. The existi
 - **Preferences:** language and theme (System / Light / Dark) apply immediately. Show the fixed Sunday week start. Save quiet hours and the in-app digest reminder schedule together. Quiet hours apply to phone notifications in Phase 2. The digest is always available on My Day.
 - **Device notifications:** turn delivery on or off for this browser or installed copy of Mahamm. Once enabled, send a test to the same device. Permission and delivery status appear next to the control.
 - **Invitation links:** verified Raedat work accounts can create a personal-email invitation, copy the one-time link, and cancel their own pending invitations. The employee sends the link to the intended person.
-- **Admin only:** Users & roles (change role, sign-in access, or department), Departments (add and rename), Public holidays, Workspace rules, Templates, and System. The last active administrator must retain active administrator access.
+- **Templates:** managers and admins can create or edit event templates from Settings. Saved plans keep the steps they were given.
+- **Admin only:** Users & roles (change role, sign-in access, or department), Departments (add and rename), Public holidays, Workspace rules, and System. The last active administrator must retain active administrator access.
 - **Public holidays:** enter a Bahrain date and the holiday’s name in both languages. Edit or remove a holiday from its row. The saved dates are used by workday reminders, planning, recurrence, and Calendar.
 - **Workspace rules:** one form for the workspace rules in use. Personal digest reminders stay in Preferences.
 - **System:** show the application version and release revision when available, when the web process started, database status, and recent scheduled job outcomes. Device and email test actions are for the signed-in admin. Email is available when Outlook is configured.

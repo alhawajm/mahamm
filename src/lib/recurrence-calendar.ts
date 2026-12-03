@@ -3,7 +3,7 @@ import {
   addWorkingDays,
   calendarWeekday,
   deadlineInstant,
-  isWorkingDay,
+  snapToPreviousWorkingDay,
   todayInBusinessTz,
 } from "./time";
 
@@ -59,14 +59,7 @@ export function nextRecurrenceNominalDate(
 }
 
 /** Resolve just one occurrence's due date without changing its schedule. */
-export function snapRecurrenceDueDate(
-  nominalDate: string,
-  holidays: ReadonlySet<string>,
-): string {
-  return isWorkingDay(nominalDate, holidays)
-    ? nominalDate
-    : addWorkingDays(nominalDate, -1, holidays);
-}
+export const snapRecurrenceDueDate = snapToPreviousWorkingDay;
 
 export function recurrenceRunWindow(now: Date) {
   const today = todayInBusinessTz(now);
