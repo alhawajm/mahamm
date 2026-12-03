@@ -192,6 +192,9 @@ for (const locale of ["en", "ar"] as const) {
       await expect(
         form.locator(`#event-template-owner-${followUp.id}`),
       ).toHaveCount(0);
+      await expect(form.locator("#project-form-save")).toBeInViewport({
+        ratio: 1,
+      });
       const audit = await new AxeBuilder({ page })
         .include("[data-event-template-preview]")
         .analyze();
@@ -213,6 +216,9 @@ for (const locale of ["en", "ar"] as const) {
         personName(colleagueId),
         phone,
       );
+      await expect(form.locator("#project-form-save")).toBeInViewport({
+        ratio: 1,
+      });
       const saved = page.waitForResponse(
         (response) =>
           response.request().method() === "POST" &&

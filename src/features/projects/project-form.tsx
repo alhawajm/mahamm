@@ -186,6 +186,7 @@ export function ProjectForm({
         noValidate
         className={styles.form}
         aria-busy={pending}
+        data-event-plan-form={hasTemplate || undefined}
       >
         <Field
           id="project-name"
