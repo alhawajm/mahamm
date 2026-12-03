@@ -1,6 +1,12 @@
 "use client";
 
-import { useRef, useState, type PointerEvent, type ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  type MouseEventHandler,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import * as AvatarPrimitive from "radix-ui/avatar";
 import * as ContextMenu from "radix-ui/context-menu";
@@ -672,7 +678,7 @@ export function StatTile({
   value: string | number;
   delta?: string;
   trend?: "up" | "down" | "neutral";
-  onClick?: () => void;
+  onClick?: MouseEventHandler<HTMLButtonElement>;
 }) {
   const content = (
     <>

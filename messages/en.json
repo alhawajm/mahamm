@@ -945,12 +945,75 @@
   "Overview": {
     "attention": "Needs attention",
     "daysLate": "{days, plural, =0 {Past due} one {{number} working day late} other {{number} working days late}}",
-    "empty": "No overdue tasks need attention right now.",
-    "loading": "Loading overdue tasks",
-    "offline": "Reconnect to load overdue tasks.",
-    "unavailable": "Couldn’t load overdue tasks.",
+    "empty": "Nothing needs attention right now.",
+    "loading": "Loading work that needs attention",
+    "offline": "Reconnect to see what needs attention.",
+    "unavailable": "Couldn’t load work that needs attention.",
     "noAccess": "This account can’t access Overview right now.",
     "retry": "Try again"
+  },
+  "OverviewDashboard": {
+    "tiles": {
+      "done": "Done this week",
+      "onTime": "On-time rate",
+      "late": "Late now",
+      "blocked": "Blocked now"
+    },
+    "details": {
+      "done": "Tasks finished this Bahrain work week.",
+      "onTime": "Tasks finished in the last four completed work weeks, using each deadline as it stood when the task was finished.",
+      "late": "Open tasks whose due date or time has passed.",
+      "blocked": "Open tasks waiting for something to move forward."
+    },
+    "context": {
+      "onTime": "Last 4 work weeks",
+      "late": "Past their deadline",
+      "blocked": "Waiting for help"
+    },
+    "comparison": "4-week average {average}",
+    "noRate": "—",
+    "updated": "Updated {time}",
+    "loading": "Loading the overview",
+    "offline": "Reconnect to see the overview.",
+    "unavailable": "Couldn’t load this part of the overview.",
+    "noAccess": "This account can’t view this information right now.",
+    "retry": "Try again",
+    "emptyTile": "No matching tasks right now.",
+    "projects": "Project health",
+    "emptyProjects": "No active projects yet.",
+    "events": "Upcoming events",
+    "emptyEvents": "No events scheduled in the next 60 days.",
+    "eventCountdown": "{days, plural, =0 {Today} one {In {number} day} other {In {number} days}}",
+    "completedDate": "Finished {date}",
+    "dueDate": "Due {date}",
+    "deadline": {
+      "ON_TIME": "On time",
+      "LATE": "Late",
+      "UNKNOWN": "Deadline unavailable",
+      "original": "Deadline at completion {date}"
+    },
+    "reasons": {
+      "blocked": "{days, plural, one {Blocked for {number} working day} other {Blocked for {number} working days}}",
+      "rollover": "{count, plural, one {Carried over once} other {Carried over {number} times}}",
+      "workload": "{count, plural, one {{number} task due this week or overdue} other {{number} tasks due this week or overdue}}"
+    },
+    "charts": {
+      "completionTitle": "Completed per week",
+      "workloadTitle": "Workload this week",
+      "viewTable": "View as table",
+      "viewChart": "View as chart",
+      "weekOf": "Week of {date}",
+      "week": "Week",
+      "person": "Person",
+      "completed": "Completed",
+      "due": "Due",
+      "softLimit": "Soft limit · {count}",
+      "emptyWeeks": "No completion history yet.",
+      "emptyWorkload": "No team workload to show yet.",
+      "pointControls": "Use the arrow keys to explore values.",
+      "completionValue": "{label} · {count} completed",
+      "workloadValue": "<name>{label}</name> · {count} due"
+    }
   },
   "TaskCalendar": {
     "title": "Calendar",

@@ -27,6 +27,8 @@ import type {
   OverviewAttentionDecision,
   OverviewAttentionTask,
 } from "../../../lib/overview-attention";
+import { overviewAttentionLimit } from "../../../lib/overview-attention";
+import type { OverviewSupplementalAttention } from "../../../lib/overview-dashboard";
 import type { TaskSplitInput } from "../../../lib/task-split";
 import {
   useOverviewAttention,
@@ -66,6 +68,7 @@ function OverviewDecisionMenu({
       <DropdownMenu.Trigger asChild>
         <Button
           ref={trigger}
+          variant="ghost"
           disabled={disabled}
           aria-describedby={`overview-title-${task.id}`}
         >
@@ -108,18 +111,26 @@ function OverviewLoading() {
 export function OverviewAttentionList({
   tasks,
   renderActions,
+  supplemental,
 }: {
   tasks: readonly OverviewAttentionTask[];
   renderActions?: (task: OverviewAttentionTask) => ReactNode;
+  supplemental?: ReactNode;
 }) {
   const t = useTranslations("Overview");
   const name = usePersonName();
-  if (!tasks.length) return <p className={styles.notice}>{t("empty")}</p>;
+  if (!tasks.length && !supplemental)
+    return <p className={styles.notice}>{t("empty")}</p>;
 
   return (
     <ul className={styles.list}>
       {tasks.map((task) => (
-        <li className={styles.row} data-overview-task={task.id} key={task.id}>
+        <li
+          className={styles.row}
+          data-overview-attention-row
+          data-overview-task={task.id}
+          key={task.id}
+        >
           <div className={styles.task}>
             <Link
               className={styles.taskLink}
@@ -142,13 +153,98 @@ export function OverviewAttentionList({
           {renderActions?.(task)}
         </li>
       ))}
+      {supplemental}
     </ul>
   );
 }
 
-export function OverviewAttentionScreen({ actorId }: { actorId: string }) {
+function SupplementalAttention({
+  row,
+}: {
+  row: OverviewSupplementalAttention;
+}) {
+  const t = useTranslations("OverviewDashboard.reasons");
+  const projects = useTranslations("Projects");
+  const name = usePersonName();
+  if (row.kind === "EVENT") {
+    return (
+      <li className={styles.row} data-overview-attention-row>
+        <div className={styles.task}>
+          <Link
+            className={styles.taskLink}
+            href={`/projects/${encodeURIComponent(row.project.id)}`}
+          >
+            <bdi dir="auto">{row.project.name}</bdi>
+          </Link>
+          <div className={styles.facts}>
+            {projects(`health.${row.health.status}`)} ·{" "}
+            {projects(`reason.${row.health.reason}`, {
+              count: row.health.count,
+            })}
+          </div>
+        </div>
+      </li>
+    );
+  }
+
+  if (row.kind === "WORKLOAD") {
+    return (
+      <li className={styles.row} data-overview-attention-row>
+        <div className={styles.task}>
+          <Link
+            className={styles.taskLink}
+            href={`/team/${encodeURIComponent(row.person.id)}`}
+          >
+            <bdi dir="auto">{name(row.person)}</bdi>
+          </Link>
+          <div className={styles.facts}>
+            {t("workload", { count: row.count, number: String(row.count) })}
+          </div>
+        </div>
+      </li>
+    );
+  }
+  return (
+    <li
+      className={styles.row}
+      data-overview-attention-row
+      data-overview-task={row.task.id}
+    >
+      <div className={styles.task}>
+        <Link
+          className={styles.taskLink}
+          href={`/tasks/${encodeURIComponent(row.task.id)}`}
+        >
+          <bdi dir="auto">{row.task.title}</bdi>
+        </Link>
+        <div className={styles.facts}>
+          <span>
+            {row.kind === "BLOCKED"
+              ? t("blocked", {
+                  days: row.blockedDays,
+                  number: String(row.blockedDays),
+                })
+              : t("rollover", {
+                  count: row.rolloverCount,
+                  number: String(row.rolloverCount),
+                })}
+          </span>
+          <bdi dir="auto">{name(row.task.owner)}</bdi>
+          {row.task.project && <bdi dir="auto">{row.task.project.name}</bdi>}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+export function OverviewAttentionSection({
+  actorId,
+  supplemental,
+}: {
+  actorId: string;
+  supplemental: readonly OverviewSupplementalAttention[];
+}) {
   const t = useTranslations("Overview");
-  const shell = useTranslations("Shell");
   const taskMessages = useTranslations("MyDay");
   const toast = useToast();
   const { online } = useCaptureControls();
@@ -165,6 +261,15 @@ export function OverviewAttentionScreen({ actorId }: { actorId: string }) {
   } | null>(null);
   const loadedData = query.isFetchedAfterMount ? query.data : undefined;
   const data = online && !query.isError ? loadedData : undefined;
+  const additional = data
+    ? supplemental
+        .filter(
+          (row) =>
+            !("task" in row) ||
+            !data.tasks.some(({ id }) => id === row.task.id),
+        )
+        .slice(0, overviewAttentionLimit - data.tasks.length)
+    : [];
   const loading = online && !query.isError && data === undefined;
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -247,10 +352,10 @@ export function OverviewAttentionScreen({ actorId }: { actorId: string }) {
   }
 
   return (
-    <div className={styles.overview}>
-      <h1>{shell("overview")}</h1>
+    <>
       <section
         className={styles.attention}
+        data-overview-attention
         aria-labelledby={headingId}
         aria-busy={loading || undefined}
       >
@@ -285,6 +390,16 @@ export function OverviewAttentionScreen({ actorId }: { actorId: string }) {
         {data && (
           <OverviewAttentionList
             tasks={data.tasks}
+            supplemental={
+              additional.length
+                ? additional.map((row) => (
+                    <SupplementalAttention
+                      key={`${row.kind}:${row.kind === "EVENT" ? row.project.id : row.kind === "WORKLOAD" ? row.person.id : row.task.id}`}
+                      row={row}
+                    />
+                  ))
+                : undefined
+            }
             renderActions={(task) => (
               <OverviewDecisionMenu
                 task={task}
@@ -337,6 +452,6 @@ export function OverviewAttentionScreen({ actorId }: { actorId: string }) {
             onCloseAutoFocus={restoreDecisionFocus}
           />
         ))}
-    </div>
+    </>
   );
 }
