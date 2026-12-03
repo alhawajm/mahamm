@@ -193,7 +193,7 @@ The [foundation review pack](phase-0-review.md) provides one simple preview, eig
 
 **P2-11 · Admin: holidays, thresholds, system** — S15 admin pages; System page with versions, job runs, test buttons. *Done when:* changing a threshold changes job behavior in tests.
 
-**P2-12 · Marketing readiness** — native Arabic copy review complete; 20-minute onboarding session script in `docs/onboarding.md`.
+**P2-12 · Marketing readiness** — native Arabic copy review complete; [20-minute onboarding session script](onboarding.md).
 - **Phase 2 gate:** marketing + tech use it **3 weeks**; first three Sunday reviews held in ≤ 15 minutes; feedback logged and top issues fixed.
 
 ---
