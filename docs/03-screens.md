@@ -168,7 +168,10 @@ The Repeat label follows the familiar task-level controls in Planner. The existi
   6. **Upcoming events** — next 60 days, countdown + progress.
 - **Phone:** tiles in a 2×2 grid, then Needs attention; charts below the fold.
 - **Every chart has a "View as table" toggle.**
-- **P2-10 Needs attention.** Show up to five shared, open, accepted tasks that reach the working-day escalation threshold. Each row links to Task Detail and names the owner and project where relevant. The Decide menu offers New date, Hand over when permitted, Split, and Drop with a reason. If the task changes while a decision is open, Mahamm keeps the newer details and asks the person to review them before trying again. P3-02 adds the full overview sections.
+- **Needs attention.** Show the five highest-priority shared items under the rules in `05` §9. Escalated tasks keep the Decide menu with New date, Hand over when permitted, Split, and Drop with a reason. Other rows link to the task, person, or event. If the task changes while a decision is open, Mahamm keeps the newer details and asks the person to review them before trying again.
+- **Tile details.** A tile opens a list of the tasks behind its number. On-time lists use the deadline saved at completion. The list rechecks permissions when it opens, and the tile gets focus back when it closes.
+- **Chart details.** A person can inspect values with a pointer, touch, or the keyboard. The value appears in a reserved line below the plot. The table view shows every value and preserves the workload threshold label. [WAI hover and focus guidance](https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html) · [Accessible charts checklist](https://analysisfunction.civilservice.gov.uk/policy-store/charts-a-checklist/)
+- **Overview handoff.** Use the bilingual browser snapshots and the visual rules in `04` §10 for S12. The existing Figma file has no Overview frame, and the Starter tool limit blocked further access. Use the screenshot handoff in the build plan without changing the Figma plan.
 
 ## S13 · My stats (personal)
 - **Purpose:** private reflection, not judgement. **Primary action:** none (read).

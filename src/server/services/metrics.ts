@@ -30,7 +30,7 @@ import {
   type TaskDatabase,
 } from "./task-transaction";
 
-const openStatuses = ["TODO", "IN_PROGRESS", "IN_REVIEW"] as const;
+export const metricOpenStatuses = ["TODO", "IN_PROGRESS", "IN_REVIEW"] as const;
 const healthPriority = { OFF_TRACK: 0, AT_RISK: 1, ON_TRACK: 2 } as const;
 const completionSelect = {
   id: true,
@@ -56,7 +56,10 @@ const metricTaskSelect = {
 type MetricTask = Prisma.TaskGetPayload<{ select: typeof metricTaskSelect }>;
 type MetricsActor = Pick<Actor, "id"> | null | undefined;
 
-function eligibleTasks(current: Actor, now: Date): Prisma.TaskWhereInput {
+export function eligibleMetricTasks(
+  current: Actor,
+  now: Date,
+): Prisma.TaskWhereInput {
   return {
     AND: [
       visibleTasksWhere(current),
@@ -65,7 +68,7 @@ function eligibleTasks(current: Actor, now: Date): Prisma.TaskWhereInput {
   };
 }
 
-async function readCompletions(
+export async function readMetricCompletions(
   transaction: Prisma.TransactionClient,
   rows: readonly CompletionRow[],
   from: Date,
@@ -101,6 +104,7 @@ async function readCompletions(
   }
   return completed.map((task) => ({
     ...completionHistory(task, byTask.get(task.id) ?? []),
+    taskId: task.id,
     completedAt: task.completedAt,
     startedAt: task.startedAt,
   }));
@@ -140,167 +144,182 @@ function measureProjects(
   });
 }
 
+export async function requireOverviewActor(
+  transaction: Prisma.TransactionClient,
+  actor: MetricsActor,
+) {
+  const current = await taskActor(transaction, actor);
+  if (!can(current, "overview.read")) throw new TaskError("FORBIDDEN");
+  return current;
+}
+
+export async function readOverviewMetricsSnapshot(
+  transaction: Prisma.TransactionClient,
+  actor: MetricsActor,
+  now: Date,
+) {
+  const { today, historyStartAt } = completionPeriods(now);
+  const current = await requireOverviewActor(transaction, actor);
+
+  const [projects, people, reminders, rules] = await Promise.all([
+    transaction.project.findMany({
+      where: { status: "ACTIVE", createdAt: { lte: now } },
+      select: { id: true, name: true, type: true, eventDate: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+    }),
+    transaction.user.findMany({
+      where: { active: true },
+      select: { id: true, nameEn: true, nameAr: true },
+      orderBy: [{ nameEn: "asc" }, { id: "asc" }],
+    }),
+    readReminderContext(transaction, today),
+    transaction.setting.findMany({
+      where: {
+        key: {
+          in: [adminThresholdSettingKeys.rollover, "workload.softLimit"],
+        },
+      },
+      select: { key: true, value: true },
+    }),
+  ]);
+
+  const settings = new Map(rules.map(({ key, value }) => [key, value]));
+  const thresholds = {
+    overdueEscalation: reminders.thresholds.overdueEscalation,
+    staleOwner: reminders.thresholds.staleOwner,
+    rolloverDecision:
+      decisionThresholdSchema.safeParse(
+        settings.get(adminThresholdSettingKeys.rollover),
+      ).data ?? adminThresholdDefaults.rollover,
+    workloadLimit:
+      decisionThresholdSchema.safeParse(settings.get("workload.softLimit"))
+        .data ?? 6,
+  };
+  const tasks = await transaction.task.findMany({
+    where: {
+      AND: [
+        eligibleMetricTasks(current, now),
+        {
+          OR: [
+            { status: { in: [...metricOpenStatuses] } },
+            {
+              status: "DONE",
+              OR: [
+                { completedAt: { gte: historyStartAt, lte: now } },
+                {
+                  projectId: { in: projects.map(({ id }) => id) },
+                  OR: [{ completedAt: null }, { completedAt: { lte: now } }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    orderBy: [
+      { dueDate: { sort: "asc", nulls: "last" } },
+      { dueTime: { sort: "asc", nulls: "last" } },
+      { id: "asc" },
+    ],
+    select: metricTaskSelect,
+  });
+  const completions = await readMetricCompletions(
+    transaction,
+    tasks.filter(({ status }) => status === "DONE"),
+    historyStartAt,
+    now,
+  );
+  const completion = completionMetrics(completions, now, reminders.holidays);
+  const visibleCounts = new Map<string, number>();
+  const sharedCounts = new Map<string, number>();
+  const open = tasks.flatMap((task) => {
+    const metric = openTaskMetrics(task, now, reminders.holidays, thresholds);
+    if (!metric) return [];
+    if (metric.workload) {
+      visibleCounts.set(
+        task.ownerId,
+        (visibleCounts.get(task.ownerId) ?? 0) + 1,
+      );
+      if (!task.isPrivate)
+        sharedCounts.set(
+          task.ownerId,
+          (sharedCounts.get(task.ownerId) ?? 0) + 1,
+        );
+    }
+    return [{ task, metric }];
+  });
+  const projectContext = {
+    now,
+    holidays: reminders.holidays,
+    escalateAfterWD: thresholds.overdueEscalation,
+  };
+  const projectResults = measureProjects(projects, tasks, projectContext).sort(
+    (a, b) =>
+      healthPriority[a.metrics.health.status] -
+      healthPriority[b.metrics.health.status],
+  );
+  const eventThrough = addCalendarDays(today, 60);
+  const upcomingEvents = projectResults
+    .filter(
+      ({ eventDate }) =>
+        eventDate !== null && eventDate >= today && eventDate <= eventThrough,
+    )
+    .sort((a, b) => (a.eventDate ?? "").localeCompare(b.eventDate ?? ""));
+  const sharedEvents = measureProjects(
+    projects.filter(({ type }) => type === "EVENT"),
+    tasks.filter(({ isPrivate }) => !isPrivate),
+    projectContext,
+  );
+  const attention = rankNeedsAttention({
+    tasks: open,
+    workloads: people.map(({ id }) => ({
+      ownerId: id,
+      count: sharedCounts.get(id) ?? 0,
+    })),
+    events: sharedEvents.map(({ id, metrics }) => ({
+      projectId: id,
+      health: metrics.health,
+    })),
+    thresholds,
+  });
+
+  const metrics = {
+    today,
+    tiles: {
+      doneThisWeek: completion.doneThisWeek,
+      priorFourWeekAverage: completion.priorFourWeekAverage,
+      onTime: completion.onTime,
+      lateNow: open.filter(({ metric }) => metric.lateDays !== null).length,
+      blockedNow: open.filter(({ task }) => task.isBlocked).length,
+    },
+    completedByWeek: completion.completedByWeek,
+    projects: projectResults,
+    upcomingEvents,
+    workload: {
+      limit: thresholds.workloadLimit,
+      people: people
+        .map((person) => ({
+          ...person,
+          count: visibleCounts.get(person.id) ?? 0,
+        }))
+        .sort((a, b) => b.count - a.count),
+    },
+    attention,
+  };
+  return { current, metrics };
+}
+
 export function readOverviewMetrics(
   database: TaskDatabase,
   actor: MetricsActor,
   clock: Clock,
 ) {
   const now = taskInstant(clock);
-  const { today, historyStartAt } = completionPeriods(now);
-  return taskTransaction(database, async (transaction) => {
-    const current = await taskActor(transaction, actor);
-    if (!can(current, "overview.read")) throw new TaskError("FORBIDDEN");
-
-    const [projects, people, reminders, rules] = await Promise.all([
-      transaction.project.findMany({
-        where: { status: "ACTIVE", createdAt: { lte: now } },
-        select: { id: true, name: true, type: true, eventDate: true },
-        orderBy: [{ name: "asc" }, { id: "asc" }],
-      }),
-      transaction.user.findMany({
-        where: { active: true },
-        select: { id: true, nameEn: true, nameAr: true },
-        orderBy: [{ nameEn: "asc" }, { id: "asc" }],
-      }),
-      readReminderContext(transaction, today),
-      transaction.setting.findMany({
-        where: {
-          key: {
-            in: [adminThresholdSettingKeys.rollover, "workload.softLimit"],
-          },
-        },
-        select: { key: true, value: true },
-      }),
-    ]);
-
-    const settings = new Map(rules.map(({ key, value }) => [key, value]));
-    const thresholds = {
-      overdueEscalation: reminders.thresholds.overdueEscalation,
-      staleOwner: reminders.thresholds.staleOwner,
-      rolloverDecision:
-        decisionThresholdSchema.safeParse(
-          settings.get(adminThresholdSettingKeys.rollover),
-        ).data ?? adminThresholdDefaults.rollover,
-      workloadLimit:
-        decisionThresholdSchema.safeParse(settings.get("workload.softLimit"))
-          .data ?? 6,
-    };
-    const tasks = await transaction.task.findMany({
-      where: {
-        AND: [
-          eligibleTasks(current, now),
-          {
-            OR: [
-              { status: { in: [...openStatuses] } },
-              {
-                status: "DONE",
-                OR: [
-                  { completedAt: { gte: historyStartAt, lte: now } },
-                  {
-                    projectId: { in: projects.map(({ id }) => id) },
-                    OR: [{ completedAt: null }, { completedAt: { lte: now } }],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      orderBy: [
-        { dueDate: { sort: "asc", nulls: "last" } },
-        { dueTime: { sort: "asc", nulls: "last" } },
-        { id: "asc" },
-      ],
-      select: metricTaskSelect,
-    });
-    const completions = await readCompletions(
-      transaction,
-      tasks.filter(({ status }) => status === "DONE"),
-      historyStartAt,
-      now,
-    );
-    const completion = completionMetrics(completions, now, reminders.holidays);
-    const visibleCounts = new Map<string, number>();
-    const sharedCounts = new Map<string, number>();
-    const open = tasks.flatMap((task) => {
-      const metric = openTaskMetrics(task, now, reminders.holidays, thresholds);
-      if (!metric) return [];
-      if (metric.workload) {
-        visibleCounts.set(
-          task.ownerId,
-          (visibleCounts.get(task.ownerId) ?? 0) + 1,
-        );
-        if (!task.isPrivate)
-          sharedCounts.set(
-            task.ownerId,
-            (sharedCounts.get(task.ownerId) ?? 0) + 1,
-          );
-      }
-      return [{ task, metric }];
-    });
-    const projectContext = {
-      now,
-      holidays: reminders.holidays,
-      escalateAfterWD: thresholds.overdueEscalation,
-    };
-    const projectResults = measureProjects(
-      projects,
-      tasks,
-      projectContext,
-    ).sort(
-      (a, b) =>
-        healthPriority[a.metrics.health.status] -
-        healthPriority[b.metrics.health.status],
-    );
-    const eventThrough = addCalendarDays(today, 60);
-    const upcomingEvents = projectResults
-      .filter(
-        ({ eventDate }) =>
-          eventDate !== null && eventDate >= today && eventDate <= eventThrough,
-      )
-      .sort((a, b) => (a.eventDate ?? "").localeCompare(b.eventDate ?? ""));
-    const sharedEvents = measureProjects(
-      projects.filter(({ type }) => type === "EVENT"),
-      tasks.filter(({ isPrivate }) => !isPrivate),
-      projectContext,
-    );
-    const attention = rankNeedsAttention({
-      tasks: open,
-      workloads: people.map(({ id }) => ({
-        ownerId: id,
-        count: sharedCounts.get(id) ?? 0,
-      })),
-      events: sharedEvents.map(({ id, metrics }) => ({
-        projectId: id,
-        health: metrics.health,
-      })),
-      thresholds,
-    });
-
-    return {
-      today,
-      tiles: {
-        doneThisWeek: completion.doneThisWeek,
-        priorFourWeekAverage: completion.priorFourWeekAverage,
-        onTime: completion.onTime,
-        lateNow: open.filter(({ metric }) => metric.lateDays !== null).length,
-        blockedNow: open.filter(({ task }) => task.isBlocked).length,
-      },
-      completedByWeek: completion.completedByWeek,
-      projects: projectResults,
-      upcomingEvents,
-      workload: {
-        limit: thresholds.workloadLimit,
-        people: people
-          .map((person) => ({
-            ...person,
-            count: visibleCounts.get(person.id) ?? 0,
-          }))
-          .sort((a, b) => b.count - a.count),
-      },
-      attention,
-    };
-  });
+  return taskTransaction(
+    database,
+    async (transaction) =>
+      (await readOverviewMetricsSnapshot(transaction, actor, now)).metrics,
+  );
 }
 
 export function readPersonalMetrics(
@@ -323,7 +342,7 @@ export function readPersonalMetrics(
     });
     if (!person) throw new TaskError("NOT_FOUND");
 
-    const eligible = eligibleTasks(current, now);
+    const eligible = eligibleMetricTasks(current, now);
     const [rows, monthlyTasks, reminders] = await Promise.all([
       // Shared work can have a different owner now. Attribute past completions
       // after reading the saved owner, while enforcing today's task visibility.
@@ -345,7 +364,7 @@ export function readPersonalMetrics(
       readReminderContext(transaction, today),
     ]);
     const [completed, rollovers] = await Promise.all([
-      readCompletions(transaction, rows, historyStartAt, now),
+      readMetricCompletions(transaction, rows, historyStartAt, now),
       transaction.activity.groupBy({
         by: ["taskId"],
         where: {

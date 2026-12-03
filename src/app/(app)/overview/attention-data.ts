@@ -117,8 +117,8 @@ export function useOverviewAttentionDecision(actorId: string) {
     onError: async (error, decision, context) => {
       const status = error instanceof MyDayApiError ? error.status : 0;
       if (status === 401 || status === 403) {
-        await client.cancelQueries(exact);
-        client.setQueryData(key, null);
+        await client.cancelQueries({ queryKey: key });
+        client.setQueriesData({ queryKey: key }, null);
         return;
       }
       if (status === 404) {
@@ -127,7 +127,7 @@ export function useOverviewAttentionDecision(actorId: string) {
           key,
           (current) => current && withoutTask(current, decision.taskId),
         );
-        void client.invalidateQueries(exact);
+        void client.invalidateQueries({ queryKey: key });
         return;
       }
       if (context) {
@@ -135,7 +135,7 @@ export function useOverviewAttentionDecision(actorId: string) {
           current === context.shown ? context.previous : current,
         );
       }
-      if (status === 409) await client.invalidateQueries(exact);
+      if (status === 409) await client.invalidateQueries({ queryKey: key });
     },
     onSuccess: async (taskId) => {
       for (const queryKey of [
@@ -148,7 +148,7 @@ export function useOverviewAttentionDecision(actorId: string) {
         weeklyReviewKey(actorId),
       ])
         void client.invalidateQueries({ queryKey });
-      await client.invalidateQueries(exact);
+      await client.invalidateQueries({ queryKey: key });
     },
   });
 }
