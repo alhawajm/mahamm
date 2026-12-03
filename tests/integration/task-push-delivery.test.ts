@@ -143,6 +143,108 @@ test("queues the existing authorized task event only for a subscribed recipient 
   });
 });
 
+test.each([
+  {
+    locale: "en" as const,
+    title: "Your request was recorded",
+    body: "Recorded by \u2068Sara\u2069 · \u2068Sponsor list\u2069 · Due Thu 29 Oct",
+  },
+  {
+    locale: "ar" as const,
+    title: "تم تسجيل طلبك",
+    body: "بواسطة \u2068سارة\u2069 · \u2068Sponsor list\u2069 · الموعد الخميس، 29 أكتوبر",
+  },
+])(
+  "sends the verbal request receipt details in $locale",
+  async ({ locale, title, body }) => {
+    await Promise.all([
+      device(actors.requester.id),
+      database.user.update({
+        where: { id: actors.requester.id },
+        data: { locale },
+      }),
+      database.user.update({
+        where: { id: actors.creator.id },
+        data: { nameEn: "Sara", nameAr: "سارة" },
+      }),
+    ]);
+    const task = await fixtureTask({
+      ownerId: actors.creator.id,
+      title: "Sponsor\nlist",
+    });
+    const notice = await pushNotice(task.id, {
+      type: "VERBAL_REQUEST_RECEIPT",
+      userId: actors.requester.id,
+      data: { dueDate: "2026-10-29" },
+    });
+    const send = vi.fn<WebPushTransport>().mockResolvedValue("accepted");
+    await expect(
+      driver(send)({
+        notificationId: notice.id,
+        userId: actors.requester.id,
+        runKey: "fixture",
+      }),
+    ).resolves.toBe("delivered");
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(send.mock.calls[0][1])).toMatchObject({
+      lang: locale,
+      recipientId: actors.requester.id,
+      title,
+      body,
+      href: `/tasks/${task.id}`,
+    });
+  },
+);
+
+test("retires hidden verbal receipts and uses generic copy if the recorder is no longer active", async () => {
+  await device(actors.requester.id);
+  const [privateTask, changedTask, sharedTask] = await Promise.all(
+    Array.from({ length: 3 }, () =>
+      fixtureTask({ ownerId: actors.creator.id }),
+    ),
+  );
+  const [privateNotice, changedNotice, sharedNotice] = await Promise.all(
+    [privateTask, changedTask, sharedTask].map((task) =>
+      pushNotice(task.id, {
+        type: "VERBAL_REQUEST_RECEIPT",
+        userId: actors.requester.id,
+        data: { dueDate: "2026-10-29" },
+      }),
+    ),
+  );
+  await Promise.all([
+    database.task.update({
+      where: { id: privateTask.id },
+      data: { isPrivate: true },
+    }),
+    database.task.update({
+      where: { id: changedTask.id },
+      data: { requesterId: actors.outsider.id },
+    }),
+    database.user.update({
+      where: { id: actors.creator.id },
+      data: { active: false },
+    }),
+  ]);
+  const send = vi.fn<WebPushTransport>().mockResolvedValue("accepted");
+  const sendReceipt = driver(send);
+  const delivery = (notificationId: string) =>
+    sendReceipt({
+      notificationId,
+      userId: actors.requester.id,
+      runKey: "fixture",
+    });
+  await expect(delivery(privateNotice.id)).resolves.toBe("retired");
+  await expect(delivery(changedNotice.id)).resolves.toBe("retired");
+  expect(send).not.toHaveBeenCalled();
+  await expect(delivery(sharedNotice.id)).resolves.toBe("delivered");
+  expect(JSON.parse(send.mock.calls[0][1])).toMatchObject({
+    title: "Your request was recorded",
+    body: "You have an update on a task.",
+    href: `/tasks/${sharedTask.id}`,
+  });
+});
+
 test("sends private stale nudges only to the owner, signs supported actions, and expires a dead device", async () => {
   const [active, dead, other] = await Promise.all([
     device(actors.owner.id),

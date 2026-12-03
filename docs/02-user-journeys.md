@@ -193,8 +193,8 @@ Management can finish the review. Mahamm saves the date for everyone and keeps t
 |---|---|---|---|
 | 1 | Opens **Weekly summary** after its Sunday notice | Mahamm notification tray | A short report shows work finished, on-time rate, late and blocked work, decisions, and upcoming events. |
 | 2 | Taps **Open overview** | Overview (mobile) | Four large tiles, then "Needs attention" list (max 5 items) with plain-language reasons. |
-| 3 | Asks for something in person; the person logs it with him as requester (J2 step 3) | — | He gets a receipt push: "Sara accepted: Sponsor list · Thu". |
-| 4 | Any time: opens **"My requests"** to see everything he asked for and its state | My Day › Waiting on others | One list, sorted by due date. |
+| 3 | Asks for something in person; the colleague logs it with him as requester (J2 step 3) | Notifications | The receipt shows who recorded the task, its title and due date. Phone delivery follows the requester’s notification settings. |
+| 4 | Opens **My requests** to see the status of work he asked for | My Day › Waiting on others | Everyone can open their own list. Dated work is ordered by due date and time, followed by requests without a date. |
 
 ---
 

@@ -16,6 +16,7 @@ import {
 import * as Tooltip from "radix-ui/tooltip";
 import { useId, useState, type ReactNode } from "react";
 import { PhoneCapture } from "../../features/capture/composer";
+import { myRequestsPath } from "../../lib/my-requests";
 import { BrandWordmark } from "../brand-wordmark";
 import { DirectionalIcon } from "../directional-icon";
 import { usePreferences } from "../preferences-provider";
@@ -39,7 +40,12 @@ const destinations = {
 type NavigationKey = keyof typeof destinations;
 const primary = ["home", "inbox", "calendar", "projects", "team"] as const;
 const more = ["projects", "team", "settings"] as const;
-const homePages = ["/my-tasks", "/review", "/overview"] as const;
+const homePages = [
+  "/my-tasks",
+  myRequestsPath,
+  "/review",
+  "/overview",
+] as const;
 
 export function ShellHint({
   label,

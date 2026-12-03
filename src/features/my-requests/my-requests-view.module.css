@@ -1,0 +1,140 @@
+.page {
+  max-inline-size: 60rem;
+  min-inline-size: 0;
+  margin-inline: auto;
+}
+
+.header {
+  margin-block-end: var(--space-6);
+}
+
+.header h1 {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--touch-min);
+  color: var(--color-primary);
+  font-size: var(--text-sm);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  min-block-size: calc(var(--space-12) + var(--space-2));
+  min-inline-size: 0;
+  padding: var(--space-3) var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.row + .row {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.row:first-child {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+
+.row:last-child {
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+
+.rowHeading,
+.details,
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.rowHeading {
+  justify-content: space-between;
+  border-radius: inherit;
+}
+
+.details,
+.status {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.status {
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.status svg {
+  display: block;
+}
+
+.blocked {
+  color: var(--color-danger);
+}
+
+.taskLink {
+  min-inline-size: 0;
+  border-radius: inherit;
+  color: var(--color-primary);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.taskLink::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+
+.row:hover {
+  background: var(--color-surface-2);
+}
+
+.taskLink:hover {
+  text-decoration: underline;
+}
+
+.taskLink:focus-visible {
+  outline: none;
+}
+
+.taskLink:focus-visible::after {
+  z-index: 1;
+  outline: 2px solid var(--color-focus);
+}
+
+.message,
+.empty {
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.message {
+  padding: var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.message p {
+  margin: 0;
+  margin-block-end: var(--space-2);
+  color: var(--color-danger);
+}

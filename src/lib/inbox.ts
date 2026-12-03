@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Acceptance, TaskStatus } from "../generated/prisma/client";
 import { taskDateSchema, taskIdentifierSchema } from "./tasks";
 
 const id = taskIdentifierSchema;
@@ -42,6 +43,13 @@ export type InboxAction = z.infer<typeof inboxActionSchema>;
 export const inboxPersonSchema = z
   .object({ id, nameEn: z.string(), nameAr: z.string().nullable() })
   .strict();
+export const inboxOutcomeSchema = z.enum([
+  "PENDING",
+  "ACCEPTED",
+  "DECLINED",
+  "MERGED",
+  "CANCELLED",
+]);
 export const inboxCardSchema = z
   .object({
     id,
@@ -53,7 +61,7 @@ export const inboxCardSchema = z
     dueDate: taskDateSchema.nullable(),
     dueTime: z.string().nullable(),
     project: z.object({ id, name: z.string() }).strict().nullable(),
-    outcome: z.enum(["PENDING", "ACCEPTED", "DECLINED", "MERGED", "CANCELLED"]),
+    outcome: inboxOutcomeSchema,
     declineReason: declineReasonSchema.nullable(),
     declineNote: z.string().nullable(),
     dropReason: z.string().nullable(),
@@ -89,6 +97,15 @@ export const inboxDtoSchema = z
 
 export type InboxDto = z.infer<typeof inboxDtoSchema>;
 export type InboxCard = z.infer<typeof inboxCardSchema>;
+
+export function inboxOutcome<T extends Acceptance>(
+  acceptance: T,
+  status: TaskStatus,
+  merged: boolean,
+): T | "MERGED" | "CANCELLED" {
+  if (status !== "DROPPED" || acceptance === "ACCEPTED") return acceptance;
+  return merged ? "MERGED" : "CANCELLED";
+}
 
 export function readInboxLocation(search: Pick<URLSearchParams, "getAll">): {
   tab: "received" | "sent";

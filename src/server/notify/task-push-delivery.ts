@@ -1,10 +1,11 @@
 import { createTranslator } from "next-intl";
-import ar from "../../../messages/ar.json";
-import en from "../../../messages/en.json";
+import ar from "../../../messages/ar.json" with { type: "json" };
+import en from "../../../messages/en.json" with { type: "json" };
 import type { Prisma, Task } from "../../generated/prisma/client";
 import { fixedClock } from "../../lib/clock";
 import { eventRequestBatchHref } from "../../lib/notification-summary";
 import { isTaskPushEvent, type PushNoticePayload } from "../../lib/push-notice";
+import { BUSINESS_TZ } from "../../lib/time";
 import {
   canSendHeldPush,
   readPushNotice,
@@ -57,6 +58,80 @@ function targetForNotice(type: string, task: Pick<Task, "id" | "acceptance">) {
 }
 
 type RecipientNotice = NonNullable<Awaited<ReturnType<typeof readPushNotice>>>;
+type TaskNotice = RecipientNotice & {
+  task: NonNullable<RecipientNotice["task"]>;
+};
+
+function compactPushText(value: string, limit: number): string {
+  return value
+    .replace(/[\s\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, " ")
+    .trim()
+    .slice(0, limit);
+}
+
+async function verbalReceiptBody(
+  transaction: Prisma.TransactionClient,
+  notificationId: string,
+  { task, user }: TaskNotice,
+): Promise<string> {
+  const shared = await transaction.task.findUnique({
+    where: {
+      id: task.id,
+      isPrivate: false,
+      acceptance: "ACCEPTED",
+      requesterId: user.id,
+    },
+    select: {
+      title: true,
+      dueDate: true,
+      notifications: {
+        where: { id: notificationId, userId: user.id },
+        select: {
+          actor: { select: { active: true, nameEn: true, nameAr: true } },
+        },
+      },
+    },
+  });
+  const actor = shared?.notifications[0]?.actor;
+  if (!actor?.active || !shared?.dueDate) return "";
+  const { locale } = user;
+  const name = compactPushText(
+    locale === "ar" ? actor.nameAr || actor.nameEn : actor.nameEn,
+    60,
+  );
+  const title = compactPushText(shared.title, 140);
+  if (!name || !title) return "";
+
+  const date = new Intl.DateTimeFormat(locale === "ar" ? "ar-BH" : "en-GB", {
+    calendar: "gregory",
+    numberingSystem: "latn",
+    timeZone: BUSINESS_TZ,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).format(shared.dueDate);
+  const t = createTranslator({ locale, messages: messages[locale] });
+  // Isolate mixed-direction names and titles after removing user-supplied controls.
+  return t("PushDelivery.verbalReceiptBody", {
+    name: `\u2068${name}\u2069`,
+    task: `\u2068${title}\u2069`,
+    date,
+  });
+}
+
+async function sharedTaskBody(
+  transaction: Prisma.TransactionClient,
+  notificationId: string,
+  notice: TaskNotice,
+): Promise<string> {
+  if (notice.type === "VERBAL_REQUEST_RECEIPT")
+    return verbalReceiptBody(transaction, notificationId, notice);
+  const shared = await transaction.task.findUnique({
+    where: { id: notice.task.id, isPrivate: false },
+    select: { title: true },
+  });
+  return compactPushText(shared?.title ?? "", 140);
+}
 
 function eventRequestBatchPayload(
   notificationId: string,
@@ -75,8 +150,8 @@ function eventRequestBatchPayload(
 
 function taskPayload(
   notificationId: string,
-  notice: RecipientNotice & { task: NonNullable<RecipientNotice["task"]> },
-  sharedTitle: string,
+  notice: TaskNotice,
+  sharedBody: string,
   includeActions: boolean,
 ): PushNoticePayload {
   const { user, task, type } = notice;
@@ -98,7 +173,7 @@ function taskPayload(
           : t("sharedUpdate");
   const body = task.isPrivate
     ? t("privateUpdate")
-    : sharedTitle || t("sharedUpdate");
+    : sharedBody || t("sharedUpdate");
   const payload: PushNoticePayload = {
     title,
     body,
@@ -177,17 +252,10 @@ export function createTaskPushDelivery(
             taskClaims: null,
             payload: eventRequestBatchPayload(notificationId, user),
           };
-        const shared = task.isPrivate
-          ? null
-          : await transaction.task.findUnique({
-              where: { id: task.id, isPrivate: false },
-              select: { title: true },
-            });
-        const title =
-          shared?.title
-            .replace(/[\s\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, " ")
-            .trim()
-            .slice(0, 140) ?? "";
+        const taskNotice = { ...notice, task };
+        const body = task.isPrivate
+          ? ""
+          : await sharedTaskBody(transaction, notificationId, taskNotice);
         return {
           devices,
           taskClaims: {
@@ -196,8 +264,8 @@ export function createTaskPushDelivery(
           },
           payload: taskPayload(
             notificationId,
-            { ...notice, task },
-            title,
+            taskNotice,
+            body,
             actionSecret !== null,
           ),
         };

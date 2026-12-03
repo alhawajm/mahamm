@@ -1,6 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
 import type { Clock } from "../../lib/clock";
-import type { InboxCard, InboxDto } from "../../lib/inbox";
+import { inboxOutcome, type InboxCard, type InboxDto } from "../../lib/inbox";
 import {
   calendarDateFromStorage,
   calendarDateToStorage,
@@ -232,12 +232,7 @@ export async function getInbox(
         dueDate: row.dueDate ? calendarDateFromStorage(row.dueDate) : null,
         dueTime: row.dueTime,
         project: row.project,
-        outcome:
-          row.status === "DROPPED" && row.acceptance !== "ACCEPTED"
-            ? merged
-              ? "MERGED"
-              : "CANCELLED"
-            : row.acceptance,
+        outcome: inboxOutcome(row.acceptance, row.status, merged),
         declineReason: row.declineReason,
         declineNote: row.declineNote,
         dropReason: merged ? null : row.dropReason,
