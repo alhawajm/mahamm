@@ -69,10 +69,7 @@ function NotificationItem({
   const format = useFormatter();
   const locale = useLocale();
   const summary = item.kind === "jobFailureSummary" ? item : null;
-  const task =
-    item.kind === "dailyDigest" || item.kind === "jobFailureSummary"
-      ? null
-      : item;
+  const task = "taskTitle" in item ? item : null;
   const actor = task?.actor;
   const personAvatar = task && actor !== null;
   const name =
@@ -95,6 +92,7 @@ function NotificationItem({
           onOpen(item);
         }}
         className={styles.item}
+        data-notification-kind={item.kind}
         data-unread={!item.readAt}
       >
         <span
@@ -132,7 +130,11 @@ function NotificationItem({
                     runs: String(summary.failedRuns),
                     jobs: String(summary.affectedJobs),
                   })
-                : t("dailyDigestReady")}
+                : t(
+                    item.kind === "weeklySummary"
+                      ? "weeklySummaryReady"
+                      : "dailyDigestReady",
+                  )}
           </p>
           <div className={styles.meta}>
             <time dateTime={item.createdAt} dir="auto">

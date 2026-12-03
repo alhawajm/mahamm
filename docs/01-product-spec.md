@@ -93,7 +93,7 @@ This loop is the product. Every screen exists to serve one step of it.
 - Notifications: in-app updates and morning digest, phone push (installed web app)
 - Sunday weekly review screen
 - Management overview dashboard and personal stats
-- Weekly summary email for management (template-generated, no AI)
+- In-app weekly summary for management (template-generated, no AI)
 - Event templates (task lists counting back from the event date)
 - File attachments on tasks (Phase 2)
 - Recurring tasks (Phase 2)

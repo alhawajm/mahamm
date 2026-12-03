@@ -11,6 +11,7 @@ import { Button } from "../../components/ui/controls";
 import { adminSettingsActorHeader } from "../../lib/admin-settings";
 import { adminSystemSchema, type AdminSystem } from "../../lib/admin-system";
 import { BUSINESS_TZ } from "../../lib/time";
+import { weeklySummaryHeader } from "../../lib/weekly-summary";
 import { TestEmail } from "../admin-mail/test-email";
 import { useCaptureControls } from "../capture/provider";
 import { DeviceNotifications } from "../push/device-notifications";
@@ -67,7 +68,10 @@ export function AdminSystemScreen({
       const response = await fetch("/api/admin/settings/system", {
         signal,
         cache: "no-store",
-        headers: { [adminSettingsActorHeader]: actorId },
+        headers: {
+          [adminSettingsActorHeader]: actorId,
+          [weeklySummaryHeader]: "1",
+        },
       });
       if (response.status === 401 || response.status === 403) return null;
       if (!response.ok) throw new Error("System status unavailable.");

@@ -1,5 +1,6 @@
 import { notificationActorHeader } from "../../lib/notifications";
 import { reminderDetailsHeader } from "../../lib/reminders";
+import { weeklySummaryHeader } from "../../lib/weekly-summary";
 import { getActor } from "../auth/auth";
 import { TaskError } from "../services/task-transaction";
 
@@ -17,5 +18,6 @@ export function notificationVisibility(request: Request) {
   const version = request.headers.get(reminderDetailsHeader);
   return {
     reminderVersion: version === "2" ? 2 : version === "1" ? 1 : 0,
+    includeWeeklySummary: request.headers.get(weeklySummaryHeader) === "1",
   } as const;
 }

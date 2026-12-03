@@ -14,7 +14,12 @@ import {
   calendarDateFromStorage,
   calendarDateToStorage,
   deadlineInstant,
+  startOfWorkWeek,
 } from "../../src/lib/time";
+import {
+  weeklySummaryNotificationPrefix,
+  weeklySummaryNotificationType,
+} from "../../src/lib/weekly-summary";
 import { recurrenceJob, runRecurrence } from "../../src/server/jobs/recurrence";
 import { runJobsTick } from "../../src/server/jobs/tick";
 import { getMyTasks } from "../../src/server/services/my-tasks";
@@ -36,7 +41,19 @@ const nextThursday = "2026-12-10";
 const clockAt = (date: string, time = "00:10") =>
   fixedClock(deadlineInstant(date, time));
 const runKey = (date: string) => `recur:${date}`;
-const keys = [today, thursday, nextMonday].map(runKey);
+const summaryWeek = startOfWorkWeek(today);
+const summaryDate = calendarDateToStorage(summaryWeek);
+const summaryNotices = {
+  type: weeklySummaryNotificationType,
+  dedupeKey: {
+    startsWith: weeklySummaryNotificationPrefix,
+    endsWith: `:${summaryWeek}`,
+  },
+};
+const keys = [
+  ...[today, thursday, nextMonday].map(runKey),
+  `summary:${summaryWeek}`,
+];
 const heartbeats = [clockAt(today, "00:05"), clockAt(today)].map(
   (clock) => `heartbeat:${clock.now().toISOString()}`,
 );
@@ -88,7 +105,13 @@ beforeEach(async () => {
   const existing = await database.jobRun.count({
     where: { runKey: { in: [...keys, ...heartbeats] } },
   });
-  if (existing)
+  if (
+    existing ||
+    (await database.weeklySummary.findUnique({
+      where: { weekStart: summaryDate },
+    })) ||
+    (await database.notification.count({ where: summaryNotices }))
+  )
     throw new Error("The recurrence fixture keys are already in use.");
   ownsKeys = true;
   actors = await fixtures.createActors();
@@ -102,10 +125,15 @@ afterEach(async () => {
   await database.holiday.deleteMany({
     where: { nameEn: prefix, nameAr: prefix },
   });
-  if (ownsKeys)
+  if (ownsKeys) {
+    await database.notification.deleteMany({ where: summaryNotices });
+    await database.weeklySummary.deleteMany({
+      where: { weekStart: summaryDate },
+    });
     await database.jobRun.deleteMany({
       where: { runKey: { in: [...keys, ...heartbeats] } },
     });
+  }
   ownsKeys = false;
   await fixtures.cleanup();
 });

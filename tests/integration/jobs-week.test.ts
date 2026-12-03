@@ -29,11 +29,14 @@ const reminderKeys = workingDays.flatMap((date) =>
   morningReminderJobs.map((job) => morningReminderKey(job, date)),
 );
 const rolloverKey = `rollover:${days[4]}`;
+const summaryWeek = calendarDateToStorage(days[0]);
+const summaryKey = `summary:${days[0]}`;
 const recurrenceKeys = days.map((day) => `recur:${day}`);
 const fixedKeys = [
   ...heartbeatKeys,
   ...reminderKeys,
   rolloverKey,
+  summaryKey,
   ...recurrenceKeys,
   scheduleFailureKey,
   heldFailureKey,
@@ -94,13 +97,22 @@ const fixtureSchedule = {
 
 beforeAll(fixtures.connect, 30_000);
 async function claimWeek() {
-  if (await database.jobRun.count({ where: { runKey: { in: fixedKeys } } }))
+  if (
+    (await database.jobRun.count({ where: { runKey: { in: fixedKeys } } })) ||
+    (await database.weeklySummary.findUnique({
+      where: { weekStart: summaryWeek },
+      select: { weekStart: true },
+    }))
+  )
     throw new Error("The simulated week already has scheduler records.");
   ownsWeek = true;
 }
 
 afterEach(async () => {
   if (ownsWeek) {
+    await database.weeklySummary.deleteMany({
+      where: { weekStart: summaryWeek },
+    });
     await database.jobRun.deleteMany({
       where: {
         OR: [
@@ -142,7 +154,7 @@ test("an invalid push setup records one failure without stopping the other jobs"
   ).toEqual({ ok: false });
 });
 
-test("replaying a simulated Bahrain week creates the expected heartbeat, recurrence, digest, reminder and rollover runs once", async () => {
+test("replaying a simulated Bahrain week creates each eligible scheduled run once", async () => {
   await claimWeek();
   const actors = await fixtures.createActors();
   await database.user.updateMany({
@@ -163,6 +175,7 @@ test("replaying a simulated Bahrain week creates the expected heartbeat, recurre
     const simulation = tickClock([`--now=${day}T10:00:00+03:00`]);
     const workingDay = workingDays.includes(day);
     const friday = day === days[5];
+    const summaryDue = day > days[0] && day <= days[4];
     await expect(
       runJobsTick(fixtureSchedule, simulation),
     ).resolves.toMatchObject({
@@ -180,6 +193,13 @@ test("replaying a simulated Bahrain week creates the expected heartbeat, recurre
         notified: workingDay ? 1 : 0,
         failed: 0,
       },
+      weeklySummary: summaryDue
+        ? {
+            runKey: summaryKey,
+            recorded: day === days[1],
+            notified: day === days[1] ? 3 : 0,
+          }
+        : null,
       failures: [],
     });
     await expect(
@@ -194,6 +214,9 @@ test("replaying a simulated Bahrain week creates the expected heartbeat, recurre
         ? morningReminderJobs.map((job) => ({ job, recorded: false }))
         : [],
       digest: { date: day, notified: 0, failed: 0 },
+      weeklySummary: summaryDue
+        ? { runKey: summaryKey, recorded: false, notified: 0 }
+        : null,
       failures: [],
     });
   }
@@ -207,6 +230,7 @@ test("replaying a simulated Bahrain week creates the expected heartbeat, recurre
               ...heartbeatKeys,
               ...reminderKeys,
               rolloverKey,
+              summaryKey,
               ...recurrenceKeys,
             ],
           },
@@ -224,6 +248,7 @@ test("replaying a simulated Bahrain week creates the expected heartbeat, recurre
     ...digestKeys,
     ...reminderKeys,
     rolloverKey,
+    summaryKey,
     ...recurrenceKeys,
   ];
   expect(runs).toHaveLength(expectedKeys.length);

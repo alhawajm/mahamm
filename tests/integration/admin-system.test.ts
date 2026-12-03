@@ -44,6 +44,12 @@ test("shows a bounded status history with no run keys, private diagnostics, or d
       { name: "inbox", ok: true, finishedAt: instant, startedAt: before },
       { name: "review", ok: false, finishedAt: instant, startedAt: instant },
       { name: "recurrence", ok: null, finishedAt: null, startedAt: instant },
+      {
+        name: "weeklySummary",
+        ok: true,
+        finishedAt: instant,
+        startedAt: instant,
+      },
       { name: "pushTest", ok: true, finishedAt: instant, startedAt: instant },
     ].map(({ name, ...run }) => ({
       ...run,
@@ -68,6 +74,7 @@ test("shows a bounded status history with no run keys, private diagnostics, or d
     expect.arrayContaining([
       expect.objectContaining({ job: "inbox", status: "succeeded" }),
       expect.objectContaining({ job: "review", status: "failed" }),
+      expect.objectContaining({ job: "weeklySummary", status: "succeeded" }),
       expect.objectContaining({
         job: "recurrence",
         status: "running",
@@ -79,6 +86,8 @@ test("shows a bounded status history with no run keys, private diagnostics, or d
   expect(JSON.stringify(system)).not.toMatch(
     /private-user-run-key|private diagnostic/u,
   );
+  const legacy = await getAdminSystem(database, actors.admin, false);
+  expect(legacy.runs.some(({ job }) => job === "weeklySummary")).toBe(false);
 });
 
 test("rejects signed-out and demoted actors and ignores malformed deployment metadata", async () => {

@@ -172,6 +172,7 @@ The Repeat label follows the familiar task-level controls in Planner. The existi
 - **Tile details.** A tile opens a list of the tasks behind its number. On-time lists use the deadline saved at completion. The list rechecks permissions when it opens, and the tile gets focus back when it closes.
 - **Chart details.** A person can inspect values with a pointer, touch, or the keyboard. The value appears in a reserved line below the plot. The table view shows every value and preserves the workload threshold label. [WAI hover and focus guidance](https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html) · [Accessible charts checklist](https://analysisfunction.civilservice.gov.uk/policy-store/charts-a-checklist/)
 - **Overview handoff.** Use the bilingual browser snapshots and the visual rules in `04` §10 for S12. The existing Figma file has no Overview frame, and the Starter tool limit blocked further access. Use the screenshot handoff in the build plan without changing the Figma plan.
+- **Weekly summary.** Open the latest report from the Overview header or open a specific week from its notice. The bilingual report starts with the finished workweek and four metrics, then lists attention items, review decisions when a review ran, upcoming events, and project highlights. Use the same metric tiles and progress bars as Overview. The report has one **Open Overview** action and keeps the existing primary navigation.
 
 ## S13 · My stats (personal)
 - **Purpose:** private reflection, not judgement. **Primary action:** none (read).

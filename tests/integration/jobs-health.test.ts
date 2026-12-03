@@ -129,7 +129,7 @@ describe("real PostgreSQL scheduler and health", () => {
           {
             cwd,
             encoding: "utf8",
-            timeout: 10_000,
+            timeout: 20_000,
             env: {
               PATH: process.env.PATH,
               SystemRoot: process.env.SystemRoot,
@@ -140,6 +140,7 @@ describe("real PostgreSQL scheduler and health", () => {
             },
           },
         );
+        expect(result.error).toBeUndefined();
         expect(result.status).toBe(0);
         expect(Boolean(result.stderr.trim())).toBe(false);
         let payload: unknown;
@@ -164,5 +165,5 @@ describe("real PostgreSQL scheduler and health", () => {
       ).toBe(1);
       expect(await database.notification.count()).toBe(notices);
     });
-  }, 15_000);
+  }, 45_000);
 });

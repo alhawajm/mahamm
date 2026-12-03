@@ -22,6 +22,14 @@
   font-size: var(--text-2xl);
 }
 
+.headingActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  min-inline-size: 0;
+}
+
 .updated,
 .notice,
 .meta,
@@ -137,6 +145,36 @@
 
 .health[data-health="OFF_TRACK"] {
   color: var(--color-danger);
+}
+
+.summaryProgress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-basis: 100%;
+  gap: var(--space-1) var(--space-2);
+}
+
+.summaryProgress progress {
+  appearance: none;
+  inline-size: min(100%, 10rem);
+  block-size: var(--space-2);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--chart-track);
+}
+
+.summaryProgress progress::-webkit-progress-bar {
+  background: var(--chart-track);
+}
+
+.summaryProgress progress::-webkit-progress-value {
+  background: var(--chart-done);
+}
+
+.summaryProgress progress::-moz-progress-bar {
+  background: var(--chart-done);
 }
 
 .error {

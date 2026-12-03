@@ -166,6 +166,7 @@ P0-02 uses Prisma **7.10.1**, its matching `@prisma/adapter-pg` and generated `p
 - A second Railway service from the same repo, start command `pnpm jobs:tick`, cron schedule `*/5 * * * *` (UTC). The process runs due jobs and **exits** (Railway skips a run if the previous one is still running).
 - `tick.ts` loads settings + holidays once, computes business "now", runs each job's `isDue(now)` and executes with a `JobRun` row (`runKey` unique) for idempotency.
 - The tick records rule failures with `JobRun.ok = false`. The previous Bahrain calendar day’s failed runs are summarized once per active admin, with counts only. An explicitly configured jobs mailer can deliver the summary. Mahamm shows the summary in the notification tray when email is unavailable (D-90). Admin › System shows the latest heartbeat and up to 49 recent scheduled rule runs. Run keys, diagnostic payloads and per-device attempts stay on the server.
+- Weekly Summary publishes one durable `WeeklySummary` per Bahrain week in the same transaction as its `JobRun` checkpoint and generic tray notices. Current Overview permission and shared-task filters apply before presentation. `GET /api/overview/weekly-summary` is private and uncached. The report remains available when the job history is pruned.
 
 ---
 

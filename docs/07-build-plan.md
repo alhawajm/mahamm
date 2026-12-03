@@ -208,7 +208,7 @@ Automated checks and seeded walkthroughs accompany each milestone. The staff, ma
 
 **P3-03 · Stats** — S13 personal stats; managers see others'. Supportive copy.
 
-**P3-04 · Weekly summary email** — template per `05` §7.2, sent after review or Sunday 12:00; idempotent. Snapshot tests in both languages.
+**P3-04 · Weekly summary** — in-app template per `05` §7.2, published after review or Sunday 12:00 Bahrain. Verify one report and notice per week, current access checks, and rendered report snapshots in both languages.
 
 **P3-05 · Events & templates** — event date, countdown, weeks-before grouping and timeline strip, template apply (J10) with batched inbox notifications, templates editor. *Done when:* e2e J10 in en + ar; template dates snap to previous working day.
 

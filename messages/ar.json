@@ -392,6 +392,7 @@
       "recurrence": "المهام المتكررة",
       "dueSoon": "مواعيد التسليم القريبة",
       "failureSummary": "ملخص العمليات التي تعذّر إكمالها",
+      "weeklySummary": "الملخص الأسبوعي",
       "schedule": "إعداد الجدولة",
       "pushConfiguration": "إعداد إشعارات الجهاز",
       "attachmentCleanup": "تنظيف المرفقات"
@@ -434,6 +435,7 @@
     "due": "التسليم {date}",
     "teamMember": "أحد الزملاء",
     "dailyDigestReady": "ملخّصك اليومي جاهز.",
+    "weeklySummaryReady": "الملخّص الأسبوعي جاهز.",
     "jobFailureSummary": "الأعمال المجدولة في {date}: عدد مرات التعذّر {runs}، وعدد أنواع الأعمال المتأثرة {jobs}. افتح إعدادات الإدارة.",
     "activity": {
       "requestReceived": "طلب جديد من <person></person> بشأن <task></task>.",
@@ -1014,6 +1016,58 @@
       "completionValue": "{label} · المهام المنجزة {count}",
       "workloadValue": "<name>{label}</name> · المهام المستحقة {count}"
     }
+  },
+  "WeeklySummary": {
+    "title": "الملخّص الأسبوعي",
+    "period": "من {from} إلى {through}",
+    "published": "نُشر في {date}",
+    "openOverview": "فتح النظرة العامة",
+    "loading": "جارٍ تحميل الملخّص الأسبوعي",
+    "pending": "يظهر أول ملخّص أسبوعي بعد المراجعة الأسبوعية أو يوم الأحد.",
+    "pendingWeek": "لا يوجد ملخّص متاح لهذا الأسبوع.",
+    "offline": "أعد الاتصال لعرض الملخّص الأسبوعي.",
+    "unavailable": "تعذّر تحميل الملخّص الأسبوعي.",
+    "noAccess": "لا يمكن لهذا الحساب عرض الملخّص الأسبوعي الآن.",
+    "retry": "حاول مجددًا",
+    "metrics": {
+      "done": "أُنجزت",
+      "onTime": "الإنجاز في الموعد (4 أسابيع)",
+      "late": "متأخرة",
+      "blocked": "متوقفة",
+      "noValue": "—",
+      "noRate": "لا مهام منجزة في آخر 4 أسابيع عمل"
+    },
+    "comparison": {
+      "unavailable": "لا تتوفّر مقارنة بعد",
+      "same": "مثل الأسبوع السابق",
+      "up": "أعلى بـ {number} من الأسبوع السابق",
+      "down": "أقل بـ {number} من الأسبوع السابق",
+      "rate": {
+        "up": "ارتفعت {count, plural, one {نقطة مئوية واحدة} two {نقطتين مئويتين} few {{number} نقاط مئوية} other {{number} نقطة مئوية}} عن الأسبوع السابق",
+        "down": "انخفضت {count, plural, one {نقطة مئوية واحدة} two {نقطتين مئويتين} few {{number} نقاط مئوية} other {{number} نقطة مئوية}} عن الأسبوع السابق"
+      }
+    },
+    "sections": {
+      "attention": "مهام وأعمال تحتاج إلى متابعة",
+      "decisions": "قرارات المراجعة",
+      "events": "الفعاليات القادمة",
+      "highlights": "أبرز إنجازات المشاريع"
+    },
+    "empty": {
+      "attention": "لم يكن هناك ما يحتاج إلى متابعة عند نشر الملخّص.",
+      "decisions": "لم تُسجّل قرارات في هذه المراجعة.",
+      "events": "لا توجد فعاليات خلال الأيام الـ30 المقبلة.",
+      "highlights": "لم تُنجز أي مهام ضمن المشاريع خلال هذه الفترة."
+    },
+    "actions": {
+      "NEW_DATE": "تغيّر تاريخ التسليم",
+      "HAND_OVER": "نُقلت المهمة إلى زميل آخر",
+      "DROP": "أُلغيت المهمة",
+      "SPLIT": "قُسّمت إلى مهمة متابعة أصغر",
+      "ADD_HELPER": "أُضيف زميل للمساعدة"
+    },
+    "eventProgress": "الإنجاز {progress}",
+    "completed": "{count, plural, one {أُنجزت مهمة واحدة} two {أُنجزت مهمتان} few {أُنجزت {number} مهام} other {أُنجزت {number} مهمة}}"
   },
   "PersonalStats": {
     "title": "إحصاءاتي",
