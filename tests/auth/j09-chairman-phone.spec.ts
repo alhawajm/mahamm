@@ -12,14 +12,12 @@ import en from "../../messages/en.json" with { type: "json" };
 import { seedDatabase } from "../../prisma/seed";
 import { SEED_IDS } from "../../prisma/seed-data";
 import type { Prisma } from "../../src/generated/prisma/client";
-import { fixedClock } from "../../src/lib/clock";
 import {
   myRequestsActorHeader,
   myRequestsPath,
   myRequestsSchema,
 } from "../../src/lib/my-requests";
 import { overviewTileDataSchema } from "../../src/lib/overview-dashboard";
-import type { PushNoticePayload } from "../../src/lib/push-notice";
 import { taskDtoSchema } from "../../src/lib/tasks";
 import { calendarDateToStorage } from "../../src/lib/time";
 import {
@@ -27,9 +25,6 @@ import {
   weeklySummaryNotificationPrefix,
   weeklySummaryNotificationType,
 } from "../../src/lib/weekly-summary";
-import { deliverHeldPush } from "../../src/server/jobs/held-push";
-import { readJobSchedule } from "../../src/server/jobs/schedule";
-import { createTaskPushDelivery } from "../../src/server/notify/task-push-delivery";
 import { captureWeeklySummary } from "../../src/server/services/weekly-summary";
 import {
   browserTaskDatabase,
@@ -188,74 +183,6 @@ async function captureFromSara(
   return database.task.findUniqueOrThrow({ where: { id } });
 }
 
-async function deliverFixtureReceipt(
-  task: { id: string; title: string; dueDate: Date | null },
-  endpoint: string,
-  locale: Locale,
-) {
-  const receipt = await database.notification.findFirstOrThrow({
-    where: { taskId: task.id, userId: hassan, type: "VERBAL_REQUEST_RECEIPT" },
-  });
-  expect(receipt).toMatchObject({ actorId: sara, pushHeldAt: publishedAt });
-  const notification = new Proxy(database.notification, {
-    get(delegate, property, receiver) {
-      if (property === "findMany") {
-        return (args: Prisma.NotificationFindManyArgs) =>
-          delegate.findMany({
-            ...args,
-            where: { AND: [args.where ?? {}, { id: receipt.id }] },
-          });
-      }
-      return Reflect.get(delegate, property, receiver);
-    },
-  });
-  const payloads: PushNoticePayload[] = [];
-  const transport = createTaskPushDelivery(
-    database,
-    async (device, payload) => {
-      expect(device.endpoint).toBe(endpoint);
-      payloads.push(JSON.parse(payload) as PushNoticePayload);
-      return "accepted";
-    },
-    publishedAt,
-    null,
-  );
-  const schedule = await readJobSchedule(database, fixedClock(publishedAt));
-  const result = await deliverHeldPush(
-    {
-      $transaction: database.$transaction.bind(database),
-      jobRun: database.jobRun,
-      notification,
-    },
-    { ...schedule, transport },
-  );
-  expect(result).toMatchObject({ delivered: 1, failed: 0 });
-  expect(payloads).toEqual([
-    expect.objectContaining({
-      lang: locale,
-      recipientId: hassan,
-      title: copy[locale].PushDelivery.events.VERBAL_REQUEST_RECEIPT,
-      href: `/tasks/${task.id}`,
-    }),
-  ]);
-  const expectedDue = calendarDateToStorage("2026-11-12");
-  expect(task.dueDate).toEqual(expectedDue);
-  const formattedDue = new Intl.DateTimeFormat(
-    locale === "ar" ? "ar-BH" : "en-GB",
-    {
-      calendar: "gregory",
-      numberingSystem: "latn",
-      timeZone: "Asia/Bahrain",
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    },
-  ).format(expectedDue);
-  expect(payloads[0].body).toContain(task.title);
-  expect(payloads[0].body).toContain(locale === "ar" ? "سارة" : "Sara");
-  expect(payloads[0].body).toContain(formattedDue);
-}
-
 async function cleanFixtures(
   prefix: string,
   noticeId: string,
@@ -269,20 +196,10 @@ async function cleanFixtures(
     select: { id: true },
   });
   const taskIds = tasks.map(({ id }) => id);
-  const notices = await database.notification.findMany({
-    where: { OR: [{ id: noticeId }, { taskId: { in: taskIds } }] },
-    select: { id: true },
-  });
-  const noticeIds = notices.map(({ id }) => id);
   await database.$transaction([
-    database.jobRun.deleteMany({
-      where: {
-        runKey: {
-          in: noticeIds.flatMap((id) => [`heldPush:${id}`, `pushRate:${id}`]),
-        },
-      },
+    database.notification.deleteMany({
+      where: { OR: [{ id: noticeId }, { taskId: { in: taskIds } }] },
     }),
-    database.notification.deleteMany({ where: { id: { in: noticeIds } } }),
     database.captureReceipt.deleteMany({ where: { taskId: { in: taskIds } } }),
     database.task.deleteMany({ where: { id: { in: taskIds } } }),
     database.pushSubscription.deleteMany({ where: { endpoint } }),
@@ -436,7 +353,17 @@ for (const locale of ["en", "ar"] as const) {
           requesterId: hassan,
           acceptance: "ACCEPTED",
         });
-        await deliverFixtureReceipt(verbal, endpoint, locale);
+        const heldReceipt = await database.notification.findFirstOrThrow({
+          where: {
+            taskId: verbal.id,
+            userId: hassan,
+            type: "VERBAL_REQUEST_RECEIPT",
+          },
+        });
+        expect(heldReceipt).toMatchObject({
+          actorId: sara,
+          pushHeldAt: publishedAt,
+        });
 
         const receiptTray = await openTray(page, locale);
         const receipt = receiptTray

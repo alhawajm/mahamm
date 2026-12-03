@@ -1,6 +1,6 @@
 import { createTranslator } from "next-intl";
-import ar from "../../../messages/ar.json" with { type: "json" };
-import en from "../../../messages/en.json" with { type: "json" };
+import ar from "../../../messages/ar.json";
+import en from "../../../messages/en.json";
 import type { Prisma, Task } from "../../generated/prisma/client";
 import { fixedClock } from "../../lib/clock";
 import { eventRequestBatchHref } from "../../lib/notification-summary";

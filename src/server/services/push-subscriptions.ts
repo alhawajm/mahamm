@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import ar from "../../../messages/ar.json" with { type: "json" };
-import en from "../../../messages/en.json" with { type: "json" };
+import ar from "../../../messages/ar.json";
+import en from "../../../messages/en.json";
 import type { Prisma } from "../../generated/prisma/client";
 import type { Clock } from "../../lib/clock";
 import {
