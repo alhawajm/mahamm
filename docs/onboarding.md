@@ -47,7 +47,7 @@ Share the [English quick start](tech-pilot-tutorial.md#staff-quick-start-in-engl
 
 ## Native Arabic review
 
-Raedat sign-off is pending. Review the Arabic script while following it in the Arabic app. Start with sign-in, then check the capture, Inbox, Home, Calendar, and task detail labels. Check the weekly review wording with the person who will lead that meeting. Record each correction with the screen, current wording, and proposed wording.
+Raedat will review the wording after v1 development. Review the Arabic script while following it in the Arabic app. Start with sign-in, then check the capture, Inbox, Home, Calendar, and task detail labels. Check the weekly review wording with the person who will lead that meeting. Record each correction with the screen, current wording, and proposed wording.
 
 The copy audit found a few places to check for consistency.
 

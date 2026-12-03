@@ -193,16 +193,18 @@ The [foundation review pack](phase-0-review.md) provides one simple preview, eig
 
 **P2-11 · Admin: holidays, thresholds, system** — S15 admin pages; System page with versions, job runs, test buttons. *Done when:* changing a threshold changes job behavior in tests.
 
-**P2-12 · Marketing readiness** — native Arabic copy review complete; [20-minute onboarding session script](onboarding.md).
-- **Phase 2 gate:** marketing + tech use it **3 weeks**; first three Sunday reviews held in ≤ 15 minutes; feedback logged and top issues fixed.
+**P2-12 · Marketing readiness** — [20-minute onboarding session script](onboarding.md). The native Arabic copy review is deferred until all v1 development is finished (D-108).
+- **Rollout review after development (D-108).** Review marketing and tech feedback as it comes in. Track the first three Sunday reviews against the 15-minute target and revisit adoption after three weeks of use. Use seeded walkthroughs to find issues during development.
 
 ---
 
 ## Phase 3 · Management view → **Chairman & BD join (everyone)**
 
+Automated checks and seeded walkthroughs accompany each milestone. The staff, management and Chairman reviews below take place together after v1 development (D-108).
+
 **P3-01 · Metrics** — pure formulas (`05` §9) + queries; seeded 12-week history; tests for every metric including private/pending exclusions.
 
-**P3-02 · Overview** (needs D-04) — S12 tiles, Needs attention, charts (with table view), project health, workload with soft-limit line, upcoming events; dashboard rules `04` §10; chart rules `04` §2.4. *Done when:* the **5-second test** with Mohamed and one manager (can they say "are we OK?" in 5 s?) recorded in the PR; axe clean; snapshots.
+**P3-02 · Overview** (needs D-04) — S12 tiles, Needs attention, charts (with table view), project health, workload with soft-limit line, upcoming events; dashboard rules `04` §10; chart rules `04` §2.4. *Development checks:* axe clean; snapshots. *Post-development review:* record whether Mohamed and one manager can answer "Are we OK?" within five seconds.
 
 **P3-03 · Stats** — S13 personal stats; managers see others'. Supportive copy.
 
@@ -210,12 +212,12 @@ The [foundation review pack](phase-0-review.md) provides one simple preview, eig
 
 **P3-05 · Events & templates** — event date, countdown, weeks-before grouping and timeline strip, template apply (J10) with batched inbox notifications, templates editor. *Done when:* e2e J10 in en + ar; template dates snap to previous working day.
 
-**P3-06 · Executive experience** — J9 on phone; "My requests"; tile → filtered list. *Done when:* e2e J9; the Chairman tries it in a 10-minute session and his feedback is logged.
+**P3-06 · Executive experience** — J9 on phone; "My requests"; tile → filtered list. *Development check:* e2e J9. *Post-development review:* record the Chairman’s feedback after a 10-minute phone trial.
 
 **P3-07 · Microsoft profile photos** — cached small avatars; fallback initials.
 
 **P3-08 · Company rollout** — full e2e J1–J10, performance and accessibility audit, restore drill repeated, `docs/admin-handbook.md`.
-- **Phase 3 gate:** whole company on it for 4 weeks; success measures in `01` §7 reviewed.
+- **After rollout:** review the success measures in `01` §7 after four weeks of company use.
 
 ---
 

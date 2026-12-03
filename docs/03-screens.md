@@ -214,4 +214,4 @@ The Repeat label follows the familiar task-level controls in Planner. The existi
 - Short, warm, direct. Address the person by first name in greetings only.
 - Never blame. "2 days late" not "You failed to…". "Still on this?" not "Inactive task".
 - Celebrate quietly: "All done for today. Nice work." / «أنجزت كل مهام اليوم. عمل رائع.»
-- All copy lives in `messages/en.json` and `messages/ar.json`. Arabic copy is written natively (by the team), not machine-translated; Codex drafts it, a native speaker reviews it before each phase ships.
+- All copy lives in `messages/en.json` and `messages/ar.json`. Codex drafts the Arabic copy and checks it in the Arabic app. The Raedat team’s native Arabic review takes place after v1 development (D-108).
