@@ -316,6 +316,7 @@ export async function getTeamPerson(
       now: now.toISOString(),
       today,
       person,
+      canReadStats: can(current, "stats.read", { userId: person.id }),
       ...teamWork(tasks, now, today, since),
     };
   });

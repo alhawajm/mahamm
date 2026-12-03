@@ -1,7 +1,5 @@
-import { RoutePlaceholder } from "../../../components/shell/route-placeholder";
-import { requireCompletedEntry } from "../../../server/entry-context";
+import { renderPersonalStats } from "./stats-entry";
 
-export default async function StatsPage() {
-  await requireCompletedEntry();
-  return <RoutePlaceholder page="stats" />;
+export default function StatsPage() {
+  return renderPersonalStats();
 }

@@ -148,6 +148,7 @@ describe("Team read-only HTTP boundaries", () => {
     mocks.person.mockReset().mockResolvedValue({
       ...base,
       person,
+      canReadStats: false,
       inProgress: [],
       todayTasks: [],
       weekTasks: [],
@@ -168,7 +169,9 @@ describe("Team read-only HTTP boundaries", () => {
       person.id,
       systemClock,
     );
-    expect(await profile.json()).not.toHaveProperty("counts");
+    const profileData = await profile.json();
+    expect(profileData).not.toHaveProperty("counts");
+    expect(profileData).toMatchObject({ canReadStats: false });
   });
 
   test("requires auth, rejects private caller selectors, and maps missing profiles to opaque 404", async () => {
@@ -193,6 +196,7 @@ describe("Team read-only HTTP boundaries", () => {
     const clean = {
       ...base,
       person,
+      canReadStats: false,
       inProgress: [],
       todayTasks: [],
       weekTasks: [],

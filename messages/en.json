@@ -1015,6 +1015,32 @@
       "workloadValue": "<name>{label}</name> · {count} due"
     }
   },
+  "PersonalStats": {
+    "title": "My stats",
+    "heading": "Personal stats",
+    "personTitle": "<person>{name}</person>’s stats",
+    "openPersonStats": "View stats",
+    "backToPerson": "Back to teammate",
+    "updated": "Updated {time}",
+    "loading": "Loading personal stats",
+    "offline": "Reconnect to see these stats.",
+    "unavailable": "Couldn’t load these stats.",
+    "noAccess": "This account can’t view these stats right now.",
+    "retry": "Try again",
+    "tiles": {
+      "done": "Done this week",
+      "onTime": "On-time rate",
+      "duration": "Start to finish",
+      "rollovers": "Moves to a later week"
+    },
+    "finishedThisMonth": "{count} finished this month",
+    "fourWeeks": "Last 4 complete work weeks",
+    "workingDays": "Average working days · last 30 days",
+    "repeatedRollovers": "{count, plural, =0 {This month · none moved twice} one {This month · {number} task moved more than once} other {This month · {number} tasks moved more than once}}",
+    "noValue": "—",
+    "noOnTime": "No completions in the last 4 work weeks",
+    "noDuration": "No recorded start and finish in 30 days"
+  },
   "TaskCalendar": {
     "title": "Calendar",
     "description": "Your tasks by due date.",

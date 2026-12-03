@@ -45,6 +45,7 @@ export const teamPersonDtoSchema = z
   .object({
     ...readContext,
     person,
+    canReadStats: z.boolean().default(false),
     inProgress: z.array(nowTask),
     todayTasks: z.array(task),
     weekTasks: z.array(task),
