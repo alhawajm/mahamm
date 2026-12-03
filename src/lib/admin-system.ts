@@ -8,6 +8,7 @@ export const scheduledSystemJobs = [
   "stale",
   "digest",
   "rollover",
+  "weeklySummary",
   "recurrence",
   "dueSoon",
   "failureSummary",

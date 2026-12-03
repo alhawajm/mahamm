@@ -153,25 +153,11 @@ export async function requireOverviewActor(
   return current;
 }
 
-export async function readOverviewMetricsSnapshot(
+export async function readOverviewMetricContext(
   transaction: Prisma.TransactionClient,
-  actor: MetricsActor,
-  now: Date,
+  today: string,
 ) {
-  const { today, historyStartAt } = completionPeriods(now);
-  const current = await requireOverviewActor(transaction, actor);
-
-  const [projects, people, reminders, rules] = await Promise.all([
-    transaction.project.findMany({
-      where: { status: "ACTIVE", createdAt: { lte: now } },
-      select: { id: true, name: true, type: true, eventDate: true },
-      orderBy: [{ name: "asc" }, { id: "asc" }],
-    }),
-    transaction.user.findMany({
-      where: { active: true },
-      select: { id: true, nameEn: true, nameAr: true },
-      orderBy: [{ nameEn: "asc" }, { id: "asc" }],
-    }),
+  const [reminders, rules] = await Promise.all([
     readReminderContext(transaction, today),
     transaction.setting.findMany({
       where: {
@@ -182,19 +168,44 @@ export async function readOverviewMetricsSnapshot(
       select: { key: true, value: true },
     }),
   ]);
-
   const settings = new Map(rules.map(({ key, value }) => [key, value]));
-  const thresholds = {
-    overdueEscalation: reminders.thresholds.overdueEscalation,
-    staleOwner: reminders.thresholds.staleOwner,
-    rolloverDecision:
-      decisionThresholdSchema.safeParse(
-        settings.get(adminThresholdSettingKeys.rollover),
-      ).data ?? adminThresholdDefaults.rollover,
-    workloadLimit:
-      decisionThresholdSchema.safeParse(settings.get("workload.softLimit"))
-        .data ?? 6,
+  return {
+    holidays: reminders.holidays,
+    thresholds: {
+      overdueEscalation: reminders.thresholds.overdueEscalation,
+      staleOwner: reminders.thresholds.staleOwner,
+      rolloverDecision:
+        decisionThresholdSchema.safeParse(
+          settings.get(adminThresholdSettingKeys.rollover),
+        ).data ?? adminThresholdDefaults.rollover,
+      workloadLimit:
+        decisionThresholdSchema.safeParse(settings.get("workload.softLimit"))
+          .data ?? 6,
+    },
   };
+}
+
+export async function readOverviewMetricsSnapshot(
+  transaction: Prisma.TransactionClient,
+  actor: MetricsActor,
+  now: Date,
+) {
+  const { today, historyStartAt } = completionPeriods(now);
+  const current = await requireOverviewActor(transaction, actor);
+
+  const [projects, people, { holidays, thresholds }] = await Promise.all([
+    transaction.project.findMany({
+      where: { status: "ACTIVE", createdAt: { lte: now } },
+      select: { id: true, name: true, type: true, eventDate: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+    }),
+    transaction.user.findMany({
+      where: { active: true },
+      select: { id: true, nameEn: true, nameAr: true },
+      orderBy: [{ nameEn: "asc" }, { id: "asc" }],
+    }),
+    readOverviewMetricContext(transaction, today),
+  ]);
   const tasks = await transaction.task.findMany({
     where: {
       AND: [
@@ -229,11 +240,11 @@ export async function readOverviewMetricsSnapshot(
     historyStartAt,
     now,
   );
-  const completion = completionMetrics(completions, now, reminders.holidays);
+  const completion = completionMetrics(completions, now, holidays);
   const visibleCounts = new Map<string, number>();
   const sharedCounts = new Map<string, number>();
   const open = tasks.flatMap((task) => {
-    const metric = openTaskMetrics(task, now, reminders.holidays, thresholds);
+    const metric = openTaskMetrics(task, now, holidays, thresholds);
     if (!metric) return [];
     if (metric.workload) {
       visibleCounts.set(
@@ -250,7 +261,7 @@ export async function readOverviewMetricsSnapshot(
   });
   const projectContext = {
     now,
-    holidays: reminders.holidays,
+    holidays,
     escalateAfterWD: thresholds.overdueEscalation,
   };
   const projectResults = measureProjects(projects, tasks, projectContext).sort(

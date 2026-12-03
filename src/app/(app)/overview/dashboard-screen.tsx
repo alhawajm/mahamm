@@ -21,6 +21,7 @@ import type {
   OverviewTile,
 } from "../../../lib/overview-dashboard";
 import { BUSINESS_TZ, calendarDateToStorage } from "../../../lib/time";
+import { weeklySummaryPath } from "../../../lib/weekly-summary";
 import { OverviewAttentionSection } from "./attention-screen";
 import { useOverviewDashboard, useOverviewTile } from "./dashboard-data";
 import styles from "./dashboard-screen.module.css";
@@ -325,6 +326,7 @@ export function OverviewDashboardScreen({ actorId }: { actorId: string }) {
   const locale = useLocale();
   const t = useTranslations("OverviewDashboard");
   const shell = useTranslations("Shell");
+  const summary = useTranslations("WeeklySummary");
   const { online } = useCaptureControls();
   const query = useOverviewDashboard(actorId, online);
   const [tile, setTile] = useState<OverviewTile | null>(null);
@@ -342,11 +344,20 @@ export function OverviewDashboardScreen({ actorId }: { actorId: string }) {
           {shell("overview")}
         </h1>
         {snapshot && (
-          <time className={styles.updated} dateTime={snapshot.updatedAt}>
-            {t("updated", {
-              time: businessInstant(snapshot.updatedAt, locale, true),
-            })}
-          </time>
+          <div className={styles.headingActions}>
+            <time className={styles.updated} dateTime={snapshot.updatedAt}>
+              {t("updated", {
+                time: businessInstant(snapshot.updatedAt, locale, true),
+              })}
+            </time>
+            <Link
+              className={styles.workLink}
+              href={weeklySummaryPath}
+              prefetch={false}
+            >
+              {summary("title")}
+            </Link>
+          </div>
         )}
       </header>
       {!online && (

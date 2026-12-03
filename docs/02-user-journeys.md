@@ -181,7 +181,7 @@ Screen sequence (one per section, big type, arrow keys or swipe to advance):
 4. **Coming up** — events in the next 30 days with a progress bar; tasks due this week per person.
 5. **Load check** — the total number of open shared tasks due this week. In the workspace, each person can see their own count and management can see the team's named counts. Use this to talk about who could use a hand.
 
-Management can finish the review. Mahamm saves the date for everyone and keeps the review available all week. The weekly summary email follows in P3-04.
+Management can finish the review. Mahamm saves the date for everyone and keeps the review available all week. The weekly summary appears in Team Overview and sends a notice in Mahamm.
 
 ---
 
@@ -191,7 +191,7 @@ Management can finish the review. Mahamm saves the date for everyone and keeps t
 
 | # | Step | Screen | Notes |
 |---|---|---|---|
-| 1 | Sunday: receives **Weekly Summary** email | Email | Plain sentences + 4 numbers: done, late, blocked, upcoming events. Links open the app. |
+| 1 | Opens **Weekly summary** after its Sunday notice | Mahamm notification tray | A short report shows work finished, on-time rate, late and blocked work, decisions, and upcoming events. |
 | 2 | Taps **Open overview** | Overview (mobile) | Four large tiles, then "Needs attention" list (max 5 items) with plain-language reasons. |
 | 3 | Asks for something in person; the person logs it with him as requester (J2 step 3) | — | He gets a receipt push: "Sara accepted: Sponsor list · Thu". |
 | 4 | Any time: opens **"My requests"** to see everything he asked for and its state | My Day › Waiting on others | One list, sorted by due date. |

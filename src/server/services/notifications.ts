@@ -7,6 +7,7 @@ import {
   dailyDigestNotificationKeyPrefix,
   failureSummaryDataSchema,
   failureSummaryNotificationKeyPrefix,
+  weeklySummaryNotificationDataSchema,
   type MarkNotificationsRead,
   type NotificationCursor,
   type NotificationFeed,
@@ -15,6 +16,11 @@ import {
 } from "../../lib/notifications";
 import { taskDateSchema } from "../../lib/tasks";
 import { todayInBusinessTz } from "../../lib/time";
+import {
+  weeklySummaryHref,
+  weeklySummaryNotificationPrefix,
+  weeklySummaryNotificationType,
+} from "../../lib/weekly-summary";
 import { can, visibleTasksWhere, type Actor } from "../auth/permissions";
 import {
   scheduledTaskNotificationTypes,
@@ -45,12 +51,18 @@ const selection = {
   },
 } satisfies Prisma.NotificationSelect;
 type Row = Prisma.NotificationGetPayload<{ select: typeof selection }>;
-type NotificationVisibility = { reminderVersion?: 0 | 1 | 2 };
+type NotificationVisibility = {
+  reminderVersion?: 0 | 1 | 2;
+  includeWeeklySummary?: boolean;
+};
 
 /** The badge, feed, and read mutations use the same current authorization. */
 export function visibleNotifications(
   actor: Actor,
-  { reminderVersion = 2 }: NotificationVisibility = {},
+  {
+    reminderVersion = 2,
+    includeWeeklySummary = false,
+  }: NotificationVisibility = {},
 ): Prisma.NotificationWhereInput {
   const hiddenTypes =
     reminderVersion === 0
@@ -62,6 +74,20 @@ export function visibleNotifications(
     userId: actor.id,
     ...(hiddenTypes.length ? { type: { notIn: hiddenTypes } } : {}),
     OR: [
+      ...(includeWeeklySummary && can(actor, "overview.read")
+        ? [
+            {
+              type: weeklySummaryNotificationType,
+              dedupeKey: { startsWith: weeklySummaryNotificationPrefix },
+              taskId: null,
+              projectId: null,
+              actorId: null,
+              emailedAt: null,
+              pushHeldAt: null,
+              pushedAt: null,
+            },
+          ]
+        : []),
       ...(can(actor, "admin.manage")
         ? [
             {
@@ -212,6 +238,17 @@ function notificationDto(
           ...metadata.data,
           kind: "jobFailureSummary",
           href: "/settings/admin",
+        }
+      : null;
+  }
+  if (row.type === weeklySummaryNotificationType) {
+    const metadata = weeklySummaryNotificationDataSchema.safeParse(row.data);
+    return metadata.success
+      ? {
+          ...details,
+          ...metadata.data,
+          kind: "weeklySummary",
+          href: weeklySummaryHref(metadata.data.weekStart),
         }
       : null;
   }

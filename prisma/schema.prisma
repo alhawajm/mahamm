@@ -387,6 +387,12 @@ model WeeklyReview {
   facilitator   User      @relation(fields: [facilitatorId], references: [id], onDelete: Restrict)
 }
 
+model WeeklySummary {
+  weekStart   DateTime @id @db.Date
+  publishedAt DateTime @db.Timestamptz(3)
+  snapshot    Json
+}
+
 model JobRun {
   id         String    @id @default(cuid())
   job        String

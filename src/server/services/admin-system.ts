@@ -26,6 +26,7 @@ const newestFirst = [
 export function getAdminSystem(
   database: TaskDatabase,
   actor: Actor | null,
+  includeWeeklySummary = true,
 ): Promise<AdminSystem> {
   return adminTransaction(database, actor, async (transaction) => {
     const heartbeat = await transaction.jobRun.findFirst({
@@ -34,7 +35,13 @@ export function getAdminSystem(
       select: runFields,
     });
     const recent = await transaction.jobRun.findMany({
-      where: { job: { in: [...scheduledSystemJobs] } },
+      where: {
+        job: {
+          in: scheduledSystemJobs.filter(
+            (job) => includeWeeklySummary || job !== "weeklySummary",
+          ),
+        },
+      },
       orderBy: newestFirst,
       take: 49,
       select: runFields,

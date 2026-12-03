@@ -62,6 +62,8 @@ pnpm jobs:tick
 
 The process inserts one successful heartbeat `JobRun` per five-minute UTC bucket and exits. Its JSON result contains `job`, `runKey`, `recorded` and aggregate outcomes for the scheduled work. A retry in the same bucket returns `recorded:false` and leaves the original heartbeat timestamps intact. Digest failures are recorded and can retry. Prior-day failures appear once per active admin, using the Bahrain calendar day.
 
+Weekly Summary uses `summary:{weekStart}`. A successful publication creates the report and its in-app notices together. Check **Settings › Admin › System** for the scheduled run and **Team Overview › Weekly summary** for the report. The job needs no Outlook sender.
+
 For a controlled **local/test** simulation, select the isolated test database privately, then run:
 
 ```bash

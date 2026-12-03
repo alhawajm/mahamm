@@ -10,6 +10,7 @@ import { Sheet } from "../../components/ui/overlays";
 import shellStyles from "../../components/shell/shell-navigation.module.css";
 import { dailyDigestToggleId } from "../../lib/digest";
 import { dailyDigestNotificationHref } from "../../lib/notification-summary";
+import { weeklySummaryPath } from "../../lib/weekly-summary";
 import { useCaptureControls } from "../capture/provider";
 import { useMarkNotificationsRead, useUnreadNotifications } from "./data";
 import {
@@ -66,7 +67,8 @@ export function Notifications({ actorId }: { actorId: string }) {
           destination.current = null;
           if (!href) return;
           const current = window.location.pathname + window.location.search;
-          if (href === current) return;
+          const weeklySummary = href.startsWith(`${weeklySummaryPath}?week=`);
+          if (href === current && !weeklySummary) return;
           // Let the destination focus its content after the dialog releases focus.
           event.preventDefault();
           queueMicrotask(() => {
@@ -75,7 +77,11 @@ export function Notifications({ actorId }: { actorId: string }) {
               document.getElementById(dailyDigestToggleId)?.focus();
               return;
             }
-            router.push(href, { scroll: digest });
+            if (href === current) {
+              document.getElementById("weekly-summary-title")?.focus();
+              return;
+            }
+            router.push(href, { scroll: digest || weeklySummary });
           });
         }}
         trigger={

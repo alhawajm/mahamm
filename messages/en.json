@@ -392,6 +392,7 @@
       "recurrence": "Repeating tasks",
       "dueSoon": "Upcoming deadlines",
       "failureSummary": "Scheduler failure summary",
+      "weeklySummary": "Weekly summary",
       "schedule": "Scheduler setup",
       "pushConfiguration": "Device notification setup",
       "attachmentCleanup": "Attachment cleanup"
@@ -434,6 +435,7 @@
     "due": "Due {date}",
     "teamMember": "A teammate",
     "dailyDigestReady": "Your daily digest is ready.",
+    "weeklySummaryReady": "The weekly summary is ready.",
     "jobFailureSummary": "Scheduled work on {date}: {runs} failed runs across {jobs} jobs. Open admin settings.",
     "activity": {
       "requestReceived": "<person></person> sent you a request for <task></task>.",
@@ -1014,6 +1016,58 @@
       "completionValue": "{label} · {count} completed",
       "workloadValue": "<name>{label}</name> · {count} due"
     }
+  },
+  "WeeklySummary": {
+    "title": "Weekly summary",
+    "period": "{from} to {through}",
+    "published": "Published {date}",
+    "openOverview": "Open overview",
+    "loading": "Loading the weekly summary",
+    "pending": "The first weekly summary appears after Weekly Review or on Sunday.",
+    "pendingWeek": "There’s no summary available for this week.",
+    "offline": "Reconnect to see the weekly summary.",
+    "unavailable": "Couldn’t load the weekly summary.",
+    "noAccess": "This account can’t view the weekly summary right now.",
+    "retry": "Try again",
+    "metrics": {
+      "done": "Done",
+      "onTime": "On-time rate (4 weeks)",
+      "late": "Late",
+      "blocked": "Blocked",
+      "noValue": "—",
+      "noRate": "No completions in the last 4 work weeks"
+    },
+    "comparison": {
+      "unavailable": "No comparison yet",
+      "same": "Same as the previous week",
+      "up": "Up {number} from the previous week",
+      "down": "Down {number} from the previous week",
+      "rate": {
+        "up": "Up {count, plural, one {{number} percentage point} other {{number} percentage points}} from the previous week",
+        "down": "Down {count, plural, one {{number} percentage point} other {{number} percentage points}} from the previous week"
+      }
+    },
+    "sections": {
+      "attention": "Needs attention",
+      "decisions": "Decisions made in review",
+      "events": "Upcoming events",
+      "highlights": "Project highlights"
+    },
+    "empty": {
+      "attention": "Nothing needed attention when this summary was published.",
+      "decisions": "No decisions were recorded in this review.",
+      "events": "No events in the next 30 days.",
+      "highlights": "No project tasks were completed in this period."
+    },
+    "actions": {
+      "NEW_DATE": "Due date changed",
+      "HAND_OVER": "Handed over",
+      "DROP": "Dropped",
+      "SPLIT": "Split into a smaller follow-up",
+      "ADD_HELPER": "Helper added"
+    },
+    "eventProgress": "{progress} complete",
+    "completed": "{count, plural, one {{number} task completed} other {{number} tasks completed}}"
   },
   "PersonalStats": {
     "title": "My stats",

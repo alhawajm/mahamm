@@ -208,6 +208,7 @@ model TemplateItem { id String @id @default(cuid()); templateId String; title St
 // offsetDays is relative to the event date: -56 = 8 weeks before. Due date is snapped to the previous working day if it lands on a weekend/holiday.
 
 model WeeklyReview { id String @id @default(cuid()); weekStart DateTime @unique @db.Date; facilitatorId String; startedAt DateTime @default(now()); completedAt DateTime? }
+model WeeklySummary { weekStart DateTime @id @db.Date; publishedAt DateTime @db.Timestamptz(3); snapshot Json }
 
 model JobRun { id String @id @default(cuid()); job String; runKey String @unique; startedAt DateTime @default(now()); finishedAt DateTime?; ok Boolean?; details Json? }
 
@@ -507,14 +508,18 @@ The morning check measures the current period of accepted In Progress work from 
 
 Still on it refreshes the task's activity date and records the owner’s action. Done follows the normal completion rules. A valid token can be used once while the active owner and the recorded work period still match. A Blocked action opens the task's reason form. When the browser limits notification actions, the notification itself opens Task Detail, where the owner can enter a reason.
 
-### 7.2 Weekly summary email (template-generated, no AI)
-Subject: "Week of 25 Oct · 31 done · 4 late · 1 blocked"
+### 7.2 Weekly summary (template-generated, inside Mahamm)
+Open from Team Overview or the weekly notice. Show the completed Bahrain workweek in the heading.
 1. Four numbers: done, on-time rate, late now, blocked now (with ▲/▼ vs previous week, in words).
 2. **Needs attention** (max 7): same rules as the Overview list (§9 *Needs attention*).
 3. **Decisions made in review** (if a review ran).
 4. **Upcoming events (30 days)**: name, date, progress %, health.
 5. **Highlights**: count of tasks done per project (top 5).
 Link: "Open overview".
+
+Count completions from the preceding Sunday through Thursday, with on-time rate over the last four completed workweeks. Compare done with the preceding workweek and on-time rate with the preceding four-week window in percentage points. Compare late and blocked work with the preceding published summary when available.
+
+The published record keeps references and numeric inputs from shared, accepted work without copying task text. Recheck active management permissions and shared, accepted task access on every read, including all metric and comparison contributors. Reuse Overview's attention priorities and event health rules. The notice carries the week only.
 
 ---
 
@@ -532,7 +537,7 @@ One entry point: `pnpm jobs:tick` (Railway cron `*/5 * * * *`). Each job checks 
 | `review` | 07:00 working days | `reviewwait:{date}` | Check review waits. The single digest reminder leads to the current wait on the review row. |
 | `dueSoon` | each tick | `duesoon:{taskId}:{dueDate}` | 1-hour warnings |
 | `rollover` | Friday 00:05 (after the work week ends) | `rollover:{thursdayDate}` | For each ACCEPTED open task with `dueDate ≤ that Thursday`: `rolloverCount += 1`, Activity `ROLLED_OVER` |
-| `weeklySummary` | after review completed, or Sunday 12:00 | `summary:{weekStart}` | Sends summary email |
+| `weeklySummary` | after review completed, or Sunday 12:00 Bahrain by default | `summary:{weekStart}` | Publishes the report and one in-app notice per eligible recipient in the same transaction |
 | `recurrence` (Phase 2) | 00:10 daily | `recur:{date}` | Creates due recurring tasks |
 | `cleanup` | 03:00 daily | `cleanup:{date}` | Expire dead push subscriptions (410 Gone), prune old JobRuns (90 days) |
 

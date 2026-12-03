@@ -22,6 +22,11 @@ import {
   weeklyRolloverJob,
   weeklyRolloverWindow,
 } from "./weekly-rollover";
+import {
+  runWeeklySummary,
+  weeklySummaryJob,
+  weeklySummaryWindow,
+} from "./weekly-summary";
 
 export type JobsDatabase = Pick<Prisma.TransactionClient, "jobRun">;
 export interface TickResult {
@@ -136,6 +141,12 @@ export async function runJobsTick(
   }
   const digest =
     day && (await run("digest", () => runDailyDigest(database, snapshot, day)));
+  const summaryWindow = weeklySummaryWindow(now);
+  const weeklySummary = await run(
+    weeklySummaryJob,
+    () => runWeeklySummary(database, summaryWindow),
+    summaryWindow.runKey,
+  );
   if (day && push) await run(dueSoonJob, () => queueDueSoon(database, day));
   const heldPush =
     day &&
@@ -166,6 +177,7 @@ export async function runJobsTick(
     recurrence,
     reminders,
     digest,
+    weeklySummary,
     heldPush,
     ...(attachmentStorage && { attachmentCleanup }),
     failureSummary,

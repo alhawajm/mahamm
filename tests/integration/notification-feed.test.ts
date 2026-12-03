@@ -14,6 +14,11 @@ import {
   notificationFeedSchema,
 } from "../../src/lib/notifications";
 import {
+  weeklySummaryHref,
+  weeklySummaryNotificationPrefix,
+  weeklySummaryNotificationType,
+} from "../../src/lib/weekly-summary";
+import {
   getNotifications,
   getUnreadNotifications,
   markNotificationsRead,
@@ -132,6 +137,111 @@ test("shows only the recipient's in-app digests and supports individual and bulk
       },
     }),
   ).toBe(6);
+});
+
+test("keeps weekly summaries out of old clients and applies the recipient's current role", async () => {
+  const weekStart = "2026-10-25";
+  const summary = (
+    key: string,
+    options: Partial<Prisma.NotificationUncheckedCreateInput> = {},
+  ) =>
+    notice(null, {
+      userId: actors.manager.id,
+      actorId: null,
+      type: weeklySummaryNotificationType,
+      dedupeKey: `${weeklySummaryNotificationPrefix}${prefix}:${key}`,
+      data: { weekStart },
+      ...options,
+    });
+  const digest = await notice(null, {
+    userId: actors.manager.id,
+    actorId: null,
+    type: "DAILY_DIGEST",
+    dedupeKey: `${dailyDigestNotificationKeyPrefix}${prefix}:legacy-view`,
+  });
+  const [own, foreign, member, legacyKey, emailed] = await Promise.all([
+    summary("own"),
+    summary("other-manager", { userId: actors.executive.id }),
+    summary("member", { userId: actors.outsider.id }),
+    summary("legacy-key", { dedupeKey: `summary:${prefix}:legacy` }),
+    summary("email", { emailedAt: instant }),
+  ]);
+
+  const manager = actors.manager;
+  const current = { includeWeeklySummary: true, reminderVersion: 2 } as const;
+  const previous = { reminderVersion: 2 } as const;
+  const badge = (options: typeof current | typeof previous) =>
+    getUnreadNotifications(database, manager, options);
+  const feed = async (options: typeof current | typeof previous) =>
+    notificationFeedSchema.parse(
+      await getNotifications(database, manager, clock, undefined, options),
+    );
+  const oldFeed = await feed(previous);
+  expect(oldFeed.groups.today.map(({ id }) => id)).toEqual([digest.id]);
+  expect(oldFeed.unreadCount).toBe(1);
+  await expect(badge(previous)).resolves.toEqual({ unreadCount: 1 });
+  await expect(
+    markNotificationsRead(database, manager, { id: own.id }, clock, previous),
+  ).resolves.toEqual({ unreadCount: 1 });
+  await expect(
+    markNotificationsRead(database, manager, { all: true }, clock, previous),
+  ).resolves.toEqual({ unreadCount: 0 });
+
+  const newFeed = await feed(current);
+  expect(newFeed.groups.today).toHaveLength(2);
+  expect(newFeed.groups.today).toContainEqual({
+    id: own.id,
+    createdAt: instant.toISOString(),
+    readAt: null,
+    kind: "weeklySummary",
+    weekStart,
+    href: weeklySummaryHref(weekStart),
+  });
+  expect(newFeed.unreadCount).toBe(1);
+  await expect(badge(current)).resolves.toEqual({ unreadCount: 1 });
+  await expect(
+    getUnreadNotifications(database, actors.outsider, current),
+  ).resolves.toEqual({ unreadCount: 0 });
+  await expect(
+    markNotificationsRead(
+      database,
+      actors.executive,
+      { id: own.id },
+      clock,
+      current,
+    ),
+  ).resolves.toEqual({ unreadCount: 1 });
+
+  await database.user.update({
+    where: { id: manager.id },
+    data: { role: "MEMBER" },
+  });
+  expect((await feed(current)).groups.today.map(({ id }) => id)).toEqual([
+    digest.id,
+  ]);
+  await expect(badge(current)).resolves.toEqual({ unreadCount: 0 });
+  await expect(
+    markNotificationsRead(database, manager, { all: true }, clock, current),
+  ).resolves.toEqual({ unreadCount: 0 });
+  expect(
+    await database.notification.count({
+      where: {
+        id: { in: [own.id, foreign.id, member.id, legacyKey.id, emailed.id] },
+        readAt: null,
+      },
+    }),
+  ).toBe(5);
+
+  await database.user.update({
+    where: { id: manager.id },
+    data: { role: "MANAGER" },
+  });
+  await expect(
+    markNotificationsRead(database, manager, { id: own.id }, clock, current),
+  ).resolves.toEqual({ unreadCount: 0 });
+  expect((await feed(current)).groups.today).toContainEqual(
+    expect.objectContaining({ id: own.id, readAt: instant.toISOString() }),
+  );
 });
 
 test("feed and badge share current private-task, deleted-task and recipient scope", async () => {

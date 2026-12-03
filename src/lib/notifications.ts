@@ -5,6 +5,7 @@ import {
   notificationUnreadSchema,
 } from "./notification-summary";
 import { taskDateSchema } from "./tasks";
+import { weeklySummaryHref, weeklySummaryWeekSchema } from "./weekly-summary";
 
 export {
   dailyDigestNotificationHref,
@@ -19,6 +20,10 @@ export const failureSummaryDataSchema = z.strictObject({
   date: taskDateSchema,
   failedRuns: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   affectedJobs: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+});
+
+export const weeklySummaryNotificationDataSchema = z.strictObject({
+  weekStart: weeklySummaryWeekSchema,
 });
 
 const notificationId = z.string().regex(/^[A-Za-z0-9_-]{1,150}$/);
@@ -109,10 +114,19 @@ const failureSummaryNotificationSchema = failureSummaryDataSchema.extend({
   href: z.literal("/settings/admin"),
 });
 
+const weeklySummaryNotificationSchema = weeklySummaryNotificationDataSchema
+  .extend({
+    ...notificationDetails,
+    kind: z.literal("weeklySummary"),
+    href: z.string(),
+  })
+  .refine(({ href, weekStart }) => href === weeklySummaryHref(weekStart));
+
 const notificationSchema = z.discriminatedUnion("kind", [
   taskNotificationSchema,
   digestNotificationSchema,
   failureSummaryNotificationSchema,
+  weeklySummaryNotificationSchema,
 ]);
 export type NotificationFeedItem = z.infer<typeof notificationSchema>;
 

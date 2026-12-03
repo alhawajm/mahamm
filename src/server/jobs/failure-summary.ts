@@ -14,6 +14,7 @@ import {
 import { morningReminderJobs } from "./morning-reminders";
 import { recurrenceJob } from "./recurrence";
 import { weeklyRolloverJob } from "./weekly-rollover";
+import { weeklySummaryJob } from "./weekly-summary";
 
 export const failureSummaryJob = "failureSummary";
 
@@ -50,6 +51,7 @@ export async function runFailureSummary(
                 "digest",
                 ...morningReminderJobs,
                 weeklyRolloverJob,
+                weeklySummaryJob,
                 recurrenceJob,
               ],
             },
