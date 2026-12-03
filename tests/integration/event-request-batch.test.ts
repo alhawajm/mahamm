@@ -16,7 +16,10 @@ import {
 } from "../../src/lib/notification-summary";
 import { notificationFeedSchema } from "../../src/lib/notifications";
 import { deadlineInstant } from "../../src/lib/time";
-import { deliverHeldPush } from "../../src/server/jobs/held-push";
+import {
+  deliverHeldPush,
+  type HeldPushTransport,
+} from "../../src/server/jobs/held-push";
 import { notifyEventRequestBatch } from "../../src/server/notify";
 import { createTaskPushDelivery } from "../../src/server/notify/task-push-delivery";
 import type { WebPushTransport } from "../../src/server/notify/web-push";
@@ -266,6 +269,62 @@ test.each([
     ).resolves.toMatchObject({ batchPushHeldAt: null, pushedAt: now });
   },
 );
+
+test("drains both hold queues in time order and skips a notice removed before its claim", async () => {
+  const firstBatch = await createBatch();
+  const withdrawnBatch = await createBatch();
+  await request(firstBatch.id);
+  await request(withdrawnBatch.id);
+  await device(actors.owner.id);
+  await post(firstBatch.id);
+  await post(withdrawnBatch.id);
+
+  const first = await database.notification.update({
+    where: { dedupeKey: `req:${firstBatch.id}:${actors.owner.id}` },
+    data: { batchPushHeldAt: before },
+  });
+  const withdrawn = await database.notification.findUniqueOrThrow({
+    where: { dedupeKey: `req:${withdrawnBatch.id}:${actors.owner.id}` },
+  });
+  const individualRequest = await fixtureTask({
+    acceptance: "PENDING",
+    requesterId: actors.creator.id,
+  });
+  const individual = await database.notification.create({
+    data: {
+      type: "REQUEST_RECEIVED",
+      taskId: individualRequest.id,
+      userId: actors.owner.id,
+      actorId: actors.creator.id,
+      dedupeKey: `${prefix}-individual-request`,
+      createdAt: before,
+      pushHeldAt: deadlineInstant(date, "09:30"),
+    },
+  });
+  const transport = vi.fn<HeldPushTransport>(async ({ notificationId }) => {
+    if (notificationId === first.id) {
+      await database.notification.delete({ where: { id: withdrawn.id } });
+    }
+    return "delivered";
+  });
+
+  await expect(
+    deliverHeldPush(scheduler(), { ...options, transport }),
+  ).resolves.toEqual({
+    delivered: 2,
+    retired: 0,
+    failed: 0,
+    unrecordedFailures: 0,
+  });
+  expect(
+    transport.mock.calls.map(([{ notificationId }]) => notificationId),
+  ).toEqual([first.id, individual.id]);
+  await expect(
+    database.jobRun.findUnique({
+      where: { runKey: `heldPush:${withdrawn.id}` },
+    }),
+  ).resolves.toBeNull();
+});
 
 test("uses request phone preferences and checks the remaining requests again before provider delivery", async () => {
   const optedOut = await createBatch();

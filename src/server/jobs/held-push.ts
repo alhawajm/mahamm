@@ -329,9 +329,10 @@ export async function deliverHeldPush(
       task: { select: { isPrivate: true } },
     },
   });
+  // Both queue lanes are filtered to notices with a due hold timestamp.
   candidates.sort((a, b) => {
-    const first = (a.pushHeldAt ?? a.batchPushHeldAt)?.getTime() ?? 0;
-    const second = (b.pushHeldAt ?? b.batchPushHeldAt)?.getTime() ?? 0;
+    const first = Number(a.pushHeldAt ?? a.batchPushHeldAt);
+    const second = Number(b.pushHeldAt ?? b.batchPushHeldAt);
     return first - second || a.id.localeCompare(b.id, "en");
   });
   for (const { id, task } of candidates) {
