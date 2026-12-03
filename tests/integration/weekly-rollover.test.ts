@@ -10,7 +10,9 @@ import type { Prisma } from "../../src/generated/prisma/client";
 import { fixedClock } from "../../src/lib/clock";
 import { failureSummaryNotificationKeyPrefix } from "../../src/lib/notifications";
 import { calendarDateToStorage, deadlineInstant } from "../../src/lib/time";
+import { weeklySummaryNotificationPrefix } from "../../src/lib/weekly-summary";
 import { runJobsTick } from "../../src/server/jobs/tick";
+import { weeklySummaryWindow } from "../../src/server/jobs/weekly-summary";
 import { getDigestContent } from "../../src/server/services/digest-content";
 import { getTask } from "../../src/server/services/tasks";
 import { taskFixtures } from "../helpers/task-fixtures";
@@ -35,11 +37,24 @@ const testTimes = [
   deadlineInstant(sunday, "00:05"),
   deadlineInstant(nextFriday, "00:05"),
 ];
+const summaryWeeks = [
+  ...new Set(testTimes.map((time) => weeklySummaryWindow(time).weekStart)),
+];
+const summaryDates = summaryWeeks.map(calendarDateToStorage);
+const summaryNotices = {
+  OR: summaryWeeks.map((week) => ({
+    dedupeKey: {
+      startsWith: `${weeklySummaryNotificationPrefix}${prefix}`,
+      endsWith: `:${week}`,
+    },
+  })),
+};
 const runKeys = [
   firstKey,
   secondKey,
   `recur:${weekEnd}`,
   `recur:${friday}`,
+  ...summaryWeeks.map((week) => `summary:${week}`),
   ...testTimes.map((time) => `heartbeat:${time.toISOString()}`),
 ];
 const taskScope = { id: { startsWith: prefix } };
@@ -124,12 +139,21 @@ function taskState(id: string) {
 
 beforeAll(fixtures.connect, 30_000);
 beforeEach(async () => {
-  if (await database.jobRun.count({ where: { runKey: { in: runKeys } } }))
+  if (
+    (await database.jobRun.count({ where: { runKey: { in: runKeys } } })) ||
+    (await database.weeklySummary.count({
+      where: { weekStart: { in: summaryDates } },
+    })) ||
+    (await database.notification.count({ where: summaryNotices }))
+  )
     throw new Error("Weekly rollover fixture run keys already exist.");
   ownsRunKeys = true;
 });
 afterEach(async () => {
   if (ownsRunKeys) {
+    await database.weeklySummary.deleteMany({
+      where: { weekStart: { in: summaryDates } },
+    });
     await database.jobRun.deleteMany({
       where: {
         OR: [

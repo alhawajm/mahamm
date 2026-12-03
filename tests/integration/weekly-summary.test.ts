@@ -7,7 +7,10 @@ import {
   test,
 } from "vitest";
 import type { Prisma } from "../../src/generated/prisma/client";
-import { calendarDateToStorage } from "../../src/lib/time";
+import {
+  calendarDateFromStorage,
+  calendarDateToStorage,
+} from "../../src/lib/time";
 import { weeklySummarySchema } from "../../src/lib/weekly-summary";
 import {
   captureWeeklySummary,
@@ -155,9 +158,13 @@ test("keeps current visibility through every report section and comparison", asy
     events: [expect.objectContaining({ id: project.id, progress: 0.5 })],
     highlights: [{ id: project.id, name: project.name, done: 1 }],
   });
+  const latest = await database.weeklySummary.findFirstOrThrow({
+    orderBy: { weekStart: "desc" },
+    select: { weekStart: true },
+  });
   expect(
     (await readWeeklySummary(database, actors.manager, null)).report,
-  ).toMatchObject({ weekStart: week });
+  ).toMatchObject({ weekStart: calendarDateFromStorage(latest.weekStart) });
 
   await database.task.updateMany({
     where: { id: { in: [finished.id, waiting.id] } },
