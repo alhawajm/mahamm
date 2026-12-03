@@ -569,6 +569,10 @@ All metrics exclude private tasks unless the viewer is the owner, and exclude PE
 
 Project event windows include Bahrain today through today + 7/14 calendar days respectively, including both boundaries. A past event date alone does not trigger countdown risk. The empty-project progress ratio is 0, so an upcoming event within 14 days with no progress is At risk under the same formula. P1-02 computes these temporary metrics on read using the injected clock, Holiday table and overdue threshold; it does not add scheduled jobs. Project-wide metrics are computed before S10 task-list filters.
 
+**Reporting periods (P3-01).** The 12-week chart contains the last twelve completed Sunday–Thursday work weeks, including weeks with zero completions. Its final four weeks supply the on-time rate and the comparison for Done this week. The start-to-done metric counts working days for completions dated today or in the preceding 29 Bahrain calendar dates. Monthly rollover counts use this month’s `ROLLED_OVER` events on the person’s visible accepted work.
+
+Completion history uses the owner and effective deadline recorded when the task was marked Done. Later owner and due-date edits preserve those results. For older records, the first subsequent edit can recover the previous value. A legacy edit recorded at the exact completion time leaves that value unknown. Unknown deadlines contribute to the completion count. A completion qualifies as on time only when its deadline is known and it met that deadline. Current task visibility applies before reading any history. Needs attention uses shared tasks, with one reason per task in priority order.
+
 ---
 
 ## 10. Seed data (development & tests)
