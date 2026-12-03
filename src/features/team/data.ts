@@ -6,6 +6,7 @@ import type { Role } from "../../generated/prisma/client";
 import {
   teamDirectoryDtoSchema,
   teamPersonDtoSchema,
+  teamStatsCapabilityHeader,
   type TeamDirectoryDto,
   type TeamPersonDto,
 } from "../../lib/team";
@@ -19,6 +20,7 @@ function useTeamRead<T extends { actorId: string }>({
   path,
   schema,
   initialData,
+  headers,
   valid,
 }: {
   actorId: string;
@@ -27,6 +29,7 @@ function useTeamRead<T extends { actorId: string }>({
   path: string;
   schema: ZodType<T>;
   initialData?: T;
+  headers?: HeadersInit;
   valid?(data: T): boolean;
 }) {
   const { online } = useCapture();
@@ -37,7 +40,11 @@ function useTeamRead<T extends { actorId: string }>({
     refetchOnMount: "always",
     refetchInterval: 60_000,
     queryFn: async ({ signal }) => {
-      const response = await fetch(path, { signal, cache: "no-store" });
+      const response = await fetch(path, {
+        signal,
+        cache: "no-store",
+        headers,
+      });
       if ([401, 403, 404].includes(response.status)) return null;
       if (!response.ok) throw new Error("Team read failed.");
       const data = schema.parse(await response.json());
@@ -74,6 +81,7 @@ export function useTeamPerson(
     resource: ["person", userId],
     path: `/api/team/${encodeURIComponent(userId)}`,
     schema: teamPersonDtoSchema,
+    headers: { [teamStatsCapabilityHeader]: "1" },
     initialData,
     valid: ({ person }) => person.id === userId,
   });

@@ -3,6 +3,7 @@ import { taskDateSchema, taskDtoSchema, taskIdentifierSchema } from "./tasks";
 import { deadlineInstant, todayInBusinessTz } from "./time";
 
 const id = taskIdentifierSchema;
+export const teamStatsCapabilityHeader = "x-mahamm-team-stats";
 const instant = z.iso.datetime();
 const names = { nameEn: z.string(), nameAr: z.string().nullable() };
 const person = z

@@ -6,6 +6,7 @@ import {
   countTeamWork,
   isTeamTaskOverdue,
   sortTeamCards,
+  teamStatsCapabilityHeader,
   type TeamCard,
 } from "../../src/lib/team";
 import type { SessionIdentity } from "../../src/server/auth/identity";
@@ -171,7 +172,27 @@ describe("Team read-only HTTP boundaries", () => {
     );
     const profileData = await profile.json();
     expect(profileData).not.toHaveProperty("counts");
-    expect(profileData).toMatchObject({ canReadStats: false });
+    expect(profileData).not.toHaveProperty("canReadStats");
+  });
+
+  test("sends the fresh stats capability only to clients that request it", async () => {
+    const data = {
+      ...base,
+      person,
+      canReadStats: true,
+      inProgress: [],
+      todayTasks: [],
+      weekTasks: [],
+    };
+    mocks.person.mockResolvedValue(data);
+    const legacy = await personGet(request("/subject"), context);
+    expect(await legacy.json()).not.toHaveProperty("canReadStats");
+
+    const current = new Request("http://localhost/api/team/subject", {
+      headers: { [teamStatsCapabilityHeader]: "1" },
+    });
+    const response = await personGet(current, context);
+    expect(await response.json()).toEqual(data);
   });
 
   test("requires auth, rejects private caller selectors, and maps missing profiles to opaque 404", async () => {
