@@ -154,8 +154,31 @@ a.summaryItem:hover,
 }
 .section + .section,
 .allDone + .section,
-.section + .allDone {
+.section + .allDone,
+.empty + .section {
   margin-block-start: var(--space-6);
+}
+.section[data-waiting] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+.section[data-waiting] .rows {
+  grid-column: 1 / -1;
+}
+.requestsLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-min);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-primary);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+.requestsLink:hover {
+  text-decoration: underline;
 }
 .sectionHeading {
   display: flex;

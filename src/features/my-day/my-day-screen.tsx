@@ -23,6 +23,7 @@ import {
   type MyDaySection,
   type MyDayTask,
 } from "../../lib/my-day";
+import { myRequestsPath } from "../../lib/my-requests";
 import { calendarWeekday } from "../../lib/time";
 import { useCaptureControls } from "../capture/provider";
 import { DayPlanEntry } from "../day-plan/day-plan-entry";
@@ -174,6 +175,7 @@ export function MyDayScreen({
 }) {
   const t = useTranslations("MyDay");
   const home = useTranslations("Home");
+  const requests = useTranslations("MyRequests");
   const locale = useLocale();
   const toast = useToast();
   const { enabled: shortcutsEnabled } = useShortcutPreference();
@@ -413,7 +415,9 @@ export function MyDayScreen({
 
   function renderSection(section: MyDaySection, currentDay: MyDay) {
     const tasks = groups[section];
-    if (section === "today" && allDone) {
+    const today = section === "today";
+    const waiting = section === "waiting";
+    if (today && allDone) {
       return (
         <section
           key={section}
@@ -425,11 +429,11 @@ export function MyDayScreen({
         </section>
       );
     }
-    if (!tasks.length && section !== "today") return null;
+    if (!tasks.length && !today && !waiting) return null;
     const done = section === "done";
     const overdue = section === "overdue";
     const week = section === "week";
-    const collapsible = section === "waiting" || done;
+    const collapsible = (waiting && tasks.length > 0) || done;
     const collapsed = collapsible && !expanded[section];
     const headingId = `my-day-${section}-heading`;
     const listId = `my-day-${section}-rows`;
@@ -444,6 +448,7 @@ export function MyDayScreen({
         key={section}
         className={styles.section}
         aria-labelledby={headingId}
+        data-waiting={waiting || undefined}
       >
         <h3
           id={headingId}
@@ -486,8 +491,17 @@ export function MyDayScreen({
             </>
           )}
         </h3>
+        {waiting && (
+          <Link
+            href={myRequestsPath}
+            prefetch={false}
+            className={styles.requestsLink}
+          >
+            {requests("title")}
+          </Link>
+        )}
         {!tasks.length ? (
-          <p className={styles.todayEmpty}>{t("todayEmpty")}</p>
+          today && <p className={styles.todayEmpty}>{t("todayEmpty")}</p>
         ) : (
           <ul id={listId} className={styles.rows} hidden={collapsed}>
             {visible.map((task) => (
@@ -540,19 +554,22 @@ export function MyDayScreen({
           <DayPlanEntry day={day} heading={heading} empty={empty} />
           <DailyDigest actorId={actorId} online={online} />
           {empty ? (
-            <div className={styles.empty}>
-              <EmptyState
-                headingLevel={3}
-                title={t("emptyTitle")}
-                description={t("emptyDescription")}
-                action={
-                  <Button variant="primary" onClick={() => openCapture()}>
-                    <Plus size={18} aria-hidden="true" />
-                    {t("addTask")}
-                  </Button>
-                }
-              />
-            </div>
+            <>
+              <div className={styles.empty}>
+                <EmptyState
+                  headingLevel={3}
+                  title={t("emptyTitle")}
+                  description={t("emptyDescription")}
+                  action={
+                    <Button variant="primary" onClick={() => openCapture()}>
+                      <Plus size={18} aria-hidden="true" />
+                      {t("addTask")}
+                    </Button>
+                  }
+                />
+              </div>
+              {renderSection("waiting", day)}
+            </>
           ) : (
             <div
               ref={list}

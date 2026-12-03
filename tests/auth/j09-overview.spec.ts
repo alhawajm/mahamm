@@ -346,12 +346,17 @@ for (const locale of ["en", "ar"] as const) {
               await expect(point).toBeVisible();
             }
             if (!touch) {
-              await plot.press(chartName === "completion" ? "Home" : "End");
-              const oldPoint = await point.innerText();
-              await plot.press(
-                chartName === "completion" ? "ArrowRight" : "ArrowUp",
+              const completion = chartName === "completion";
+              const start = completion ? 0 : (await marks.count()) - 1;
+              await plot.press(completion ? "Home" : "End");
+              await expect(marks.nth(start)).toHaveAttribute(
+                "data-active",
+                "true",
               );
-              await expect(point).not.toHaveText(oldPoint);
+              await plot.press(completion ? "ArrowRight" : "ArrowUp");
+              await expect(
+                marks.nth(completion ? start + 1 : start - 1),
+              ).toHaveAttribute("data-active", "true");
             }
             await activate(
               chart.getByRole("button", {

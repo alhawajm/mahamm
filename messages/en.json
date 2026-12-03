@@ -1298,6 +1298,7 @@
     "testBody": "Notifications are working on this device.",
     "privateUpdate": "You have an update on a private task.",
     "sharedUpdate": "You have an update on a task.",
+    "verbalReceiptBody": "Recorded by {name} · {task} · Due {date}",
     "staleUpdate": "Still working on this task?",
     "stillOnIt": "Still on it",
     "blocked": "Blocked",
@@ -1344,6 +1345,20 @@
     "due": "Due <date></date>",
     "dueWithTime": "Due <date></date> at <time></time>",
     "latestNote": "Latest note"
+  },
+  "MyRequests": {
+    "title": "My requests",
+    "owner": "Owner <name></name>",
+    "due": "Due <date></date>",
+    "dueWithTime": "Due <date></date> at <time></time>",
+    "noDate": "No due date",
+    "blocked": "Blocked",
+    "emptyTitle": "No requests yet",
+    "emptyDescription": "Work you request from others will appear here.",
+    "loading": "Loading your requests",
+    "unavailable": "Couldn’t load your requests.",
+    "offline": "You’re offline. Reconnect to see your requests.",
+    "retry": "Try again"
   },
   "Home": {
     "title": "Home",

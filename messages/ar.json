@@ -1298,6 +1298,7 @@
     "testBody": "الإشعارات تعمل على هذا الجهاز.",
     "privateUpdate": "لديك تحديث بشأن مهمة خاصة.",
     "sharedUpdate": "لديك تحديث بشأن مهمة.",
+    "verbalReceiptBody": "بواسطة {name} · {task} · الموعد {date}",
     "staleUpdate": "هل ما زلت تعمل على هذه المهمة؟",
     "stillOnIt": "أعمل عليها",
     "blocked": "متوقّفة",
@@ -1344,6 +1345,20 @@
     "due": "التسليم <date></date>",
     "dueWithTime": "التسليم <date></date> الساعة <time></time>",
     "latestNote": "آخر ملاحظة"
+  },
+  "MyRequests": {
+    "title": "طلباتي",
+    "owner": "المسؤول <name></name>",
+    "due": "التسليم <date></date>",
+    "dueWithTime": "التسليم <date></date> الساعة <time></time>",
+    "noDate": "دون موعد تسليم",
+    "blocked": "متوقفة",
+    "emptyTitle": "لا توجد طلبات بعد",
+    "emptyDescription": "ستظهر هنا المهام التي تطلبها من الآخرين.",
+    "loading": "جارٍ تحميل طلباتك",
+    "unavailable": "تعذّر تحميل طلباتك.",
+    "offline": "أنت غير متصل بالإنترنت. أعد الاتصال لعرض طلباتك.",
+    "retry": "حاول مرة أخرى"
   },
   "Home": {
     "title": "الرئيسية",

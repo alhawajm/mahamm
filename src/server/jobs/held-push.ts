@@ -114,6 +114,8 @@ async function reminderStillApplies(
     return task?.acceptance === "PENDING" && task.status === "TODO";
   if (type === "REVIEW_REQUESTED")
     return task?.status === "IN_REVIEW" && task.reviewerId === notice.user.id;
+  if (type === "VERBAL_REQUEST_RECEIPT")
+    return task?.requesterId === notice.user.id;
   if (type === "REQUEST_NO_RESPONSE") {
     return (
       !!taskId &&
