@@ -3,9 +3,10 @@ import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 import type { Prisma, Task } from "../../generated/prisma/client";
 import { fixedClock } from "../../lib/clock";
+import { eventRequestBatchHref } from "../../lib/notification-summary";
 import { isTaskPushEvent, type PushNoticePayload } from "../../lib/push-notice";
 import {
-  canSendTaskPush,
+  canSendHeldPush,
   readPushNotice,
   type HeldPushTransport,
 } from "../jobs/held-push";
@@ -56,6 +57,21 @@ function targetForNotice(type: string, task: Pick<Task, "id" | "acceptance">) {
 }
 
 type RecipientNotice = NonNullable<Awaited<ReturnType<typeof readPushNotice>>>;
+
+function eventRequestBatchPayload(
+  notificationId: string,
+  { id, locale }: RecipientNotice["user"],
+): PushNoticePayload {
+  const t = createTranslator({ locale, messages: messages[locale] });
+  return {
+    title: t("PushDelivery.testTitle"),
+    body: t("Notifications.eventRequestBatch"),
+    lang: locale,
+    recipientId: id,
+    href: eventRequestBatchHref,
+    tag: `notice-${notificationId}`,
+  };
+}
 
 function taskPayload(
   notificationId: string,
@@ -115,9 +131,9 @@ export function createTaskPushDelivery(
         await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`mahamm:push:${userId}`}, 0))`;
         const notice = await readPushNotice(transaction, notificationId);
         if (
-          !notice?.task ||
+          !notice ||
           notice.user.id !== userId ||
-          !(await canSendTaskPush(transaction, notificationId, notice, now))
+          !(await canSendHeldPush(transaction, notificationId, notice, now))
         )
           return null;
         const devices = await transaction.pushSubscription.findMany({
@@ -132,7 +148,7 @@ export function createTaskPushDelivery(
         });
         if (!devices.length) return null;
         const { user, task } = notice;
-        const slot = task.isPrivate
+        const slot = task?.isPrivate
           ? "regular"
           : await claimPushSlot(transaction, notificationId, userId, now);
         if (slot === "suppressed") return null;
@@ -155,6 +171,12 @@ export function createTaskPushDelivery(
             } satisfies PushNoticePayload,
           };
         }
+        if (!task)
+          return {
+            devices,
+            taskClaims: null,
+            payload: eventRequestBatchPayload(notificationId, user),
+          };
         const shared = task.isPrivate
           ? null
           : await transaction.task.findUnique({

@@ -173,6 +173,7 @@ model Project {
   tasks         Task[]
   notifications Notification[]
   recurrences   Recurrence[]
+  eventPlanSteps EventPlanStep[]
 
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Project_searchText_trgm_idx")
 }
@@ -217,6 +218,7 @@ model Task {
   dropReason     String?
   duplicateOfId  String?
   templateItemId String?
+  eventRequestBatchId String?
   recurrenceId   String?
   sortKey        String?
   createdAt      DateTime        @default(now()) @db.Timestamptz(3)
@@ -229,6 +231,7 @@ model Task {
   duplicateOf    Task?           @relation("TaskDuplicate", fields: [duplicateOfId], references: [id], onDelete: SetNull)
   duplicates     Task[]          @relation("TaskDuplicate")
   templateItem   TemplateItem?   @relation(fields: [templateItemId], references: [id], onDelete: SetNull)
+  eventRequestBatch   EventRequestBatch? @relation(fields: [eventRequestBatchId], references: [id], onDelete: SetNull)
   recurrence     Recurrence?     @relation(fields: [recurrenceId], references: [id], onDelete: SetNull)
   helpers        TaskHelper[]
   checklist      ChecklistItem[]
@@ -239,6 +242,7 @@ model Task {
   @@index([ownerId, status])
   @@index([projectId, status])
   @@index([dueDate])
+  @@index([eventRequestBatchId])
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Task_searchText_trgm_idx")
 }
 
@@ -316,9 +320,11 @@ model Notification {
   taskId           String?
   projectId        String?
   actorId          String?
+  eventRequestBatchId String?
   data             Json      @default("{}")
   dedupeKey        String    @unique
   pushHeldAt       DateTime? @db.Timestamptz(3)
+  batchPushHeldAt     DateTime?          @db.Timestamptz(3)
   pushedAt         DateTime? @db.Timestamptz(3)
   pushActionUsedAt DateTime? @db.Timestamptz(3)
   emailedAt        DateTime? @db.Timestamptz(3)
@@ -328,9 +334,12 @@ model Notification {
   actor            User?     @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Restrict)
   task             Task?     @relation(fields: [taskId], references: [id], onDelete: SetNull)
   project          Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  eventRequestBatch   EventRequestBatch? @relation(fields: [eventRequestBatchId], references: [id], onDelete: SetNull)
 
   @@index([userId, readAt])
   @@index([pushHeldAt])
+  @@index([batchPushHeldAt])
+  @@index([eventRequestBatchId])
 }
 
 model PushSubscription {
@@ -376,6 +385,41 @@ model TemplateItem {
   sortKey    String
   template   Template @relation(fields: [templateId], references: [id], onDelete: Cascade)
   tasks      Task[]
+  eventPlanSteps EventPlanStep[]
+}
+
+model EventPlanStep {
+  id              String        @id @default(cuid())
+  projectId       String
+  templateItemId  String?
+  title           String
+  dueDate         DateTime      @db.Date
+  checklist       Json          @default("[]")
+  sortOrder       Int
+  assignedOwnerId String?
+  taskId          String?
+  project         Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  templateItem    TemplateItem? @relation(fields: [templateItemId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, sortOrder])
+}
+
+model EventPlanReceipt {
+  actorId     String
+  id          String   @db.Uuid
+  projectId   String
+  requestHash String
+  requested   Int
+  unassigned  Int
+  createdAt   DateTime @db.Timestamptz(3)
+
+  @@id([actorId, id])
+}
+
+model EventRequestBatch {
+  id            String         @id @default(cuid())
+  tasks         Task[]
+  notifications Notification[]
 }
 
 model WeeklyReview {

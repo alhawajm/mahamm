@@ -1,10 +1,12 @@
 import type { Prisma } from "../../generated/prisma/client";
+import { eventRequestBatchNotificationType } from "../../lib/notification-summary";
 import { supportsTaskPush } from "../../lib/push-notice";
 import { canDeliverHeldPush, isTimeOfDay } from "../../lib/quiet-hours";
 import { matchesStalePeriod } from "../../lib/stale";
 import { calendarDateFromStorage, deadlineInstant } from "../../lib/time";
 import { can } from "../auth/permissions";
 import { taskNotificationTypes } from "../notify";
+import { visibleEventRequestBatch } from "../notify/event-request-batch";
 import { visibleNotifications } from "../services/notifications";
 import {
   taskTransaction,
@@ -39,6 +41,7 @@ type DeliveryState = "delivered" | "retired" | "failed";
 const noticeSelection = {
   actorId: true,
   pushHeldAt: true,
+  batchPushHeldAt: true,
   pushedAt: true,
   readAt: true,
   type: true,
@@ -149,23 +152,29 @@ async function reminderStillApplies(
 }
 
 /** Recheck authorization both before a durable claim and before provider send. */
-export async function canSendTaskPush(
+export async function canSendHeldPush(
   transaction: Prisma.TransactionClient,
   notificationId: string,
   notice: PushNotice,
   now: Date,
 ) {
   const { user, task, type } = notice;
+  const batch = type === eventRequestBatchNotificationType;
   if (
-    !task ||
     !user.active ||
     notice.readAt ||
     notice.pushedAt ||
     notice.actorId === user.id ||
-    !supportsTaskPush(type) ||
-    isPushDisabled(user.notificationPrefs, type) ||
-    !can(user, "task.read", task)
+    isPushDisabled(user.notificationPrefs, batch ? "REQUEST_RECEIVED" : type)
   )
+    return false;
+  if (batch) {
+    return !!(await transaction.notification.findFirst({
+      where: { ...visibleEventRequestBatch(user.id), id: notificationId },
+      select: { id: true },
+    }));
+  }
+  if (!task || !supportsTaskPush(type) || !can(user, "task.read", task))
     return false;
   if (type === "STALE_NUDGE") {
     return (
@@ -223,10 +232,13 @@ async function claimHeldPush(
 } | null> {
   return taskTransaction(database, async (transaction) => {
     const notice = await readPushNotice(transaction, notificationId);
-    if (!notice?.pushHeldAt || notice.pushHeldAt > now) return null;
+    if (!notice) return null;
+    const batch = notice.type === eventRequestBatchNotificationType;
+    const heldAt = batch ? notice.batchPushHeldAt : notice.pushHeldAt;
+    if (!heldAt || heldAt > now) return null;
 
     const { user } = notice;
-    const eligible = await canSendTaskPush(
+    const eligible = await canSendHeldPush(
       transaction,
       notificationId,
       notice,
@@ -257,7 +269,7 @@ async function claimHeldPush(
     });
     await transaction.notification.update({
       where: { id: notificationId },
-      data: { pushHeldAt: null },
+      data: batch ? { batchPushHeldAt: null } : { pushHeldAt: null },
     });
     if (!claim.count) return null;
     return {
@@ -301,9 +313,27 @@ export async function deliverHeldPush(
   if (!workingDay || !transport) return totals;
 
   const candidates = await database.notification.findMany({
-    where: { pushHeldAt: { lte: now } },
-    orderBy: [{ pushHeldAt: "asc" }, { id: "asc" }],
-    select: { id: true, task: { select: { isPrivate: true } } },
+    where: {
+      OR: [
+        { pushHeldAt: { lte: now } },
+        {
+          type: eventRequestBatchNotificationType,
+          batchPushHeldAt: { lte: now },
+        },
+      ],
+    },
+    select: {
+      id: true,
+      pushHeldAt: true,
+      batchPushHeldAt: true,
+      task: { select: { isPrivate: true } },
+    },
+  });
+  // Both queue lanes are filtered to notices with a due hold timestamp.
+  candidates.sort((a, b) => {
+    const first = Number(a.pushHeldAt ?? a.batchPushHeldAt);
+    const second = Number(b.pushHeldAt ?? b.batchPushHeldAt);
+    return first - second || a.id.localeCompare(b.id, "en");
   });
   for (const { id, task } of candidates) {
     let claim;

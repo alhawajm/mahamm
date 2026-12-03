@@ -1,3 +1,4 @@
+import { eventRequestBatchHeader } from "../../lib/notification-summary";
 import { notificationActorHeader } from "../../lib/notifications";
 import { reminderDetailsHeader } from "../../lib/reminders";
 import { weeklySummaryHeader } from "../../lib/weekly-summary";
@@ -19,5 +20,7 @@ export function notificationVisibility(request: Request) {
   return {
     reminderVersion: version === "2" ? 2 : version === "1" ? 1 : 0,
     includeWeeklySummary: request.headers.get(weeklySummaryHeader) === "1",
+    includeEventRequestBatches:
+      request.headers.get(eventRequestBatchHeader) === "1",
   } as const;
 }

@@ -97,7 +97,7 @@ This loop is the product. Every screen exists to serve one step of it.
 - Event templates (task lists counting back from the event date)
 - File attachments on tasks (Phase 2)
 - Recurring tasks (Phase 2)
-- Settings: profile, notifications, quiet hours; admin: users, roles, holidays, rule thresholds, templates
+- Settings: profile, notifications and quiet hours. Managers and admins can edit event templates. Admin settings also cover users, roles, holidays and rule thresholds.
 
 ### Phase 4 (later, only after v1 is stable and used)
 

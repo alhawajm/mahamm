@@ -63,6 +63,7 @@ const task: Task = {
   dropReason: "Replaced by another task.",
   duplicateOfId: null,
   templateItemId: null,
+  eventRequestBatchId: null,
   recurrenceId: null,
   sortKey: null,
   createdAt: date,

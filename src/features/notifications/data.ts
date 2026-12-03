@@ -11,6 +11,7 @@ import { useRef } from "react";
 import { useToast } from "../../components/ui/overlays";
 import { systemClock } from "../../lib/clock";
 import {
+  eventRequestBatchHeader,
   notificationActorHeader,
   notificationUnreadSchema,
 } from "../../lib/notification-summary";
@@ -43,6 +44,7 @@ export async function readNotification(
       [notificationActorHeader]: actorId,
       [reminderDetailsHeader]: "2",
       [weeklySummaryHeader]: "1",
+      [eventRequestBatchHeader]: "1",
     },
   });
   if (!response.ok) throw new Error("Notification read failed.");
@@ -78,6 +80,7 @@ export function useMarkNotificationsRead(actorId: string) {
           [notificationActorHeader]: actorId,
           [reminderDetailsHeader]: "2",
           [weeklySummaryHeader]: "1",
+          [eventRequestBatchHeader]: "1",
         },
         body: JSON.stringify(input),
         cache: "no-store",

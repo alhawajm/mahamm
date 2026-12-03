@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { Mail, ShieldCheck, UserRoundPlus } from "lucide-react";
+import { ListChecks, Mail, ShieldCheck, UserRoundPlus } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
@@ -169,16 +169,19 @@ export function PersonalSettingsScreen({
   actorId,
   initial,
   canManage,
+  canEditTemplates,
   canInvite,
   problemReportMailto,
 }: {
   actorId: string;
   initial: PersonalSettings;
   canManage: boolean;
+  canEditTemplates: boolean;
   canInvite: boolean;
   problemReportMailto: string | null;
 }) {
   const t = useTranslations("Settings");
+  const templates = useTranslations("EventTemplates");
   const pages = useTranslations("Pages");
   const locale = useLocale();
   const { online } = useCapture();
@@ -238,6 +241,13 @@ export function PersonalSettingsScreen({
         <Link href="/settings/invitations" className={styles.adminLink}>
           <UserRoundPlus size={20} aria-hidden="true" />
           <span>{t("invitations")}</span>
+          <DirectionalIcon name="chevron-right" size={18} />
+        </Link>
+      )}
+      {canEditTemplates && (
+        <Link href="/settings/templates" className={styles.adminLink}>
+          <ListChecks size={20} aria-hidden="true" />
+          <span>{templates("title")}</span>
           <DirectionalIcon name="chevron-right" size={18} />
         </Link>
       )}

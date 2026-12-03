@@ -676,14 +676,12 @@ test.describe("Projects list and work journeys", () => {
         .getByRole("link", { name: project.name, exact: true })
         .click();
       const work = page.locator("#project-tasks");
-      await work
-        .getByRole("region", {
-          name: messages(locale).Ui.status.DONE,
-          exact: true,
-        })
-        .getByRole("button")
-        .click();
-      await expect(work).toContainText(completed.title);
+      const completedRow = work.locator(
+        `[data-event-week] [data-task-id="${completed.id}"]`,
+      );
+      await expect(completedRow).toContainText(completed.title);
+      await expect(completedRow).toContainText(messages(locale).Ui.status.DONE);
+      await expect(work.locator("[data-event-timeline]")).toBeVisible();
       await expect(work).toContainText(open.title);
       await expect(work).toContainText(blocked.title);
       // Boolean assertions avoid disclosing hidden fixture content in failures.

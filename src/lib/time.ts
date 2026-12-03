@@ -87,6 +87,15 @@ export function isWorkingDay(
   return isWorkingCalendarDate(calendarDate(date), holidayDates(holidays));
 }
 
+export function snapToPreviousWorkingDay(
+  date: string,
+  holidays: ReadonlySet<string>,
+): string {
+  return isWorkingDay(date, holidays)
+    ? date
+    : addWorkingDays(date, -1, holidays);
+}
+
 /** Calendar offsets do not skip weekends or holidays. */
 export function addCalendarDays(date: string, days: number): string {
   if (!Number.isSafeInteger(days))
