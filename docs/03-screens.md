@@ -125,7 +125,7 @@ The Repeat label follows the familiar task-level controls in Planner. The existi
 - **Purpose:** who's working on what, right now. **Primary action:** open a person's tasks.
 - **Directory:** one linked card per active teammate. Show three columns on large desktop, two at intermediate widths, and one on phones. Use an initials avatar, name, and department. **Now** shows shared tasks in progress, with the time the current work started. Members get a localized alphabetical directory. Management sees people with a shared blocker first, followed by localized alphabetical order (D-75).
 - **Directory counts:** the person and management can see the number of today's planned tasks completed ("2 of 5") and open blocked and overdue totals on cards. Other viewers' cards omit these numbers.
-- **Person page:** **In progress**, followed by the rest of their declared **Today** plan, then remaining open work due by the end of **This week**. A task already in progress carries its **Planned today** label. Each task appears once and opens Task Detail. The permitted personal stats link arrives with S13 in P3-03.
+- **Person page:** **In progress**, followed by the rest of their declared **Today** plan, then remaining open work due by the end of **This week**. A task already in progress carries its **Planned today** label. Each task appears once and opens Task Detail. The header links to S13 for the person and authorized management.
 - **Visibility:** all Team surfaces show accepted shared work only, including a person's own card and page. Current task start time is the only activity-time signal.
 - **Design handoff:** [English desktop directory](https://www.figma.com/design/OgDLLHBcSXIKa8SjV7NhuP?node-id=12-2) and [Arabic dark phone person page](https://www.figma.com/design/OgDLLHBcSXIKa8SjV7NhuP?node-id=12-3154) represent the reviewed D-03 Team slice. The source file has the matching English and Arabic, light and dark, phone and desktop variants.
 
@@ -177,6 +177,7 @@ The Repeat label follows the familiar task-level controls in Planner. The existi
 - **Purpose:** private reflection, not judgement. **Primary action:** none (read).
 - **Content:** done this week / month, on-time rate, average days from start to done, rollovers this month, a 12-week bar chart of completed tasks. Copy is supportive ("You closed 14 tasks this month. 2 rolled over more than once; worth a look.").
 - **Visibility:** self + managers/executive/admin.
+- **Entry:** My stats in the account menu and View stats on an active teammate’s page for authorized viewers. The date range and task visibility follow `05` §9. The summary and chart stay read-only and use the same chart controls and table view as Overview.
 
 ## S14 · Notifications
 - **Purpose:** catch up. **Primary action:** open the related task.

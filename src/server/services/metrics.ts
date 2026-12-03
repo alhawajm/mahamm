@@ -329,58 +329,75 @@ export function readPersonalMetrics(
   clock: Clock,
 ) {
   const now = taskInstant(clock);
-  const { today, historyStartAt, monthStartAt } = completionPeriods(now);
-  return taskTransaction(database, async (transaction) => {
-    const current = await taskActor(transaction, actor);
-    if (!taskIdentifierSchema.safeParse(subjectId).success)
-      throw new TaskError("INVALID_INPUT");
-    if (!can(current, "stats.read", { userId: subjectId }))
-      throw new TaskError("FORBIDDEN");
-    const person = await transaction.user.findUnique({
-      where: { id: subjectId },
-      select: { id: true },
-    });
-    if (!person) throw new TaskError("NOT_FOUND");
+  return taskTransaction(
+    database,
+    async (transaction) =>
+      (await readPersonalMetricsSnapshot(transaction, actor, subjectId, now))
+        .metrics,
+  );
+}
 
-    const eligible = eligibleMetricTasks(current, now);
-    const [rows, monthlyTasks, reminders] = await Promise.all([
-      // Shared work can have a different owner now. Attribute past completions
-      // after reading the saved owner, while enforcing today's task visibility.
-      transaction.task.findMany({
-        where: {
-          AND: [
-            eligible,
-            { status: "DONE", completedAt: { gte: historyStartAt, lte: now } },
-          ],
-        },
-        select: completionSelect,
-      }),
-      transaction.task.findMany({
-        where: {
-          AND: [eligible, { ownerId: subjectId, rolloverCount: { gt: 0 } }],
-        },
-        select: { id: true },
-      }),
-      readReminderContext(transaction, today),
-    ]);
-    const [completed, rollovers] = await Promise.all([
-      readMetricCompletions(transaction, rows, historyStartAt, now),
-      transaction.activity.groupBy({
-        by: ["taskId"],
-        where: {
-          taskId: { in: monthlyTasks.map(({ id }) => id) },
-          type: "ROLLED_OVER",
-          createdAt: { gte: monthStartAt, lte: now },
-        },
-        _count: { _all: true },
-      }),
-    ]);
-    const metrics = completionMetrics(
-      completed.filter(({ ownerId }) => ownerId === subjectId),
-      now,
-      reminders.holidays,
-    );
-    return {
+export async function readPersonalMetricsSnapshot(
+  transaction: Prisma.TransactionClient,
+  actor: MetricsActor,
+  subjectId: string,
+  now: Date,
+) {
+  const current = await taskActor(transaction, actor);
+  const id = taskIdentifierSchema.safeParse(subjectId);
+  if (!id.success || id.data !== subjectId)
+    throw new TaskError("INVALID_INPUT");
+  if (!can(current, "stats.read", { userId: subjectId }))
+    throw new TaskError("FORBIDDEN");
+  const subject = await transaction.user.findFirst({
+    where: { id: subjectId, active: true },
+    select: { id: true, nameEn: true, nameAr: true },
+  });
+  if (!subject) throw new TaskError("NOT_FOUND");
+
+  const { today, historyStartAt, monthStartAt } = completionPeriods(now);
+  const eligible = eligibleMetricTasks(current, now);
+  const [rows, monthlyTasks, reminders] = await Promise.all([
+    // Shared work can have a different owner now. Attribute past completions
+    // after reading the saved owner, while enforcing today's task visibility.
+    transaction.task.findMany({
+      where: {
+        AND: [
+          eligible,
+          { status: "DONE", completedAt: { gte: historyStartAt, lte: now } },
+        ],
+      },
+      select: completionSelect,
+    }),
+    transaction.task.findMany({
+      where: {
+        AND: [eligible, { ownerId: subjectId, rolloverCount: { gt: 0 } }],
+      },
+      select: { id: true },
+    }),
+    readReminderContext(transaction, today),
+  ]);
+  const [completed, rollovers] = await Promise.all([
+    readMetricCompletions(transaction, rows, historyStartAt, now),
+    transaction.activity.groupBy({
+      by: ["taskId"],
+      where: {
+        taskId: { in: monthlyTasks.map(({ id }) => id) },
+        type: "ROLLED_OVER",
+        createdAt: { gte: monthStartAt, lte: now },
+      },
+      _count: { _all: true },
+    }),
+  ]);
+  const metrics = completionMetrics(
+    completed.filter(({ ownerId }) => ownerId === subjectId),
+    now,
+    reminders.holidays,
+  );
+  return {
+    current,
+    subject,
+    metrics: {
       subjectId,
       today,
       ...metrics,
@@ -391,6 +408,6 @@ export function readPersonalMetrics(
       tasksRolledOverMoreThanOnce: rollovers.filter(
         (row) => row._count._all > 1,
       ).length,
-    };
-  });
+    },
+  };
 }

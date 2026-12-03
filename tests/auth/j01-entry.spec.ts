@@ -786,14 +786,15 @@ test.describe("J1 entry and role-aware shell through isolated sign-in", () => {
           await expectSettings(page, messages);
           continue;
         }
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-          messages.Pages[key].title,
+        const stats = page.locator("[data-personal-stats]");
+        await expect(stats.getByRole("heading", { level: 1 })).toHaveText(
+          messages.PersonalStats.title,
         );
         await expect(
-          page.getByText(messages.Pages[key].heading, { exact: true }),
-        ).toBeVisible();
-        await expect(
-          page.getByText(messages.Pages[key].description, { exact: true }),
+          stats.getByRole("heading", {
+            name: messages.OverviewDashboard.charts.completionTitle,
+            exact: true,
+          }),
         ).toBeVisible();
       }
     });

@@ -178,6 +178,18 @@
   font-size: var(--text-sm);
 }
 
+.statsLink {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-block-size: var(--touch-min);
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
 .sections {
   display: grid;
   gap: var(--space-6);

@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDown, X } from "lucide-react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as Direction from "radix-ui/direction";
@@ -48,6 +49,7 @@ function AccountMenu({
   phone?: boolean;
 }) {
   const t = useTranslations("Shell");
+  const stats = useTranslations("PersonalStats");
   const { preferences } = usePreferences();
   const [leaving, setLeaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -103,6 +105,15 @@ function AccountMenu({
           </div>
           <p className={styles.accountDescription}>{t("accountDescription")}</p>
           <PreferencesControls />
+          <Popover.Close asChild>
+            <Link
+              href="/stats"
+              prefetch={false}
+              className={styles.accountStats}
+            >
+              {stats("title")}
+            </Link>
+          </Popover.Close>
           <Button
             id="shell-sign-out"
             className={styles.signOut}

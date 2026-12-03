@@ -200,7 +200,11 @@ test("private and unaccepted rows cannot affect identifiers, counts, timestamps,
     ),
   });
   const baseline = new Map<string, Awaited<ReturnType<typeof snapshot>>>();
-  for (const actor of viewers) baseline.set(actor.id, await snapshot(actor));
+  for (const actor of viewers) {
+    const value = await snapshot(actor);
+    expect(value.detail.canReadStats).toBe(actor.id !== actors.outsider.id);
+    baseline.set(actor.id, value);
+  }
   const privateTask = await fixtureTask({
     title: "Private work never appears",
     isPrivate: true,
@@ -361,6 +365,10 @@ test("resolves active authenticated viewers and active subjects before returning
   expect(
     directory.people.find(({ id }) => id === actors.owner.id)?.counts,
   ).toBeNull();
+  expect(
+    (await getTeamPerson(database, actors.manager, actors.owner.id, clock))
+      .canReadStats,
+  ).toBe(false);
   await database.user.update({
     where: { id: actors.owner.id },
     data: { active: false },

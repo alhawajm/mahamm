@@ -380,6 +380,7 @@ function PersonTask({
 function PersonWork({ data }: { data: TeamPersonDto }) {
   const locale = useLocale();
   const t = useTranslations("Team");
+  const stats = useTranslations("PersonalStats");
   const day = useTranslations("MyDay");
   const status = useTranslations("Ui.status");
   const name = displayName(data.person, locale);
@@ -402,6 +403,19 @@ function PersonWork({ data }: { data: TeamPersonDto }) {
           </h1>
           <Department department={data.person.department} />
         </div>
+        {data.canReadStats && (
+          <Link
+            href={
+              data.actorId === data.person.id
+                ? "/stats"
+                : `/stats/${encodeURIComponent(data.person.id)}`
+            }
+            prefetch={false}
+            className={styles.statsLink}
+          >
+            {stats("openPersonStats")}
+          </Link>
+        )}
       </header>
       {sections.length ? (
         <div className={styles.sections}>
