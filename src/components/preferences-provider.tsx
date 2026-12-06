@@ -24,6 +24,17 @@ type PreferenceContext = {
   update(patch: PreferencesPatch): Promise<boolean>;
   retry(): Promise<boolean>;
 };
+type CatalogSource =
+  | {
+      authenticated: true;
+      workspaceMessages: AbstractIntlMessages;
+      publicMessages?: never;
+    }
+  | {
+      authenticated: false;
+      workspaceMessages?: never;
+      publicMessages: Record<Preferences["locale"], AbstractIntlMessages>;
+    };
 const Context = createContext<PreferenceContext | null>(null);
 const messagesByLocale = new Map<
   Preferences["locale"],
@@ -80,16 +91,18 @@ function saveDevicePreferences(preferences: Preferences) {
 
 export function PreferencesProvider({
   initial,
-  initialMessages,
   authenticated,
+  workspaceMessages,
+  publicMessages,
   children,
 }: {
   initial: Preferences;
-  initialMessages: AbstractIntlMessages;
-  authenticated: boolean;
   children: ReactNode;
-}) {
+} & CatalogSource) {
   const router = useRouter();
+  const initialMessages = authenticated
+    ? workspaceMessages
+    : publicMessages[initial.locale];
   const [preferences, setPreferences] = useState(initial);
   const [messages, setMessages] = useState(initialMessages);
   const [serverSnapshot, setServerSnapshot] = useState(initial);
@@ -117,10 +130,12 @@ export function PreferencesProvider({
   }, [preferences]);
 
   const prepareLanguageOptions = useCallback(() => {
-    void loadMessages(preferences.locale === "ar" ? "en" : "ar").catch(
-      () => undefined,
-    );
-  }, [preferences.locale]);
+    if (authenticated) {
+      void loadMessages(preferences.locale === "ar" ? "en" : "ar").catch(
+        () => undefined,
+      );
+    }
+  }, [authenticated, preferences.locale]);
 
   const update = useCallback(
     async (patch: PreferencesPatch) => {
@@ -130,13 +145,15 @@ export function PreferencesProvider({
       setSaved(false);
       setError(null);
       setFailedPatch(null);
-      if (authenticated || next.locale !== previous.locale) setSaving(true);
+      if (authenticated) setSaving(true);
       let failure: SaveError = "unavailable";
       try {
-        const nextMessages =
-          next.locale === previous.locale
-            ? messages
-            : await loadMessages(next.locale);
+        let nextMessages = messages;
+        if (next.locale !== previous.locale) {
+          nextMessages = authenticated
+            ? await loadMessages(next.locale)
+            : publicMessages[next.locale];
+        }
         setPreferences(next);
         setMessages(nextMessages);
         apply(next);
@@ -197,7 +214,15 @@ export function PreferencesProvider({
         setSaving(false);
       }
     },
-    [authenticated, messages, preferences, router, saving, refreshing],
+    [
+      authenticated,
+      messages,
+      preferences,
+      publicMessages,
+      router,
+      saving,
+      refreshing,
+    ],
   );
 
   return (
