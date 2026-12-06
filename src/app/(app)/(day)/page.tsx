@@ -1,5 +1,6 @@
 import { forbidden, redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { Suspense } from "react";
 import { MyDayScreen } from "../../../features/my-day/my-day-screen";
 import type { MyDay } from "../../../lib/my-day";
 import { can } from "../../../server/auth/permissions";
@@ -20,10 +21,12 @@ export default async function HomePage() {
     if (error instanceof TaskError && error.code === "FORBIDDEN") forbidden();
   }
   return (
-    <MyDayScreen
-      actorId={actor.id}
-      canReadOverview={can(actor, "overview.read")}
-      initialData={data}
-    />
+    <Suspense>
+      <MyDayScreen
+        actorId={actor.id}
+        canReadOverview={can(actor, "overview.read")}
+        initialData={data}
+      />
+    </Suspense>
   );
 }

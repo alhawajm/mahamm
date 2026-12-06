@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { PreferencesControls } from "../../components/preferences-controls";
@@ -28,14 +28,23 @@ export function Welcome({
   const statuses = useTranslations("Ui.status");
   const ready = useSyncExternalStore(subscribe, clientReady, serverReady);
   const canInstall = useInstallOffer();
+  const heading = useRef<HTMLHeadingElement>(null);
   const continueButton = useRef<HTMLButtonElement>(null);
   const { saving, error: preferenceError } = usePreferences();
   const router = useRouter();
   const [step, setStep] = useState(1);
+  const previousStep = useRef(step);
   const [finishing, setFinishing] = useState(false);
   const [error, setError] = useState<Failure | null>(null);
   const busy = !ready || saving || finishing;
   const blocked = busy || preferenceError !== null;
+
+  useLayoutEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    heading.current?.focus();
+  }, [step]);
+
   async function finish() {
     if (blocked) return;
     setFinishing(true);
@@ -123,7 +132,7 @@ export function Welcome({
         </Button>
       </div>
       <section className={styles.step} aria-labelledby="welcome-heading">
-        <h2 id="welcome-heading" tabIndex={-1}>
+        <h2 id="welcome-heading" ref={heading} tabIndex={-1}>
           {t(
             step === 1
               ? "languageTitle"
@@ -201,12 +210,7 @@ export function Welcome({
             id="welcome-back"
             variant="ghost"
             disabled={busy}
-            onClick={() => {
-              setStep(step - 1);
-              requestAnimationFrame(() =>
-                document.getElementById("welcome-heading")?.focus(),
-              );
-            }}
+            onClick={() => setStep(step - 1)}
           >
             {t("back")}
           </Button>
@@ -220,12 +224,8 @@ export function Welcome({
           disabled={blocked}
           loading={finishing}
           onClick={() => {
-            if (step < 3) {
-              setStep(step + 1);
-              requestAnimationFrame(() =>
-                document.getElementById("welcome-heading")?.focus(),
-              );
-            } else void finish();
+            if (step < 3) setStep(step + 1);
+            else void finish();
           }}
         >
           {t(step === 3 ? "finish" : "continue")}

@@ -1,4 +1,10 @@
-import { expect, test, type APIResponse, type Route } from "@playwright/test";
+import {
+  expect,
+  test,
+  type APIResponse,
+  type Request,
+  type Route,
+} from "@playwright/test";
 import ar from "../../messages/ar.json" with { type: "json" };
 import en from "../../messages/en.json" with { type: "json" };
 import { seedDatabase } from "../../prisma/seed";
@@ -232,11 +238,42 @@ test.describe("P1-11 in-app daily digest", () => {
         const digestResponse = page.waitForResponse(
           (response) => new URL(response.url()).pathname === digestPath,
         );
-        if (locale === "en") {
-          await toggle.focus();
-          await page.keyboard.press("Space");
-        } else {
-          await toggle.click();
+        const releaseAsset = Promise.withResolvers<void>();
+        const isAppScript = (url: URL) =>
+          url.origin === fixtureOrigin &&
+          url.pathname.startsWith("/_next/static/") &&
+          url.pathname.endsWith(".js");
+        const holdAsset = async (route: Route) => {
+          await releaseAsset.promise;
+          await route.continue();
+        };
+        let requestedDigest = false;
+        const noteDigestRequest = (request: Request) => {
+          if (new URL(request.url()).pathname === digestPath)
+            requestedDigest = true;
+        };
+        page.on("request", noteDigestRequest);
+        await page.route(isAppScript, holdAsset);
+        try {
+          const waitingAsset = page.waitForRequest(isAppScript, {
+            timeout: 20_000,
+          });
+          if (locale === "en") {
+            await toggle.focus();
+            await page.keyboard.press("Space");
+          } else {
+            await toggle.click();
+          }
+          await waitingAsset;
+          await expect(toggle).toHaveAttribute("aria-expanded", "true");
+          await expect(
+            digest.getByLabel(copy.DailyDigest.loading),
+          ).toBeVisible();
+          expect(requestedDigest).toBe(false);
+        } finally {
+          releaseAsset.resolve();
+          page.off("request", noteDigestRequest);
+          await page.unroute(isAppScript, holdAsset);
         }
         const response = await digestResponse;
         expect(response.status()).toBe(200);
