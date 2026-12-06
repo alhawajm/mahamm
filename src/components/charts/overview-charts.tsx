@@ -195,7 +195,8 @@ function InteractivePlot({
                 data-chart-mark={key}
                 data-active={active.key === key || undefined}
                 key={key}
-                onPointerEnter={(event) => {
+                onPointerMove={(event) => {
+                  // Layout changes can put a bar under a stationary pointer.
                   if (event.pointerType !== "touch") setHoveredKey(key);
                 }}
                 onClick={() => {
