@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
-import { Button } from "../../components/ui/controls";
+import { Button } from "../../components/ui/basic-controls";
 import { Skeleton } from "../../components/ui/content";
 import {
   dailyDigestActorHeader,

@@ -17,7 +17,7 @@ import {
   type Status,
   type StatusLabels,
 } from "../../components/ui/content";
-import { Button } from "../../components/ui/controls";
+import { Button } from "../../components/ui/basic-controls";
 import type { MyDay, MyDaySection, MyDayTask } from "../../lib/my-day";
 import { acceptedTaskNeedsDecision } from "../../lib/needs-decision";
 import {

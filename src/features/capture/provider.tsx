@@ -64,10 +64,19 @@ import { removeOfflineCapture, saveOfflineCapture } from "./offline-queue";
 import { useCaptureQueue } from "./use-capture-queue";
 
 const CaptureState = createContext<CaptureController | null>(null);
-const CaptureControls = createContext<Pick<
-  CaptureController,
-  "online" | "open" | "queuedCount" | "hasOfflineReview" | "syncOffline"
-> | null>(null);
+const CaptureControls = createContext<
+  | (Pick<
+      CaptureController,
+      | "online"
+      | "open"
+      | "close"
+      | "sheetOpen"
+      | "queuedCount"
+      | "hasOfflineReview"
+      | "syncOffline"
+    > & { hasDraft: boolean })
+  | null
+>(null);
 const emptyDetails = (): CaptureDetails => ({
   description: "",
   checklistText: "",
@@ -653,9 +662,29 @@ export function CaptureProvider({
   const syncOffline = useCallback(() => {
     void replayOffline();
   }, [replayOffline]);
+  const close = useCallback(() => setSheetOpen(false), []);
+  const hasDraft = Boolean(draft.input.trim());
   const controls = useMemo(
-    () => ({ online, open, queuedCount, hasOfflineReview, syncOffline }),
-    [online, open, queuedCount, hasOfflineReview, syncOffline],
+    () => ({
+      online,
+      open,
+      close,
+      sheetOpen,
+      hasDraft,
+      queuedCount,
+      hasOfflineReview,
+      syncOffline,
+    }),
+    [
+      online,
+      open,
+      close,
+      sheetOpen,
+      hasDraft,
+      queuedCount,
+      hasOfflineReview,
+      syncOffline,
+    ],
   );
   return (
     <CaptureState.Provider
@@ -750,7 +779,7 @@ export function CaptureProvider({
           setFocusVersion((value) => value + 1);
         },
         open,
-        close: () => setSheetOpen(false),
+        close,
         setProjectScope,
       }}
     >

@@ -13,7 +13,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { lazy, Suspense, useRef, useState, type KeyboardEvent } from "react";
 import { DirectionalIcon } from "../../components/directional-icon";
 import { EmptyState } from "../../components/ui/content";
-import { Button } from "../../components/ui/controls";
+import { Button } from "../../components/ui/basic-controls";
 import { useToast } from "../../components/ui/overlays";
 import { ignoreShortcut, taskShortcut } from "../../lib/keyboard-shortcuts";
 import {
@@ -23,7 +23,7 @@ import {
   type MyDaySection,
   type MyDayTask,
 } from "../../lib/my-day";
-import { myRequestsPath } from "../../lib/my-requests";
+import { myRequestsPath } from "../../lib/workspace-links";
 import { calendarWeekday } from "../../lib/time";
 import { useCaptureControls } from "../capture/provider";
 import { DayPlanEntry } from "../day-plan/day-plan-entry";

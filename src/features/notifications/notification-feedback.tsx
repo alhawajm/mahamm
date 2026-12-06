@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 import { Skeleton } from "../../components/ui/content";
-import { Button } from "../../components/ui/controls";
+import { Button } from "../../components/ui/basic-controls";
 import styles from "./notifications.module.css";
 
 export function NotificationLoading() {

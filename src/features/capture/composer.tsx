@@ -25,15 +25,14 @@ import {
   Button,
   Checkbox,
   Chip,
-  Combobox,
   Field,
   Input,
-  Select,
   Textarea,
   fieldDescriptionId,
-  type SelectOption,
-} from "../../components/ui/controls";
+} from "../../components/ui/basic-controls";
+import controlStyles from "../../components/ui/controls.module.css";
 import { Sheet } from "../../components/ui/overlays";
+import type { SelectOption } from "../../components/ui/select";
 import type {
   CaptureDraftKind,
   CaptureReferenceKind,
@@ -41,7 +40,7 @@ import type {
 import { normalizeForMatch } from "../../lib/capture/normalize";
 import { calendarDateToStorage } from "../../lib/time";
 import { phoneCaptureTriggerId } from "./phone-startup";
-import { useCapture } from "./provider";
+import { useCapture, useCaptureControls } from "./provider";
 import type { CaptureController } from "./types";
 import styles from "./composer.module.css";
 
@@ -72,6 +71,46 @@ interface Suggestion {
   id: string;
   name: string;
   workloadCount?: number | null;
+}
+
+function CaptureChoice({
+  id,
+  value,
+  disabled,
+  placeholder,
+  options,
+  onValueChange,
+}: {
+  id: string;
+  value: string;
+  disabled?: boolean;
+  placeholder: string;
+  options: readonly SelectOption[];
+  onValueChange(value: string): void;
+}) {
+  return (
+    <select
+      id={id}
+      className={controlStyles.input}
+      value={options.some((option) => option.value === value) ? value : ""}
+      disabled={disabled || options.length === 0}
+      onChange={(event) => onValueChange(event.currentTarget.value)}
+    >
+      <option value="" disabled>
+        {placeholder}
+      </option>
+      {options.map((option) => (
+        <option
+          key={option.value}
+          value={option.value}
+          dir="auto"
+          disabled={option.disabled}
+        >
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
 }
 function Composer({
   surface,
@@ -601,43 +640,35 @@ function Composer({
           role={capture.problem === "unresolved" ? "alert" : "status"}
         >
           <p>{t("unresolved")}</p>
-          {[...resolutionKinds].map((referenceKind) => (
-            <Field
-              key={referenceKind}
-              id={`capture-resolve-${referenceKind}-${surface}`}
-              label={t(
-                referenceKind === "person" ? "choosePerson" : "chooseProject",
-              )}
-            >
-              <Combobox
-                id={`capture-resolve-${referenceKind}-${surface}`}
-                value={capture.draft.choices[referenceKind]?.id ?? ""}
-                placeholder={t(
-                  referenceKind === "person" ? "choosePerson" : "chooseProject",
-                )}
-                searchLabel={t(
-                  referenceKind === "person"
-                    ? "searchPeople"
-                    : "searchProjects",
-                )}
-                emptyLabel={t(
-                  referenceKind === "person" ? "noPeople" : "noProjects",
-                )}
-                options={
-                  referenceKind === "person"
-                    ? capture.lookup!.users.map((person) => ({
-                        value: person.id,
-                        label: name(person),
-                      }))
-                    : capture.lookup!.projects.map((project) => ({
-                        value: project.id,
-                        label: project.name,
-                      }))
-                }
-                onValueChange={(id) => choose(referenceKind, id, false)}
-              />
-            </Field>
-          ))}
+          {[...resolutionKinds].map((referenceKind) => {
+            const choosingPerson = referenceKind === "person";
+            const id = `capture-resolve-${referenceKind}-${surface}`;
+            const label = t(choosingPerson ? "choosePerson" : "chooseProject");
+            const options = choosingPerson
+              ? capture.lookup!.users.map((person) => ({
+                  value: person.id,
+                  label: name(person),
+                }))
+              : capture.lookup!.projects.map((project) => ({
+                  value: project.id,
+                  label: project.name,
+                }));
+            return (
+              <Field key={referenceKind} id={id} label={label}>
+                <CaptureChoice
+                  id={id}
+                  value={capture.draft.choices[referenceKind]?.id ?? ""}
+                  placeholder={
+                    options.length
+                      ? label
+                      : t(choosingPerson ? "noPeople" : "noProjects")
+                  }
+                  options={options}
+                  onValueChange={(value) => choose(referenceKind, value, false)}
+                />
+              </Field>
+            );
+          })}
           {canClearProject && (
             <Button variant="ghost" onClick={() => literal("project")}>
               {t("offlineNoProject")}
@@ -717,6 +748,7 @@ const CaptureDetailsFields = memo(function CaptureDetailsFields({
 }) {
   const t = useTranslations("Capture");
   const locale = useLocale();
+  const [expanded, setExpanded] = useState(false);
   const requester = details.requesterId ?? actorId;
   const requesterOptions: SelectOption[] = (lookup?.users ?? []).map(
     (person) => ({
@@ -731,56 +763,62 @@ const CaptureDetailsFields = memo(function CaptureDetailsFields({
       disabled: true,
     });
   return (
-    <details id={`capture-details-${surface}`} className={styles.details}>
+    <details
+      id={`capture-details-${surface}`}
+      className={styles.details}
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+    >
       <summary>{t("details")}</summary>
-      <div className={styles.detailFields}>
-        <Field id={`capture-requester-${surface}`} label={t("requester")}>
-          <Select
-            id={`capture-requester-${surface}`}
-            value={lookup ? requester : ""}
-            options={requesterOptions}
-            disabled={!lookup}
-            placeholder={t(contextError ? "contextFailed" : "contextLoading")}
-            onValueChange={(requesterId) => patchDetails({ requesterId })}
-          />
-        </Field>
-        <Field id={`capture-description-${surface}`} label={t("description")}>
-          <Textarea
-            id={`capture-description-${surface}`}
-            value={details.description}
-            onChange={(event) =>
-              patchDetails({ description: event.target.value })
-            }
-          />
-        </Field>
-        <Field
-          id={`capture-checklist-${surface}`}
-          label={t("checklist")}
-          helper={t("checklistHelp")}
-        >
-          <Textarea
+      {expanded && (
+        <div className={styles.detailFields}>
+          <Field id={`capture-requester-${surface}`} label={t("requester")}>
+            <CaptureChoice
+              id={`capture-requester-${surface}`}
+              value={lookup ? requester : ""}
+              options={requesterOptions}
+              disabled={!lookup}
+              placeholder={t(contextError ? "contextFailed" : "contextLoading")}
+              onValueChange={(requesterId) => patchDetails({ requesterId })}
+            />
+          </Field>
+          <Field id={`capture-description-${surface}`} label={t("description")}>
+            <Textarea
+              id={`capture-description-${surface}`}
+              value={details.description}
+              onChange={(event) =>
+                patchDetails({ description: event.target.value })
+              }
+            />
+          </Field>
+          <Field
             id={`capture-checklist-${surface}`}
-            value={details.checklistText}
-            aria-describedby={fieldDescriptionId(
-              `capture-checklist-${surface}`,
-            )}
-            onChange={(event) =>
-              patchDetails({ checklistText: event.target.value })
-            }
-          />
-        </Field>
-        <div>
-          <Checkbox
-            id={`capture-private-${surface}`}
-            checked={details.isPrivate}
-            label={t("private")}
-            onCheckedChange={(checked) =>
-              patchDetails({ isPrivate: checked === true })
-            }
-          />
-          <p className={styles.helper}>{t("privateHelp")}</p>
+            label={t("checklist")}
+            helper={t("checklistHelp")}
+          >
+            <Textarea
+              id={`capture-checklist-${surface}`}
+              value={details.checklistText}
+              aria-describedby={fieldDescriptionId(
+                `capture-checklist-${surface}`,
+              )}
+              onChange={(event) =>
+                patchDetails({ checklistText: event.target.value })
+              }
+            />
+          </Field>
+          <div>
+            <Checkbox
+              id={`capture-private-${surface}`}
+              checked={details.isPrivate}
+              label={t("private")}
+              onCheckedChange={(checked) =>
+                patchDetails({ isPrivate: checked === true })
+              }
+            />
+            <p className={styles.helper}>{t("privateHelp")}</p>
+          </div>
         </div>
-      </div>
+      )}
     </details>
   );
 });
@@ -822,7 +860,7 @@ export function InlinePlanCapture() {
 }
 
 export function PhoneCapture() {
-  const capture = useCapture();
+  const capture = useCaptureControls();
   const t = useTranslations("Capture");
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);

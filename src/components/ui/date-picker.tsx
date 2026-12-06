@@ -14,7 +14,7 @@ import {
 } from "../../lib/time";
 import { DirectionalIcon } from "../directional-icon";
 import { calendarQuickDates } from "./calendar-dates";
-import { Button } from "./controls";
+import { Button } from "./basic-controls";
 import styles from "./date-picker.module.css";
 
 export interface DatePickerLabels {

@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { DirectionalIcon } from "../directional-icon";
 import { Skeleton } from "../ui/content";
-import { Button } from "../ui/controls";
+import { Button } from "../ui/basic-controls";
 import styles from "./route-placeholder.module.css";
 
 const pageIcons = {

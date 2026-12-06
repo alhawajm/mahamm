@@ -111,6 +111,83 @@ test.describe("P1-13 search and keyboard shortcuts", () => {
   ] as const) {
     const { locale, theme, width, height, copy } = variant;
 
+    test(`${locale}/${width}: keeps the first query while the search options load`, async ({
+      page,
+    }) => {
+      const where = { id: actorId };
+      const original = await database.user.findUniqueOrThrow({
+        where,
+        select: { locale: true, theme: true, updatedAt: true },
+      });
+      let release!: () => void;
+      let scriptRequested!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const firstScript = new Promise<void>((resolve) => {
+        scriptRequested = resolve;
+      });
+      const isAppScript = (url: URL) =>
+        url.origin === fixtureOrigin &&
+        url.pathname.startsWith("/_next/static/") &&
+        url.pathname.endsWith(".js");
+
+      try {
+        await database.user.update({ where, data: { locale, theme } });
+        await signInTaskPersona(page.request, "ali");
+        await page.setViewportSize({ width, height });
+        const hydrated = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === "/api/notifications/unread" &&
+            response.ok(),
+        );
+        await page.goto("/", { waitUntil: "load" });
+        await hydrated;
+        await page.route(isAppScript, async (route) => {
+          scriptRequested();
+          await held;
+          await route.continue();
+        });
+
+        await page
+          .getByRole("button", { name: copy.Shell.search })
+          .press("Enter");
+        await firstScript;
+        const palette = page.getByRole("dialog", { name: copy.Search.title });
+        const loadingInput = palette.getByRole("searchbox", {
+          name: copy.Search.input,
+        });
+        await expect(loadingInput).toBeFocused();
+        await expect(palette.locator("[cmdk-input]")).toHaveCount(0);
+        const query = locale === "ar" ? "ساره" : "Sara";
+        await page.keyboard.insertText(query);
+        await expect(loadingInput).toHaveValue(query);
+
+        const search = searchResponse(
+          page,
+          (params) => params.get("q") === query,
+        );
+        release();
+        const response = await search;
+        expect(response.status()).toBe(200);
+        expect(response.request().headers()[searchActorHeader]).toBe(actorId);
+        await expect(palette.locator("[cmdk-input]")).toHaveValue(query);
+        await expect(
+          palette.getByRole("combobox", { name: copy.Search.input }),
+        ).toBeFocused();
+        await expect(
+          palette
+            .getByRole("option")
+            .filter({ hasText: query === "Sara" ? "Sara" : "سارة" })
+            .first(),
+        ).toBeVisible();
+      } finally {
+        release();
+        await page.unroute(isAppScript);
+        await database.user.update({ where, data: original });
+      }
+    });
+
     test(`${locale}/${width}: search matches owner aliases, protects privacy and opens recent work`, async ({
       page,
     }) => {

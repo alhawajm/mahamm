@@ -2,21 +2,20 @@ import { z } from "zod";
 import { taskDateSchema, taskIdentifierSchema } from "./tasks";
 import { calendarWeekday } from "./time";
 
-export const weeklySummaryHeader = "x-mahamm-weekly-summary";
+export {
+  weeklySummaryHeader,
+  weeklySummaryHref,
+  weeklySummaryPath,
+} from "./workspace-links";
 export const weeklySummaryActorHeader = "x-mahamm-weekly-summary-actor";
 export const weeklySummaryNotificationType = "WEEKLY_SUMMARY";
 export const weeklySummaryNotificationPrefix = "summary:in-app:";
-export const weeklySummaryPath = "/overview/weekly-summary";
 export const weeklySummaryAttentionLimit = 7;
 export const weeklySummaryHighlightLimit = 5;
 
 export const weeklySummaryWeekSchema = taskDateSchema.pipe(
   z.string().refine((date) => calendarWeekday(date) === 0),
 );
-
-export function weeklySummaryHref(weekStart: string) {
-  return `${weeklySummaryPath}?week=${encodeURIComponent(weekStart)}`;
-}
 
 const id = taskIdentifierSchema;
 const count = z.number().int().nonnegative();

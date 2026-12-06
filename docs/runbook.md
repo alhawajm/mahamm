@@ -6,15 +6,15 @@ Owner: Mohamed Al Hawaj. P0-08 production operations are implemented and verifie
 
 Railway workspace: **Markos AI's Projects**. Project: [mahamm](https://railway.com/project/b5f55c1b-70d3-42b0-87f8-e1da4fda8c36), ID `b5f55c1b-70d3-42b0-87f8-e1da4fda8c36`. Environment: `production`, ID `c191d502-7bd2-4fa6-ae1d-a4b0f23992de`.
 
-| Resource      | Provisioned identifier / intended address        | Readiness evidence                                                                 |
-| ------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| Postgres      | `c185d8ce-c0d8-45e7-833a-49e80732160b`           | PostgreSQL 16, private connectivity and migration application verified             |
-| Web           | `bc9c493f-6785-45ef-8462-40d964451a95`           | Healthy application deployment and real sign-in verified                           |
-| Jobs          | `2f482cfc-bf6f-4f48-a997-fd508b23a83d`           | Two successive automatic five-minute buckets verified                              |
-| Backups       | `6a273895-fb48-434d-b813-e28bd72dadd7`           | Nightly schedule configured; off-schedule live backup and scratch restore verified |
-| Public origin | `https://web-production-ba935f0e.up.railway.app` | HTTPS readiness and user-confirmed Microsoft sign-in verified                      |
+| Resource      | Provisioned identifier / intended address        | Readiness evidence                                                     |
+| ------------- | ------------------------------------------------ | ---------------------------------------------------------------------- |
+| Postgres      | `c185d8ce-c0d8-45e7-833a-49e80732160b`           | PostgreSQL 16, private connectivity and migration application verified |
+| Web           | `bc9c493f-6785-45ef-8462-40d964451a95`           | Healthy application deployment and real sign-in verified               |
+| Jobs          | `2f482cfc-bf6f-4f48-a997-fd508b23a83d`           | Two successive automatic five-minute buckets verified                  |
+| Backups       | `6a273895-fb48-434d-b813-e28bd72dadd7`           | Nightly backup and repeat scratch restore verified                     |
+| Public origin | `https://web-production-ba935f0e.up.railway.app` | HTTPS readiness and user-confirmed Microsoft sign-in verified          |
 
-The user explicitly chose **Hobby**, approving encrypted nightly backups with verified restores as the replacement for mandatory daily/weekly Railway volume backups. The volume-backup API rejected the current plan; **volume backups are not enabled and no Pro upgrade is authorized**. This approved exception is recorded in the decisions log. The replacement must still be demonstrated before the milestone is complete.
+Raedat uses Railway **Hobby** with encrypted nightly backups and verified scratch restores. See the decisions log for the approved backup plan and the recovery ledger below for the latest checks.
 
 - [x] Production web deployment is healthy and uses the intended committed application revision.
 - [x] Real company Microsoft sign-in succeeds at the production origin; fixture login is absent.
@@ -108,7 +108,7 @@ Scheduler failure summaries independently use those optional sender variables on
 
 ## Encrypted backups and recovery
 
-Detailed implementation and command options are maintained in [backup tools](backup-tools.md). The dedicated runner image is [infra/backup.Dockerfile](../infra/backup.Dockerfile). Its configured nightly schedule is `0 23 * * *` UTC (02:00 Bahrain); an off-schedule production upload and restore passed. The next overnight trigger is scheduled, not yet observed. The current contracts are:
+Detailed implementation and command options are maintained in [backup tools](backup-tools.md). The dedicated runner image is [infra/backup.Dockerfile](../infra/backup.Dockerfile). Its nightly schedule is `0 23 * * *` UTC (02:00 Bahrain). Recent overnight executions and a repeat scratch restore are recorded below. The current contracts are:
 
 - `BACKUP_DATABASE_URL` explicitly identifies the source; there is no application-URL fallback.
 - `BACKUP_ENCRYPTION_KEY` is a canonical base64-encoded 32-byte key, supplied privately and kept recoverable separately from the bucket.
@@ -179,3 +179,18 @@ Native validation release: commit `5aef14287ef39d1b5252edfaf03b5b9b9d88d9c6` que
 Prisma migrations use an advisory lock. If independently deployed services contend through a long migration, one new pre-deploy can fail after the lock deadline; retry that deployment after the migration finishes. Keep the prior compatible image and never disable the migration lock or rewrite applied migrations.
 
 Update results only after the corresponding check succeeds. Leave failed or unverified gates visible and record corrective action without publishing secrets.
+
+## Repeat restore drill · 6 December 2026
+
+Maintainer **Mohamed Al Hawaj**. The recovery rehearsal used the latest successful nightly object, `mahamm/postgres/v1/2026-12-05T23-02-13-741Z_67b882ed-0b89-4b90-9ab7-17f6c7895447.enc`. The scheduled backup completed at 23:02:16 UTC on 5 December (02:02 Bahrain on 6 December) under deployment `416292f8-45c2-4717-a1cf-0146388dc9f8`. A read-only bucket check confirmed the uploaded size of 261,218 encrypted bytes and the ciphertext hash metadata. The 3 and 4 December nightly executions also succeeded.
+
+| Check                             | Result                                                                                                                                                                                                                                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scratch isolation                 | PostgreSQL 16.15, new empty database `mahamm_restore_p308_15f8082eb426`, loopback on port 5549, temporary memory-backed storage and zero published ports. The scratch container was removed after verification.                                                                                                     |
+| Recovery credentials and archive  | The independently retained recovery key authenticated the downloaded archive. The restore CLI validated the archive format, length and SHA-256 before restoring in one transaction.                                                                                                                                 |
+| Exact snapshot comparison         | All 33 public-table row counts and schema SHA-256 `0cf69b9b0c745d69ffbba7b42a035fa23678a24a227d3a85dacc55fa4a56b7c0` matched the encrypted manifest. The source held 11 applied migrations through `20261203010000_event_templates`. Aggregate checks passed for task owner references and accepted task due dates. |
+| Profile-photo migration rehearsal | After the exact comparison, applied `20261203020000_microsoft_profile_photos` SQL directly in a separate scratch transaction. All 33 original table counts stayed the same. The new cache started empty and its cascading user foreign key was validated.                                                           |
+| Duration                          | Restore CLI 3.268 seconds. The full 27.892 seconds included provider checks, setup, comparison, migration rehearsal and cleanup. The drill ran 07:53:17–07:53:45 UTC on 6 December.                                                                                                                                 |
+| Next drill                        | By 6 March 2027, or sooner after a material change. Mohamed Al Hawaj owns the repeat check.                                                                                                                                                                                                                         |
+
+The drill used read-only access to production storage and made all database changes on scratch.

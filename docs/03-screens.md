@@ -91,7 +91,7 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
 - **Purpose:** add a task in seconds. **Primary action:** Add (Enter).
 - **Layout:** single text field with placeholder rotating examples in the current language ("Try: Prepare report @Ali Thursday"). Below the field, live **chips** for recognized parts. Secondary row (collapsed): Requested by · Description · Checklist · Private.
 - **Behavior:** see J2 and parser spec in `05-data-model-and-rules.md` §6. On a cold phone load, pressing `+` shows the button's pending state and opens the same capture sheet as soon as it can accept input. Field keeps focus after adding. `@` / `#` open autocomplete (people show avatar + current load "4 this week"). Arrow keys + Enter select.
-- **Notes:** the field accepts mixed Arabic/English text with `dir="auto"`. Once the workspace has loaded, offline Add saves to the device and keeps focus in the same composer. A count shows tasks waiting to sync. A saved task that needs attention opens for review in the same composer.
+- **Notes:** the field accepts mixed Arabic/English text with `dir="auto"`. Requested by and explicit choices for unresolved people or projects use the device’s standard selection control. Once the workspace has loaded, these choices and offline Add work in the same composer. A count shows tasks waiting to sync. A saved task that needs attention opens for review in the same composer.
 
 ## S05 · Inbox
 - **Purpose:** respond to requests. **Primary action:** Accept.

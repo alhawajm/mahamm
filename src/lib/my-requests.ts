@@ -2,7 +2,7 @@ import { z } from "zod";
 import { inboxOutcomeSchema, inboxPersonSchema } from "./inbox";
 import { taskDtoSchema, taskIdentifierSchema } from "./tasks";
 
-export const myRequestsPath = "/my-requests";
+export { myRequestsPath } from "./workspace-links";
 export const myRequestsActorHeader = "x-mahamm-my-requests-actor";
 const id = taskIdentifierSchema;
 

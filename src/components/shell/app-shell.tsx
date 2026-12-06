@@ -10,14 +10,14 @@ import * as Tooltip from "radix-ui/tooltip";
 import { useState, type ReactNode } from "react";
 import { DesktopCapture } from "../../features/capture/composer";
 import { Notifications } from "../../features/notifications/notifications";
-import { disconnectDevicePush } from "../../features/push/browser";
+import { disconnectDevicePush } from "../../features/push/device-disconnect";
 import { ShortcutPreferenceProvider } from "../../features/search/keyboard-preference";
 import { WorkspaceSearch } from "../../features/search/workspace-search";
 import { BrandWordmark } from "../brand-wordmark";
 import { PreferencesControls } from "../preferences-controls";
 import { usePreferences } from "../preferences-provider";
 import { Avatar } from "../ui/content";
-import { Button } from "../ui/controls";
+import { Button } from "../ui/basic-controls";
 import {
   ShellHint,
   ShellNavigation,
