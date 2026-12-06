@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import iconSource from "../../public/icons/source.json";
 import { PreferencesProvider } from "../components/preferences-provider";
 import { phoneCaptureStartup } from "../features/capture/phone-startup";
@@ -51,7 +51,7 @@ export async function generateViewport(): Promise<Viewport> {
 export default async function RootLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  const locale = await getLocale();
+  const [locale, messages] = await Promise.all([getLocale(), getMessages()]);
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const { preferences, authenticated } = await getPresentation();
   const theme =
@@ -83,6 +83,7 @@ export default async function RootLayout({
       <body>
         <PreferencesProvider
           initial={preferences}
+          initialMessages={messages}
           authenticated={authenticated}
         >
           {children}

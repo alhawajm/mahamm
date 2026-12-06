@@ -24,12 +24,24 @@ export function PreferencesControls({
   disabled?: boolean;
 }) {
   const t = useTranslations("Preferences");
-  const { preferences, saving, saved, error, update, retry } = usePreferences();
+  const {
+    preferences,
+    saving,
+    saved,
+    error,
+    prepareLanguageOptions,
+    update,
+    retry,
+  } = usePreferences();
   const hydrated = useSyncExternalStore(subscribe, clientReady, serverReady);
   const busy = disabled || !hydrated || saving;
+  const showLanguage = fields.includes("locale");
   const languageId = `${idPrefix}-language`;
   const themeId = `${idPrefix}-theme`;
   const lastControl = useRef<HTMLSelectElement | null>(null);
+  useEffect(() => {
+    if (showLanguage) prepareLanguageOptions();
+  }, [prepareLanguageOptions, showLanguage]);
   useEffect(() => {
     if (
       !saving &&
@@ -52,7 +64,7 @@ export function PreferencesControls({
       data-single-field={fields.length === 1 || undefined}
       aria-busy={busy}
     >
-      {fields.includes("locale") && (
+      {showLanguage && (
         <label className="preference-field" htmlFor={languageId}>
           <span>{t("language")}</span>
           <select

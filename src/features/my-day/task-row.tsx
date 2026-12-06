@@ -12,6 +12,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import * as DropdownMenu from "radix-ui/dropdown-menu";
 import { useDirection } from "radix-ui/direction";
+import { useState } from "react";
 import {
   TaskRow,
   type Status,
@@ -136,16 +137,18 @@ function RelativeDue({ task, day }: { task: MyDayTask; day: MyDay }) {
     ? workingDaysBetween(date, day.today, new Set(day.holidays))
     : 0;
   const absolute = formatDate(date, locale, { dateStyle: "full" });
-  let label = formatDate(date, locale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  let label: string;
   if (overdue) label = lateDays ? t("late", { days: lateDays }) : t("pastDue");
   else if (date === day.today) label = dateText("today");
   else if (date === addCalendarDays(day.today, 1)) label = dateText("tomorrow");
   else if (date > day.today && date <= addCalendarDays(day.today, 6)) {
     label = formatDate(date, locale, { weekday: "short" });
+  } else {
+    label = formatDate(date, locale, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
   }
   return (
     <span
@@ -172,8 +175,9 @@ function RowMenu({
 }) {
   const t = useTranslations("MyDay");
   const dir = useDirection();
+  const [open, setOpen] = useState(false);
   return (
-    <DropdownMenu.Root dir={dir}>
+    <DropdownMenu.Root dir={dir} open={open} onOpenChange={setOpen}>
       <DropdownMenu.Trigger asChild>
         <Button
           type="button"
@@ -192,15 +196,16 @@ function RowMenu({
           className={styles.menu}
           aria-label={t("more")}
         >
-          {actions.map((action) => (
-            <DropdownMenu.Item
-              key={action}
-              className={styles.menuItem}
-              onSelect={() => requestAnimationFrame(() => onAction(action))}
-            >
-              {t(`action.${action}`)}
-            </DropdownMenu.Item>
-          ))}
+          {open &&
+            actions.map((action) => (
+              <DropdownMenu.Item
+                key={action}
+                className={styles.menuItem}
+                onSelect={() => requestAnimationFrame(() => onAction(action))}
+              >
+                {t(`action.${action}`)}
+              </DropdownMenu.Item>
+            ))}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -213,6 +218,8 @@ export function DayTaskRow({
   section,
   selected,
   disabled,
+  labels,
+  statusMenuLabel,
   onAction,
 }: {
   task: MyDayTask;
@@ -220,21 +227,15 @@ export function DayTaskRow({
   section: MyDaySection;
   selected: boolean;
   disabled: boolean;
+  labels: StatusLabels;
+  statusMenuLabel: string;
   onAction(action: TaskCommand): void;
 }) {
   const t = useTranslations("MyDay");
   const plan = useTranslations("DayPlan");
-  const status = useTranslations("Ui.status");
   const locale = useLocale();
   const router = useRouter();
   const href = `/tasks/${encodeURIComponent(task.id)}`;
-  const labels: StatusLabels = {
-    TODO: status("TODO"),
-    IN_PROGRESS: status("IN_PROGRESS"),
-    IN_REVIEW: status("IN_REVIEW"),
-    DONE: status("DONE"),
-    DROPPED: status("DROPPED"),
-  };
   const actions = taskCommands(task);
   const waiting = section === "waiting";
   const plannedToday = section === "overdue" && task.plannedDate === day.today;
@@ -259,7 +260,7 @@ export function DayTaskRow({
       title={task.title}
       status={task.status}
       labels={labels}
-      menuLabel={status("menu")}
+      menuLabel={statusMenuLabel}
       selected={selected}
       disabled={disabled}
       compactActions

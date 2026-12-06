@@ -10,9 +10,7 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { NextIntlClientProvider } from "next-intl";
-import en from "../../messages/en.json";
-import ar from "../../messages/ar.json";
+import { NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import type { Preferences, PreferencesPatch } from "../lib/preferences";
 
 type SaveError =
@@ -22,10 +20,34 @@ type PreferenceContext = {
   saving: boolean;
   saved: boolean;
   error: SaveError | null;
+  prepareLanguageOptions(): void;
   update(patch: PreferencesPatch): Promise<boolean>;
   retry(): Promise<boolean>;
 };
 const Context = createContext<PreferenceContext | null>(null);
+const messagesByLocale = new Map<
+  Preferences["locale"],
+  Promise<AbstractIntlMessages>
+>();
+
+function loadMessages(
+  locale: Preferences["locale"],
+): Promise<AbstractIntlMessages> {
+  const cached = messagesByLocale.get(locale);
+  if (cached) return cached;
+  const request = (
+    locale === "ar"
+      ? import("../../messages/ar.json")
+      : import("../../messages/en.json")
+  )
+    .then((catalog) => catalog.default)
+    .catch((error: unknown) => {
+      messagesByLocale.delete(locale);
+      throw error;
+    });
+  messagesByLocale.set(locale, request);
+  return request;
+}
 
 function apply(preferences: Preferences) {
   const root = document.documentElement;
@@ -58,15 +80,18 @@ function saveDevicePreferences(preferences: Preferences) {
 
 export function PreferencesProvider({
   initial,
+  initialMessages,
   authenticated,
   children,
 }: {
   initial: Preferences;
+  initialMessages: AbstractIntlMessages;
   authenticated: boolean;
   children: ReactNode;
 }) {
   const router = useRouter();
   const [preferences, setPreferences] = useState(initial);
+  const [messages, setMessages] = useState(initialMessages);
   const [serverSnapshot, setServerSnapshot] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [refreshing, startRefresh] = useTransition();
@@ -78,6 +103,7 @@ export function PreferencesProvider({
   if (initial !== serverSnapshot) {
     setServerSnapshot(initial);
     setPreferences(initial);
+    setMessages(initialMessages);
   }
 
   useEffect(() => {
@@ -90,25 +116,36 @@ export function PreferencesProvider({
     return () => media.removeEventListener("change", changed);
   }, [preferences]);
 
+  const prepareLanguageOptions = useCallback(() => {
+    void loadMessages(preferences.locale === "ar" ? "en" : "ar").catch(
+      () => undefined,
+    );
+  }, [preferences.locale]);
+
   const update = useCallback(
     async (patch: PreferencesPatch) => {
       if (saving || refreshing) return false;
       const previous = preferences;
       const next = { ...previous, ...patch };
-      setPreferences(next);
-      apply(next);
       setSaved(false);
       setError(null);
       setFailedPatch(null);
-      if (!authenticated) {
-        saveDevicePreferences(next);
-        setSaved(true);
-        startRefresh(() => router.refresh());
-        return true;
-      }
-      setSaving(true);
+      if (authenticated || next.locale !== previous.locale) setSaving(true);
       let failure: SaveError = "unavailable";
       try {
+        const nextMessages =
+          next.locale === previous.locale
+            ? messages
+            : await loadMessages(next.locale);
+        setPreferences(next);
+        setMessages(nextMessages);
+        apply(next);
+        if (!authenticated) {
+          saveDevicePreferences(next);
+          setSaved(true);
+          startRefresh(() => router.refresh());
+          return true;
+        }
         const response = await fetch("/api/me/preferences", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -143,6 +180,8 @@ export function PreferencesProvider({
           locale: result.locale,
           theme: result.theme,
         };
+        if (confirmed.locale !== next.locale)
+          setMessages(await loadMessages(confirmed.locale));
         setPreferences(confirmed);
         apply(confirmed);
         setSaved(true);
@@ -150,6 +189,7 @@ export function PreferencesProvider({
         return true;
       } catch {
         setPreferences(previous);
+        setMessages(messages);
         apply(previous);
         setError(failure);
         setFailedPatch(patch);
@@ -158,7 +198,7 @@ export function PreferencesProvider({
         setSaving(false);
       }
     },
-    [authenticated, preferences, router, saving, refreshing],
+    [authenticated, messages, preferences, router, saving, refreshing],
   );
 
   return (
@@ -168,6 +208,7 @@ export function PreferencesProvider({
         saving: saving || refreshing,
         saved,
         error,
+        prepareLanguageOptions,
         update,
         retry: () =>
           failedPatch ? update(failedPatch) : Promise.resolve(false),
@@ -175,7 +216,7 @@ export function PreferencesProvider({
     >
       <NextIntlClientProvider
         locale={preferences.locale}
-        messages={preferences.locale === "ar" ? ar : en}
+        messages={messages}
         timeZone="Asia/Bahrain"
       >
         {children}
