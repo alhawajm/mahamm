@@ -64,19 +64,17 @@ import { removeOfflineCapture, saveOfflineCapture } from "./offline-queue";
 import { useCaptureQueue } from "./use-capture-queue";
 
 const CaptureState = createContext<CaptureController | null>(null);
-const CaptureControls = createContext<
-  | (Pick<
-      CaptureController,
-      | "online"
-      | "open"
-      | "close"
-      | "sheetOpen"
-      | "queuedCount"
-      | "hasOfflineReview"
-      | "syncOffline"
-    > & { hasDraft: boolean })
-  | null
->(null);
+const CaptureSheetOpen = createContext(false);
+const CaptureHasDraft = createContext(false);
+const CaptureControls = createContext<Pick<
+  CaptureController,
+  | "online"
+  | "open"
+  | "close"
+  | "queuedCount"
+  | "hasOfflineReview"
+  | "syncOffline"
+> | null>(null);
 const emptyDetails = (): CaptureDetails => ({
   description: "",
   checklistText: "",
@@ -663,28 +661,16 @@ export function CaptureProvider({
     void replayOffline();
   }, [replayOffline]);
   const close = useCallback(() => setSheetOpen(false), []);
-  const hasDraft = Boolean(draft.input.trim());
   const controls = useMemo(
     () => ({
       online,
       open,
       close,
-      sheetOpen,
-      hasDraft,
       queuedCount,
       hasOfflineReview,
       syncOffline,
     }),
-    [
-      online,
-      open,
-      close,
-      sheetOpen,
-      hasDraft,
-      queuedCount,
-      hasOfflineReview,
-      syncOffline,
-    ],
+    [online, open, close, queuedCount, hasOfflineReview, syncOffline],
   );
   return (
     <CaptureState.Provider
@@ -704,7 +690,6 @@ export function CaptureProvider({
         queuedCount,
         hasOfflineReview,
         reviewingOffline: reviewing !== null && !forbidden,
-        sheetOpen,
         focusVersion,
         editInput: (input) =>
           updateDraft(editCaptureDraft(draftRef.current, input)),
@@ -784,7 +769,11 @@ export function CaptureProvider({
       }}
     >
       <CaptureControls.Provider value={controls}>
-        {children}
+        <CaptureSheetOpen.Provider value={sheetOpen}>
+          <CaptureHasDraft.Provider value={Boolean(draft.input.trim())}>
+            {children}
+          </CaptureHasDraft.Provider>
+        </CaptureSheetOpen.Provider>
       </CaptureControls.Provider>
     </CaptureState.Provider>
   );
@@ -800,4 +789,12 @@ export function useCaptureControls() {
   const controls = useContext(CaptureControls);
   if (!controls) throw new Error("CaptureProvider is required.");
   return controls;
+}
+
+export function useCaptureSheetOpen() {
+  return useContext(CaptureSheetOpen);
+}
+
+export function useCaptureHasDraft() {
+  return useContext(CaptureHasDraft);
 }

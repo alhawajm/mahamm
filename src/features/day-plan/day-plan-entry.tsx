@@ -12,7 +12,7 @@ import {
 } from "react";
 import { Button } from "../../components/ui/basic-controls";
 import type { MyDay } from "../../lib/my-day";
-import { useCaptureControls } from "../capture/provider";
+import { useCaptureControls, useCaptureHasDraft } from "../capture/provider";
 import { LoadingSheet } from "../my-day/loading-sheet";
 import styles from "./day-plan-entry.module.css";
 
@@ -43,7 +43,8 @@ export function DayPlanEntry({
   empty: boolean;
 }) {
   const t = useTranslations("DayPlan");
-  const { online, hasDraft } = useCaptureControls();
+  const { online } = useCaptureControls();
+  const hasDraft = useCaptureHasDraft();
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const visible = usePrompt(day.planPrompt?.hideAt, day.now);

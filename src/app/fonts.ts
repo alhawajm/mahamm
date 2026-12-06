@@ -21,7 +21,6 @@ export const tajawal = localFont({
   ],
   variable: "--font-tajawal",
   display: "swap",
-  preload: false,
   adjustFontFallback: false,
   fallback: [],
   declarations: [
@@ -53,7 +52,6 @@ export const montserrat = localFont({
   ],
   variable: "--font-montserrat",
   display: "swap",
-  preload: false,
   adjustFontFallback: false,
   fallback: [],
   declarations: [

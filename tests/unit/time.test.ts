@@ -434,13 +434,15 @@ describe("host time-zone independence", () => {
     "time.todayInBusinessTz(new Date('2026-10-27T21:00:00.000Z')),",
     "time.addWorkingDays('2026-12-15', 1, holidays),",
     "time.workingDaysBetween('2026-12-15', '2026-12-20', holidays),",
+    "time.workingDaysBetween('2011-12-30', '2012-01-05', holidays),",
     "time.startOfWorkWeek('2026-10-30'),",
     "time.endOfWorkWeek('2026-10-30'),",
     "time.deadlineInstant('2026-10-28', '00:00').toISOString()",
     "]));",
   ].join("\n");
 
-  test.each(["UTC", "America/New_York", "Pacific/Honolulu"])(
+  // Samoa skipped 30 December 2011 in its own calendar. Bahrain did not.
+  test.each(["UTC", "America/New_York", "Pacific/Honolulu", "Pacific/Apia"])(
     "keeps the business results identical under host TZ=%s",
     (timezone) => {
       const result = spawnSync(
@@ -459,6 +461,7 @@ describe("host time-zone independence", () => {
         "2026-10-28",
         "2026-12-20",
         1,
+        5,
         "2026-11-01",
         "2026-11-05",
         "2026-10-27T21:00:00.000Z",

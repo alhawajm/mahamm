@@ -40,7 +40,11 @@ import type {
 import { normalizeForMatch } from "../../lib/capture/normalize";
 import { calendarDateToStorage } from "../../lib/time";
 import { phoneCaptureTriggerId } from "./phone-startup";
-import { useCapture, useCaptureControls } from "./provider";
+import {
+  useCapture,
+  useCaptureControls,
+  useCaptureSheetOpen,
+} from "./provider";
 import type { CaptureController } from "./types";
 import styles from "./composer.module.css";
 
@@ -861,6 +865,7 @@ export function InlinePlanCapture() {
 
 export function PhoneCapture() {
   const capture = useCaptureControls();
+  const sheetOpen = useCaptureSheetOpen();
   const t = useTranslations("Capture");
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -879,7 +884,7 @@ export function PhoneCapture() {
   return (
     <div className={styles.phone}>
       <Sheet
-        open={capture.sheetOpen && !desktop}
+        open={sheetOpen && !desktop}
         onOpenChange={(open) => (open ? capture.open() : capture.close())}
         title={t("title")}
         description={t("sheetDescription")}
@@ -913,7 +918,7 @@ export function PhoneCapture() {
         <Composer
           surface="phone"
           inputRef={input}
-          active={capture.sheetOpen && !desktop}
+          active={sheetOpen && !desktop}
         />
       </Sheet>
       <span className={styles.phoneLabel} aria-hidden="true">
