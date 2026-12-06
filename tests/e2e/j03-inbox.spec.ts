@@ -588,15 +588,19 @@ test.describe("J3 Inbox", () => {
       await expect(dropCard).toContainText(reason);
     });
 
-    for (const theme of ["LIGHT", "DARK"] as const) {
-      test(`${locale}/${theme}: Inbox is accessible and visually stable`, async ({
+    for (const { theme, width, suffix } of [
+      { theme: "LIGHT", width: 1440, suffix: "" },
+      { theme: "DARK", width: 375, suffix: "" },
+      { theme: "LIGHT", width: 375, suffix: "-phone" },
+      { theme: "DARK", width: 1440, suffix: "-desktop" },
+    ] as const) {
+      test(`${locale}/${theme}${suffix}: Inbox is accessible and visually stable`, async ({
         context,
         page,
       }) => {
         const title =
           locale === "ar" ? "إعداد ملخص الرعاة" : "Prepare the sponsor summary";
         await fixture("snapshot", { title });
-        const width = theme === "LIGHT" ? 1440 : 375;
         const actor = await database.user.findUniqueOrThrow({
           where: { id: userIds.sara },
           select: { id: true, role: true, active: true },
@@ -636,7 +640,7 @@ test.describe("J3 Inbox", () => {
           ),
         ).toEqual([]);
         await expect(page).toHaveScreenshot(
-          `inbox-${locale}-${theme.toLowerCase()}.png`,
+          `inbox-${locale}-${theme.toLowerCase()}${suffix}.png`,
           {
             animations: "disabled",
             maxDiffPixelRatio: 0.015,

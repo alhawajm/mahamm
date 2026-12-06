@@ -217,6 +217,8 @@ Automated checks and seeded walkthroughs accompany each milestone. The staff, ma
 **P3-07 · Microsoft profile photos** — cached small avatars; fallback initials.
 
 **P3-08 · Company rollout** — full e2e J1–J10, performance and accessibility audit, restore drill repeated, `docs/admin-handbook.md`.
+- [Admin handbook](admin-handbook.md) and [repeat restore evidence](runbook.md#repeat-restore-drill--6-december-2026). The restore compared all 33 tables and the schema in an isolated database, then rehearsed the profile-photo migration.
+- Visual and axe coverage uses seeded, signed-in journeys. My Day, Inbox, Task Detail, Overview and Weekly Review each have eight screenshot baselines across English and Arabic, light and dark, and phone and large-screen layouts. Weekly Review uses its TV presentation viewport for the large-screen cases.
 - **After rollout:** review the success measures in `01` §7 after four weeks of company use.
 
 ---

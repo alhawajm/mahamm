@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Browser,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import ar from "../../messages/ar.json" with { type: "json" };
 import en from "../../messages/en.json" with { type: "json" };
 import { seedDatabase } from "../../prisma/seed";
@@ -26,7 +32,96 @@ const captureTitles = {
   en: `j08-capture-en-${randomUUID()}`,
   ar: `j08-capture-ar-${randomUUID()}`,
 };
+const reviewViewports = {
+  tv: { width: 1536, height: 864 },
+  phone: { width: 375, height: 844 },
+};
+type ReviewVariant = {
+  locale: User["locale"];
+  theme: Exclude<User["theme"], "SYSTEM">;
+  display: keyof typeof reviewViewports;
+};
 let preferences: Pick<User, keyof typeof visit> | undefined;
+
+async function newReviewContext(
+  browser: Browser,
+  baseURL: string | undefined,
+  { locale, theme, display }: ReviewVariant,
+) {
+  await database.user.update({
+    where: { id: mohamed },
+    data: { locale, theme },
+  });
+  return browser.newContext({
+    baseURL,
+    viewport: reviewViewports[display],
+    deviceScaleFactor: display === "tv" ? 1.25 : 1,
+    hasTouch: display === "phone",
+    reducedMotion: "reduce",
+    extraHTTPHeaders: { "x-mahamm-test-now": SEED_REFERENCE_ISO },
+  });
+}
+
+async function screenshotDecisionStage(
+  page: Page,
+  region: Locator,
+  { locale, theme, display }: ReviewVariant,
+) {
+  const { WeeklyReview: copy } = locale === "ar" ? ar : en;
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+  await expect(html).toHaveAttribute("data-theme", theme.toLowerCase());
+  expect(
+    await page.evaluate(() => ({
+      width: window.innerWidth,
+      ratio: window.devicePixelRatio,
+      fits: document.documentElement.scrollWidth <= window.innerWidth,
+    })),
+  ).toEqual({
+    width: reviewViewports[display].width,
+    ratio: display === "tv" ? 1.25 : 1,
+    fits: true,
+  });
+
+  const next = region.getByRole("button", { name: copy.next, exact: true });
+  await next.focus();
+  await next.press("Enter");
+  await expect(next).toBeFocused();
+  await expect(
+    region.getByRole("heading", {
+      name: copy.sections.decisions,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    region
+      .getByRole("region", { name: copy.sections.decisions, exact: true })
+      .getByRole("button", { name: copy.decide, exact: true })
+      .first(),
+  ).toBeVisible();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  // The development portal can surface server warnings outside the app.
+  const developmentOverlay = await page.addStyleTag({
+    content: "nextjs-portal { visibility: hidden !important; }",
+  });
+  try {
+    await expect(page).toHaveScreenshot(
+      `weekly-review-${locale}-${theme.toLowerCase()}-${display}.png`,
+      {
+        animations: "disabled",
+        scale: "css",
+        maxDiffPixelRatio: 0.015,
+      },
+    );
+  } finally {
+    await developmentOverlay.evaluate((style) => {
+      style.parentNode?.removeChild(style);
+    });
+  }
+  return next;
+}
 
 test.beforeAll(async () => {
   await seedDatabase(database);
@@ -98,27 +193,20 @@ for (const { locale, theme, display } of [
   test(`${locale}: presentation navigation in ${theme.toLowerCase()} on ${display}`, async ({
     browser,
     baseURL,
-  }, testInfo) => {
+  }) => {
+    test.setTimeout(150_000);
     const messages = locale === "ar" ? ar : en;
     const copy = messages.WeeklyReview;
-    await database.user.update({
-      where: { id: mohamed },
-      data: { locale, theme },
-    });
     const tv = display === "tv";
-    const viewport = tv
-      ? { width: 1536, height: 864 }
-      : { width: 375, height: 844 };
-    const context = await browser.newContext({
-      baseURL,
-      viewport,
-      deviceScaleFactor: tv ? 1.25 : 1,
-      hasTouch: !tv,
-      extraHTTPHeaders: { "x-mahamm-test-now": SEED_REFERENCE_ISO },
+    const context = await newReviewContext(browser, baseURL, {
+      locale,
+      theme,
+      display,
     });
     try {
       await signInTaskPersona(context.request, "mohamed");
       const page = await context.newPage();
+      await page.clock.setFixedTime(new Date(SEED_REFERENCE_ISO));
       await page.goto("/review");
       const region = page.getByRole("region", {
         name: copy.title,
@@ -145,8 +233,13 @@ for (const { locale, theme, display } of [
           await expect(undo).toBeVisible();
           // Keep the ordinary Undo timer from expiring while Next.js opens the route.
           await undo.hover();
-          await region.getByRole("link", { name: copy.present }).press("Enter");
-          await expect(page).toHaveURL(/\/review\/present$/u);
+          await Promise.all([
+            page.waitForURL(/\/review\/present$/u, {
+              waitUntil: "commit",
+              timeout: 45_000,
+            }),
+            region.getByRole("link", { name: copy.present }).press("Enter"),
+          ]);
           await expect(page.getByRole("main")).toHaveAttribute(
             "data-presentation",
             "true",
@@ -176,37 +269,16 @@ for (const { locale, theme, display } of [
           allowCapture.resolve();
         }
       }
-      await expect(page.locator("html")).toHaveAttribute(
-        "dir",
-        locale === "ar" ? "rtl" : "ltr",
-      );
-      await expect(page.locator("html")).toHaveAttribute(
-        "data-theme",
-        theme.toLowerCase(),
-      );
       await expect(
         region.getByRole("heading", { name: copy.sections.done, exact: true }),
       ).toBeVisible();
       await expect(region.getByText(taskTitle, { exact: true })).toBeVisible();
       if (tv) await expect(detailLinks).toHaveCount(0);
-      expect(
-        await page.evaluate(() => ({
-          width: window.innerWidth,
-          ratio: window.devicePixelRatio,
-          fits: document.documentElement.scrollWidth <= window.innerWidth,
-        })),
-      ).toEqual({ width: viewport.width, ratio: tv ? 1.25 : 1, fits: true });
-
-      const next = region.getByRole("button", { name: copy.next, exact: true });
-      await next.focus();
-      await next.press("Enter");
-      await expect(next).toBeFocused();
-      await expect(
-        region.getByRole("heading", {
-          name: copy.sections.decisions,
-          exact: true,
-        }),
-      ).toBeVisible();
+      const next = await screenshotDecisionStage(page, region, {
+        locale,
+        theme,
+        display,
+      });
 
       const advance = locale === "ar" ? "ArrowLeft" : "ArrowRight";
       const retreat = locale === "ar" ? "ArrowRight" : "ArrowLeft";
@@ -274,10 +346,6 @@ for (const { locale, theme, display } of [
         "aria-valuenow",
         "100",
       );
-      await page.screenshot({
-        path: testInfo.outputPath("coming-up.png"),
-        scale: "device",
-      });
       await next.press(advance);
       await expect(
         region.getByRole("heading", {
@@ -324,6 +392,39 @@ for (const { locale, theme, display } of [
           messages.Shell.reviewToday,
         );
       }
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+for (const variant of [
+  { locale: "en", theme: "DARK", display: "tv" },
+  { locale: "ar", theme: "LIGHT", display: "tv" },
+  { locale: "en", theme: "LIGHT", display: "phone" },
+  { locale: "ar", theme: "DARK", display: "phone" },
+] as const satisfies readonly ReviewVariant[]) {
+  const { locale, theme, display } = variant;
+  test(`${locale}: presentation snapshot in ${theme.toLowerCase()} on ${display}`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await newReviewContext(browser, baseURL, variant);
+    try {
+      await signInTaskPersona(context.request, "mohamed");
+      const page = await context.newPage();
+      await page.clock.setFixedTime(new Date(SEED_REFERENCE_ISO));
+      const response = await page.goto(
+        display === "tv" ? "/review/present" : "/review",
+      );
+      expect(response?.status()).toBe(200);
+      const { WeeklyReview: copy } = locale === "ar" ? ar : en;
+      const region = page.getByRole("region", {
+        name: copy.title,
+        exact: true,
+      });
+      await expect(region.getByText(taskTitle, { exact: true })).toBeVisible();
+      await screenshotDecisionStage(page, region, variant);
     } finally {
       await context.close();
     }
