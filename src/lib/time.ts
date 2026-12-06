@@ -1,13 +1,11 @@
 import { TZDate, tzOffset } from "@date-fns/tz";
-import { addDays } from "date-fns/addDays";
-import { differenceInCalendarDays } from "date-fns/differenceInCalendarDays";
-import { getDay } from "date-fns/getDay";
 
 export const BUSINESS_TZ = "Asia/Bahrain";
 
-type HolidayDates = ReadonlyMap<string, TZDate>;
+const millisecondsPerDay = 86_400_000;
+type HolidayDates = ReadonlyMap<string, Date>;
 
-function calendarDate(value: string): TZDate {
+function calendarDate(value: string): Date {
   const parts =
     typeof value === "string" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!parts || Number(parts[1]) === 0)
@@ -17,7 +15,7 @@ function calendarDate(value: string): TZDate {
 
   // An explicit UTC ISO string avoids both host time zones and Date's 1900 offset
   // for numeric constructor years 0–99. This is a date-only arithmetic surrogate.
-  const result = new TZDate(`${value}T00:00:00.000Z`, "UTC");
+  const result = new Date(`${value}T00:00:00.000Z`);
   if (
     !Number.isFinite(result.getTime()) ||
     result.getUTCFullYear() !== Number(parts[1]) ||
@@ -28,48 +26,55 @@ function calendarDate(value: string): TZDate {
   return result;
 }
 
-function calendarString(value: Date): string {
-  const year = value.getFullYear();
+function calendarString(year: number, month: number, day: number): string {
   if (!Number.isFinite(year) || year < 1 || year > 9999)
     throw new RangeError("Calendar result is outside years 0001–9999.");
-  return `${String(year).padStart(4, "0")}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function utcCalendarString(date: Date): string {
+  return calendarString(
+    date.getUTCFullYear(),
+    date.getUTCMonth() + 1,
+    date.getUTCDate(),
+  );
+}
+
+function shiftCalendarDays(utcMidnight: Date, days: number): Date {
+  return new Date(utcMidnight.getTime() + days * millisecondsPerDay);
 }
 
 /** PostgreSQL date columns use a UTC midnight surrogate, never a local instant. */
 export function calendarDateToStorage(value: string): Date {
-  return new Date(calendarDate(value).getTime());
+  return calendarDate(value);
 }
 
 /** Read a date column using UTC fields, independently of the execution host. */
 export function calendarDateFromStorage(value: Date): string {
   if (!(value instanceof Date) || !Number.isFinite(value.getTime()))
     throw new RangeError("Expected a valid stored calendar date.");
-  return calendarString(new TZDate(value.getTime(), "UTC"));
+  return utcCalendarString(value);
 }
 
 function holidayDates(holidays: ReadonlySet<string>): HolidayDates {
   return new Map([...holidays].map((value) => [value, calendarDate(value)]));
 }
 
-function isWorkingCalendarDate(date: TZDate, holidays: HolidayDates): boolean {
-  return getDay(date) <= 4 && !holidays.has(calendarString(date));
+function isWorkingCalendarDate(date: Date, holidays: HolidayDates): boolean {
+  return date.getUTCDay() <= 4 && !holidays.has(utcCalendarString(date));
 }
 
-function countWorkingDates(
-  a: TZDate,
-  b: TZDate,
-  holidays: HolidayDates,
-): number {
-  const days = differenceInCalendarDays(b, a);
+function countWorkingDates(a: Date, b: Date, holidays: HolidayDates): number {
+  const days = (b.getTime() - a.getTime()) / millisecondsPerDay;
   let count = Math.floor(days / 7) * 5;
-  const startDay = getDay(a);
+  const startDay = a.getUTCDay();
   for (let offset = 1; offset <= days % 7; offset++)
     if ((startDay + offset) % 7 <= 4) count++;
 
-  const first = calendarString(a);
-  const last = calendarString(b);
+  const first = utcCalendarString(a);
+  const last = utcCalendarString(b);
   for (const [value, holiday] of holidays)
-    if (first < value && value <= last && getDay(holiday) <= 4) count--;
+    if (first < value && value <= last && holiday.getUTCDay() <= 4) count--;
   return count;
 }
 
@@ -77,7 +82,12 @@ function countWorkingDates(
 export function todayInBusinessTz(now: Date): string {
   if (!(now instanceof Date) || !Number.isFinite(now.getTime()))
     throw new RangeError("Expected a valid Date instant.");
-  return calendarString(new TZDate(now.getTime(), BUSINESS_TZ));
+  const date = new TZDate(now.getTime(), BUSINESS_TZ);
+  return calendarString(
+    date.getFullYear(),
+    date.getMonth() + 1,
+    date.getDate(),
+  );
 }
 
 export function isWorkingDay(
@@ -100,12 +110,12 @@ export function snapToPreviousWorkingDay(
 export function addCalendarDays(date: string, days: number): string {
   if (!Number.isSafeInteger(days))
     throw new RangeError("Calendar-day amount must be a safe integer.");
-  return calendarString(addDays(calendarDate(date), days));
+  return utcCalendarString(shiftCalendarDays(calendarDate(date), days));
 }
 
 /** Sunday = 0, Saturday = 6, independent of the execution host's time zone. */
 export function calendarWeekday(date: string): number {
-  return getDay(calendarDate(date));
+  return calendarDate(date).getUTCDay();
 }
 
 /** Construct and validate a Gregorian date without normalizing invalid fields. */
@@ -117,7 +127,8 @@ export function calendarDateFromParts(
   if (![year, month, day].every(Number.isSafeInteger))
     throw new RangeError("Calendar fields must be safe integers.");
   const value = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-  return calendarString(calendarDate(value));
+  calendarDate(value);
+  return value;
 }
 
 /** Count working dates after a through b, requiring a <= b. */
@@ -160,23 +171,25 @@ export function addWorkingDays(
   let result = start;
   let remaining = Math.abs(n);
   while (remaining > 0) {
-    result = addDays(result, direction);
+    result = shiftCalendarDays(result, direction);
     if (isWorkingCalendarDate(result, validatedHolidays)) remaining--;
   }
-  return calendarString(result);
+  return utcCalendarString(result);
 }
 
-function workWeekStart(date: TZDate): TZDate {
-  const day = getDay(date);
-  return addDays(date, day <= 4 ? -day : 7 - day);
+function workWeekStart(date: Date): Date {
+  const day = date.getUTCDay();
+  return shiftCalendarDays(date, day <= 4 ? -day : 7 - day);
 }
 
 export function startOfWorkWeek(date: string): string {
-  return calendarString(workWeekStart(calendarDate(date)));
+  return utcCalendarString(workWeekStart(calendarDate(date)));
 }
 
 export function endOfWorkWeek(date: string): string {
-  return calendarString(addDays(workWeekStart(calendarDate(date)), 4));
+  return utcCalendarString(
+    shiftCalendarDays(workWeekStart(calendarDate(date)), 4),
+  );
 }
 
 /** Resolve a business date and optional HH:mm to a UTC-storable instant. */

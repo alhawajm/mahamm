@@ -60,7 +60,12 @@ export function DailyDigest({
 
   const body =
     Content === "failed" ? (
-      <DigestProblem retry={() => setContent(null)} />
+      <DigestProblem
+        retry={() => {
+          toggle.current?.focus();
+          setContent(null);
+        }}
+      />
     ) : Content ? (
       <Content actorId={actorId} />
     ) : (

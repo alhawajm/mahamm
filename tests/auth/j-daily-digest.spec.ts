@@ -110,6 +110,7 @@ test.describe("P1-11 in-app daily digest", () => {
     const { locale, theme, width, height, copy } = variant;
 
     test(`${locale}: My Day and the notification tray open the daily digest`, async ({
+      context,
       page,
     }) => {
       const originalProfile = await database.user.findUniqueOrThrow({
@@ -208,11 +209,16 @@ test.describe("P1-11 in-app daily digest", () => {
         await page.setViewportSize({ width, height });
         await page.setExtraHTTPHeaders(clockHeader);
         await page.clock.setFixedTime(instant);
-        const [, home] = await Promise.all([
+        const [, , home] = await Promise.all([
           page.waitForResponse(
             (response) =>
               new URL(response.url()).pathname ===
                 "/api/notifications/unread" && response.ok(),
+          ),
+          page.waitForResponse(
+            (response) =>
+              new URL(response.url()).pathname === "/api/my-day" &&
+              response.ok(),
           ),
           page.goto("/", { waitUntil: "domcontentloaded" }),
         ]);
@@ -243,9 +249,11 @@ test.describe("P1-11 in-app daily digest", () => {
           url.origin === fixtureOrigin &&
           url.pathname.startsWith("/_next/static/") &&
           url.pathname.endsWith(".js");
+        let failAsset = locale === "en";
         const holdAsset = async (route: Route) => {
           await releaseAsset.promise;
-          await route.continue();
+          if (failAsset) await route.abort();
+          else await route.continue();
         };
         let requestedDigest = false;
         const noteDigestRequest = (request: Request) => {
@@ -255,23 +263,48 @@ test.describe("P1-11 in-app daily digest", () => {
         page.on("request", noteDigestRequest);
         await page.route(isAppScript, holdAsset);
         try {
-          const waitingAsset = page.waitForRequest(isAppScript, {
-            timeout: 20_000,
-          });
+          await context.setOffline(true);
           if (locale === "en") {
             await toggle.focus();
             await page.keyboard.press("Space");
           } else {
             await toggle.click();
           }
-          await waitingAsset;
           await expect(toggle).toHaveAttribute("aria-expanded", "true");
+          await expect(digest.getByRole("status")).toHaveText(
+            copy.DailyDigest.offline,
+          );
+          expect(requestedDigest).toBe(false);
+
+          const waitingAsset = page.waitForRequest(
+            (request) => isAppScript(new URL(request.url())),
+            { timeout: 20_000 },
+          );
+          await context.setOffline(false);
+          await waitingAsset;
           await expect(
             digest.getByLabel(copy.DailyDigest.loading),
           ).toBeVisible();
           expect(requestedDigest).toBe(false);
+          releaseAsset.resolve();
+
+          if (failAsset) {
+            await expect(digest.getByRole("alert")).toHaveText(
+              copy.DailyDigest.unavailable,
+            );
+            expect(requestedDigest).toBe(false);
+            failAsset = false;
+            const retry = digest.getByRole("button", {
+              name: copy.DailyDigest.retry,
+              exact: true,
+            });
+            await retry.focus();
+            await page.keyboard.press("Enter");
+            await expect(toggle).toBeFocused();
+          }
         } finally {
           releaseAsset.resolve();
+          await context.setOffline(false);
           page.off("request", noteDigestRequest);
           await page.unroute(isAppScript, holdAsset);
         }
