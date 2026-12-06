@@ -137,6 +137,8 @@ async function request<T>(
 interface ContextSample {
   dto: CaptureContextDto;
   receivedAt: number;
+  serverInstant: number;
+  holidays: ReadonlySet<string>;
 }
 /** Advance only an explicitly supplied server instant using elapsed client time. */
 function currentContext(
@@ -147,14 +149,14 @@ function currentContext(
   const now = capturedAt
     ? new Date(capturedAt)
     : new Date(
-        new Date(sample.dto.now).getTime() +
+        sample.serverInstant +
           Math.max(0, performance.now() - sample.receivedAt),
       );
   return {
     ...sample.dto,
     now,
     today: todayInBusinessTz(now),
-    holidays: new Set(sample.dto.holidays),
+    holidays: sample.holidays,
     locale,
   };
 }
@@ -243,6 +245,8 @@ export function CaptureProvider({
         return {
           dto,
           receivedAt: performance.now(),
+          serverInstant: Date.parse(dto.now),
+          holidays: new Set(dto.holidays),
         };
       } catch (error) {
         if (

@@ -4,6 +4,7 @@ import {
   test,
   type APIRequestContext,
   type Page,
+  type Request,
 } from "@playwright/test";
 
 import { seedDatabase } from "../../prisma/seed";
@@ -304,6 +305,79 @@ test.describe("self-only profile preferences through isolated fixture sign-in", 
     await expect(page.locator("#preference-language")).toHaveValue("en");
     await expectPreferences(page, "en", "LIGHT");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  });
+
+  test("a theme save succeeds while another device's language waits for refresh", async ({
+    context,
+    page,
+  }) => {
+    await database.user.update({
+      where: { id: SEED_IDS.users.ali },
+      data: { locale: "en", theme: "LIGHT" },
+    });
+    await signIn(context.request);
+    const [, home] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/my-day" && response.ok(),
+      ),
+      page.goto("/"),
+    ]);
+    expect(home?.status()).toBe(200);
+
+    // Keep deferred assets unavailable after the initial shell has loaded.
+    const scriptAsset = (url: URL) =>
+      url.origin === origin &&
+      url.pathname.startsWith("/_next/static/chunks/") &&
+      url.pathname.endsWith(".js");
+    await page.route(scriptAsset, (route) => route.abort());
+    await expectPreferences(page, "en", "LIGHT");
+    await database.user.update({
+      where: { id: SEED_IDS.users.ali },
+      data: { locale: "ar" },
+    });
+
+    const releaseRefresh = Promise.withResolvers<void>();
+    const isProfileRefresh = (request: Request) => {
+      const url = new URL(request.url());
+      return (
+        url.origin === origin &&
+        url.pathname === "/" &&
+        (request.headers().rsc === "1" || url.searchParams.has("_rsc"))
+      );
+    };
+    await page.route(
+      (url) => url.origin === origin && url.pathname === "/",
+      async (route) => {
+        if (isProfileRefresh(route.request())) await releaseRefresh.promise;
+        await route.continue();
+      },
+    );
+
+    const appearance = page.locator("#preference-theme");
+    try {
+      const [accepted] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === preferencePath &&
+            response.request().method() === "PATCH",
+        ),
+        page.waitForRequest(isProfileRefresh, { timeout: refreshTimeout }),
+        appearance.selectOption("DARK"),
+      ]);
+      expect(accepted.status()).toBe(200);
+      expect(await accepted.json()).toEqual({ locale: "ar", theme: "DARK" });
+      await expectPreferences(page, "en", "DARK");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+      await expect(appearance).toBeDisabled();
+
+      await page.unroute(scriptAsset);
+      releaseRefresh.resolve();
+      await expect(appearance).toBeEnabled({ timeout: refreshTimeout });
+      await expectPreferences(page, "ar", "DARK");
+    } finally {
+      releaseRefresh.resolve();
+    }
   });
 
   test("account-menu appearance supports keyboard, live System changes and explicit overrides", async ({

@@ -1,4 +1,4 @@
-import { TZDate, tzOffset } from "@date-fns/tz";
+import { tzOffset } from "@date-fns/tz";
 
 export const BUSINESS_TZ = "Asia/Bahrain";
 
@@ -82,12 +82,9 @@ function countWorkingDates(a: Date, b: Date, holidays: HolidayDates): number {
 export function todayInBusinessTz(now: Date): string {
   if (!(now instanceof Date) || !Number.isFinite(now.getTime()))
     throw new RangeError("Expected a valid Date instant.");
-  const date = new TZDate(now.getTime(), BUSINESS_TZ);
-  return calendarString(
-    date.getFullYear(),
-    date.getMonth() + 1,
-    date.getDate(),
-  );
+  const offset = Math.round(tzOffset(BUSINESS_TZ, now) * 60_000);
+  // Read the Bahrain calendar fields from the offset-adjusted UTC surrogate.
+  return utcCalendarString(new Date(now.getTime() + offset));
 }
 
 export function isWorkingDay(
