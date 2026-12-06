@@ -177,11 +177,10 @@ export function PreferencesProvider({
         )
           throw new Error("Invalid preference response.");
         const confirmed: Preferences = {
-          locale: result.locale,
+          // Keep the applied language paired with its catalog until refresh.
+          locale: next.locale,
           theme: result.theme,
         };
-        if (confirmed.locale !== next.locale)
-          setMessages(await loadMessages(confirmed.locale));
         setPreferences(confirmed);
         apply(confirmed);
         setSaved(true);
