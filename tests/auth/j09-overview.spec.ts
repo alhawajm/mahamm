@@ -343,7 +343,10 @@ for (const locale of ["en", "ar"] as const) {
               await expect(point).not.toHaveText(first);
             } else {
               await marks.first().hover();
-              await expect(point).toBeVisible();
+              await expect(marks.first()).toHaveAttribute(
+                "data-active",
+                "true",
+              );
             }
             if (!touch) {
               const completion = chartName === "completion";
@@ -354,9 +357,20 @@ for (const locale of ["en", "ar"] as const) {
                 "true",
               );
               await plot.press(completion ? "ArrowRight" : "ArrowUp");
-              await expect(
-                marks.nth(completion ? start + 1 : start - 1),
-              ).toHaveAttribute("data-active", "true");
+              const selected = marks.nth(completion ? start + 1 : start - 1);
+              await expect(selected).toHaveAttribute("data-active", "true");
+              if (!completion) {
+                // Scrolling or resizing can move a bar under a stationary mouse.
+                await marks
+                  .first()
+                  .dispatchEvent("pointerover", { pointerType: "mouse" });
+                await expect(selected).toHaveAttribute("data-active", "true");
+                await marks.nth(1).hover();
+                await expect(marks.nth(1)).toHaveAttribute(
+                  "data-active",
+                  "true",
+                );
+              }
             }
             await activate(
               chart.getByRole("button", {

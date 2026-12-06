@@ -432,7 +432,7 @@ function Composer({
                 >
                   {personSuggestions && (
                     <span aria-hidden="true">
-                      <Avatar name={item.name} />
+                      <Avatar name={item.name} userId={item.id} />
                     </span>
                   )}
                   {projectSuggestions && (

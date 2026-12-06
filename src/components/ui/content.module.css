@@ -14,6 +14,13 @@
   line-height: var(--leading-normal);
 }
 
+.avatarImage {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
 .avatarGroup {
   display: flex;
   align-items: center;

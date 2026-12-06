@@ -851,7 +851,10 @@ export function ProjectScreen({
         <div id="project-people" className={styles.people}>
           <span>{t("people")}</span>
           <AvatarGroup
-            names={project.people.map(name)}
+            people={project.people.map((person) => ({
+              name: name(person),
+              userId: person.id,
+            }))}
             overflowLabel={t("morePeople", {
               count: Math.max(0, project.people.length - 3),
             })}

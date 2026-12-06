@@ -68,7 +68,7 @@ function AccountMenu({
             aria-description={t("accountMenu")}
           >
             <span className={styles.accountAvatar} aria-hidden="true">
-              <Avatar name={name} />
+              <Avatar name={name} userId={actorId} />
             </span>
             <span className={styles.accountName}>
               <bdi dir="auto">{name}</bdi>

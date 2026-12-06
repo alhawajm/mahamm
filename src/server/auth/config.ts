@@ -9,6 +9,10 @@ import type { AuthEnvironment } from "./environment";
 
 export interface AuthDependencies {
   resolveMicrosoft(profile: unknown): Promise<SessionIdentity | null>;
+  refreshMicrosoftProfilePhoto?(
+    userId: string,
+    accessToken: string,
+  ): Promise<void>;
   getActiveIdentity(id: string): Promise<SessionIdentity | null>;
   resolveTestPersona(persona: unknown): Promise<SessionIdentity | null>;
   resolvePersonalPasskey?(
@@ -56,7 +60,7 @@ export function createAuthConfig(
         };
       },
     });
-    // Also replace the unnormalized default so no consumer can invoke Graph photos.
+    // Disable the provider's eager photo request before Mahamm validates the identity.
     microsoft.profile = microsoft.options!.profile!;
     microsoft.issuer = env.microsoft.issuer;
     providers.push(microsoft);
@@ -150,6 +154,19 @@ export function createAuthConfig(
             if (!identity) return false;
             // Auth.js supplies a random provider-user ID; persist our own ID explicitly.
             user.mahammId = identity.id;
+            if (
+              account.access_token &&
+              dependencies.refreshMicrosoftProfilePhoto
+            ) {
+              try {
+                await dependencies.refreshMicrosoftProfilePhoto(
+                  identity.id,
+                  account.access_token,
+                );
+              } catch {
+                // Sign-in still succeeds while Graph or the photo cache is unavailable.
+              }
+            }
             return true;
           } catch {
             return false;

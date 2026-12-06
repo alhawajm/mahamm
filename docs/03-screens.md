@@ -124,7 +124,7 @@ The Repeat label follows the familiar task-level controls in Planner. The existi
 
 ## S08 · Team
 - **Purpose:** who's working on what, right now. **Primary action:** open a person's tasks.
-- **Directory:** one linked card per active teammate. Show three columns on large desktop, two at intermediate widths, and one on phones. Use an initials avatar, name, and department. **Now** shows shared tasks in progress, with the time the current work started. Members get a localized alphabetical directory. Management sees people with a shared blocker first, followed by localized alphabetical order (D-75).
+- **Directory:** one linked card per active teammate. Show three columns on large desktop, two at intermediate widths, and one on phones. Show the teammate’s profile photo or initials, name, and department. **Now** shows shared tasks in progress, with the time the current work started. Members get a localized alphabetical directory. Management sees people with a shared blocker first, followed by localized alphabetical order (D-75).
 - **Directory counts:** the person and management can see the number of today's planned tasks completed ("2 of 5") and open blocked and overdue totals on cards. Other viewers' cards omit these numbers.
 - **Person page:** **In progress**, followed by the rest of their declared **Today** plan, then remaining open work due by the end of **This week**. A task already in progress carries its **Planned today** label. Each task appears once and opens Task Detail. The header links to S13 for the person and authorized management.
 - **Visibility:** all Team surfaces show accepted shared work only, including a person's own card and page. Current task start time is the only activity-time signal.
@@ -190,7 +190,7 @@ The Repeat label follows the familiar task-level controls in Planner. The existi
 - **Behavior:** group by the Bahrain calendar date. Opening the panel leaves unread items in place. Opening an update marks it read and opens Task Detail or focuses the authorized request in Inbox. A visible merged task opens directly. Users can load earlier pages.
 
 ## S15 · Settings
-- **Profile:** read-only name and department tag, with initials in Phase 1 (D-17). Work names come from Microsoft. Personal-account names are entered during invite setup.
+- **Profile:** read-only name and department tag. A Microsoft profile photo appears after Mahamm retrieves it at work sign-in. Use initials for personal accounts and when a work photo is unavailable (D-115). Work names come from Microsoft. Personal-account names are entered during invite setup.
 - **Preferences:** language and theme (System / Light / Dark) apply immediately. Show the fixed Sunday week start. Save quiet hours and the in-app digest reminder schedule together. Quiet hours apply to phone notifications in Phase 2. The digest is always available on My Day.
 - **Device notifications:** turn delivery on or off for this browser or installed copy of Mahamm. Once enabled, send a test to the same device. Permission and delivery status appear next to the control.
 - **Invitation links:** verified Raedat work accounts can create a personal-email invitation, copy the one-time link, and cancel their own pending invitations. The employee sends the link to the intended person.

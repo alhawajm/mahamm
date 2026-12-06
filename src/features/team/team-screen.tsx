@@ -66,7 +66,7 @@ function PersonAvatar({ person }: { person: TeamPerson }) {
   const locale = useLocale();
   return (
     <span className={styles.avatar} aria-hidden="true">
-      <Avatar name={displayName(person, locale)} />
+      <Avatar name={displayName(person, locale)} userId={person.id} />
     </span>
   );
 }

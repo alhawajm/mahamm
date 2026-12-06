@@ -205,7 +205,7 @@ export function PersonalSettingsScreen({
           <h2 id="settings-profile">{t("profile")}</h2>
           <div className={styles.profile}>
             <span aria-hidden="true">
-              <Avatar name={name} />
+              <Avatar name={name} userId={actorId} />
             </span>
             <div>
               <p className={styles.profileName}>
