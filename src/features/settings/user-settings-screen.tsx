@@ -197,7 +197,10 @@ export function UserSettingsScreen({
                   }}
                 >
                   <span aria-hidden="true">
-                    <Avatar name={name} />
+                    <Avatar
+                      name={name}
+                      userId={user.active ? user.id : undefined}
+                    />
                   </span>
                   <span className={styles.identity}>
                     <bdi dir="auto">{name}</bdi>

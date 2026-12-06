@@ -371,6 +371,64 @@ describe("authentication provider configuration", () => {
 });
 
 describe("sign-in identity mapping", () => {
+  test.each([false, true])(
+    "refreshes the verified member's photo without changing the session (refresh fails: %s)",
+    async (fails) => {
+      const refresh =
+        vi.fn<NonNullable<AuthDependencies["refreshMicrosoftProfilePhoto"]>>();
+      if (fails) refresh.mockRejectedValue(new Error("Photo unavailable"));
+      else refresh.mockResolvedValue(undefined);
+      const injected = dependencies();
+      const config = createAuthConfig(
+        readAuthEnvironment(microsoftEnvironment),
+        { ...injected, refreshMicrosoftProfilePhoto: refresh },
+      );
+      const accessToken = "test-graph-access-token";
+      const account = { ...microsoftAccount(), access_token: accessToken };
+      const user: User = {};
+      await expect(
+        config.callbacks!.signIn!({ user, account, profile: claims }),
+      ).resolves.toBe(true);
+      expect(refresh).toHaveBeenCalledExactlyOnceWith(identity.id, accessToken);
+      expect(
+        injected.resolveMicrosoft.mock.invocationCallOrder[0],
+      ).toBeLessThan(refresh.mock.invocationCallOrder[0]);
+
+      const token = await jwt(config, { user, account });
+      expect(token).toMatchObject({ sub: identity.id, picture: null });
+      expect(JSON.stringify(token)).not.toContain(accessToken);
+    },
+  );
+
+  test("skips photo sync without a delegated token or verified identity", async () => {
+    const injected = dependencies();
+    const refresh =
+      vi.fn<NonNullable<AuthDependencies["refreshMicrosoftProfilePhoto"]>>();
+    const config = createAuthConfig(readAuthEnvironment(microsoftEnvironment), {
+      ...injected,
+      refreshMicrosoftProfilePhoto: refresh,
+    });
+    await expect(
+      config.callbacks!.signIn!({
+        user: {},
+        account: microsoftAccount(),
+        profile: claims,
+      }),
+    ).resolves.toBe(true);
+    injected.resolveMicrosoft.mockResolvedValueOnce(null);
+    await expect(
+      config.callbacks!.signIn!({
+        user: {},
+        account: {
+          ...microsoftAccount(),
+          access_token: "test-graph-access-token",
+        },
+        profile: { ...claims, acct: 1 },
+      }),
+    ).resolves.toBe(false);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   test("passes verified claims to identity resolution and carries the persisted Mahamm ID", async () => {
     const injected = dependencies();
     const config = createAuthConfig(

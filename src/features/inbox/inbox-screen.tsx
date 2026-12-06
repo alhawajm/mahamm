@@ -195,7 +195,8 @@ function RequestCard({
   const t = useTranslations("Inbox");
   const locale = useLocale();
   const titleId = useId();
-  const person = personName(received ? card.requester : card.owner, locale);
+  const participant = received ? card.requester : card.owner;
+  const person = personName(participant, locale);
   const OutcomeIcon = outcomeIcons[card.outcome];
   const { dueDate, dueTime } = card;
   const declined = card.outcome === "DECLINED";
@@ -222,7 +223,7 @@ function RequestCard({
       <Card className={styles.card}>
         <div className={styles.cardBody}>
           <div className={styles.identity}>
-            <Avatar name={person} />
+            <Avatar name={person} userId={participant.id} />
             <span className={styles.person}>
               {received ? (
                 <bdi>{person}</bdi>

@@ -62,15 +62,30 @@ function initials(name: string): string {
     .toUpperCase();
 }
 
-export function Avatar({ name }: { name: string }) {
+type AvatarPerson = {
+  name: string;
+  userId?: string;
+};
+
+export function Avatar({ name, userId }: AvatarPerson) {
   const label = name.trim();
   return (
     <AvatarPrimitive.Root
+      key={userId}
       className={styles.avatar}
       role={label ? "img" : undefined}
       aria-label={label || undefined}
       aria-hidden={label ? undefined : true}
     >
+      {userId && (
+        <AvatarPrimitive.Image
+          className={styles.avatarImage}
+          src={`/api/team/${encodeURIComponent(userId)}/avatar`}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+        />
+      )}
       <AvatarPrimitive.Fallback aria-hidden="true">
         <bdi>{initials(name) || "·"}</bdi>
       </AvatarPrimitive.Fallback>
@@ -79,17 +94,21 @@ export function Avatar({ name }: { name: string }) {
 }
 
 export function AvatarGroup({
-  names,
+  people,
   overflowLabel,
 }: {
-  names: readonly string[];
+  people: readonly AvatarPerson[];
   overflowLabel: string;
 }) {
-  const overflow = Math.max(0, names.length - 3);
+  const overflow = Math.max(0, people.length - 3);
   return (
     <div className={styles.avatarGroup}>
-      {names.slice(0, 3).map((name, index) => (
-        <Avatar key={`${name}-${index}`} name={name} />
+      {people.slice(0, 3).map(({ name, userId }, index) => (
+        <Avatar
+          key={userId ?? `${name}-${index}`}
+          name={name}
+          userId={userId}
+        />
       ))}
       {overflow > 0 && (
         <span className={styles.avatar} role="img" aria-label={overflowLabel}>
@@ -288,6 +307,7 @@ export interface TaskRowProps {
   menuLabel: string;
   meta?: ReactNode;
   owner?: string;
+  ownerId?: string;
   selected?: boolean;
   blockedLabel?: string;
   priorityLabel?: string;
@@ -314,6 +334,7 @@ export function TaskRow({
   menuLabel,
   meta,
   owner,
+  ownerId,
   selected,
   blockedLabel,
   priorityLabel,
@@ -501,7 +522,7 @@ export function TaskRow({
             </div>
           )}
         </div>
-        {owner && <Avatar name={owner} />}
+        {owner && <Avatar name={owner} userId={ownerId} />}
         {(onStart || onComplete || canSchedule || actionMenu) && (
           <div className={styles.taskActions}>
             {onStart && (

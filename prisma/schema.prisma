@@ -111,6 +111,14 @@ model User {
   personalInvitationsIssued   PersonalInvitation[] @relation("PersonalInvitationIssuer")
   personalInvitationsRedeemed PersonalInvitation[] @relation("PersonalInvitationRedeemer")
   personalPasskey             PersonalPasskey?
+  profilePhoto                UserProfilePhoto?
+}
+
+model UserProfilePhoto {
+  userId    String   @id
+  photo     Bytes?
+  checkedAt DateTime @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model PersonalInvitation {

@@ -263,6 +263,7 @@ export function DayTaskRow({
       selected={selected}
       disabled={disabled}
       compactActions
+      ownerId={task.ownerId}
       owner={
         task.ownerId === day.actor.id
           ? undefined

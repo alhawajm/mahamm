@@ -39,6 +39,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth(
         await devicePreferences(),
       );
     },
+    async refreshMicrosoftProfilePhoto(userId, accessToken) {
+      const { refreshMicrosoftProfilePhoto } =
+        await import("../services/profile-photos");
+      await refreshMicrosoftProfilePhoto(
+        await database(),
+        userId,
+        accessToken,
+        systemClock,
+      );
+    },
     async resolvePersonalPasskey(
       proof,
       request,

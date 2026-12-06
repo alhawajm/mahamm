@@ -301,13 +301,13 @@ export function ComponentGallery({ locale }: { locale: "en" | "ar" }) {
         <div className={styles.row}>
           <Avatar name={t("content.owner")} />
           <AvatarGroup
-            names={[
+            people={[
               t("content.owner"),
               t("content.other"),
               t("content.third"),
               t("content.fourth"),
               t("content.fifth"),
-            ]}
+            ].map((name) => ({ name }))}
             overflowLabel={t("content.more", { count: 2 })}
           />
         </div>

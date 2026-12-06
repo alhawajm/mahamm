@@ -89,7 +89,7 @@ enum Priority { NORMAL HIGH URGENT }
 
 model User {
   id            String   @id @default(cuid())
-  microsoftOid  String   @unique          // Entra object id; identity key
+  microsoftOid  String?  @unique          // Entra object id for work accounts
   email         String   @unique
   nameEn        String
   nameAr        String?                  // optional Arabic display name for @mentions/UI
@@ -110,6 +110,13 @@ model User {
 }
 
 model Department { id String @id @default(cuid()); slug String @unique; nameEn String; nameAr String }
+
+model UserProfilePhoto {
+  userId        String   @id
+  photo         Bytes?                   // small normalized JPEG when available
+  checkedAt     DateTime @db.Timestamptz(3)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
 
 model Project {
   id          String        @id @default(cuid())
