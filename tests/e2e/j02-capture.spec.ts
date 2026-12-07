@@ -864,6 +864,52 @@ test.describe("J2 capture through isolated fixture sessions", () => {
     test.describe(`${locale}: choose a Capture due date`, () => {
       test.use({ hasTouch: true });
 
+      test("Escape keeps Capture open during calendar loading and native fallback", async ({
+        context,
+        page,
+      }) => {
+        await session(page, context.request, locale, { width: 375 });
+        await page.goto("/");
+        const controls = await openCapture(page);
+        const date = messages(locale).Ui.date;
+        const trigger = controls.form.getByRole("button", {
+          name: new RegExp(`^${date.label}`),
+        });
+        await expect(trigger).toBeEnabled();
+        const releaseScripts = Promise.withResolvers<void>();
+        let heldRequests = 0;
+        const scriptAsset = /\/_next\/static\/chunks\/.+\.js(?:\?|$)/u;
+        await page.route(scriptAsset, async (route) => {
+          heldRequests++;
+          await releaseScripts.promise;
+          await route.abort();
+        });
+
+        try {
+          await trigger.press("Enter");
+          await expect.poll(() => heldRequests).toBeGreaterThan(0);
+          await expect(trigger).toHaveAttribute("aria-busy", "true");
+          await page.keyboard.press("Escape");
+          await expect(trigger).not.toHaveAttribute("aria-busy", "true");
+          await expect(controls.form).toBeVisible();
+          releaseScripts.resolve();
+
+          await trigger.press("Enter");
+          const native = controls.form.locator('input[type="date"]');
+          await expect(native).toBeFocused();
+          await controls.input.fill(title("fallback-date"));
+          await expect(controls.input).toBeFocused();
+          await native.focus();
+          await page.keyboard.press("Escape");
+          await expect(native).toHaveCount(0);
+          await expect(controls.form).toBeVisible();
+          await expect(trigger).toBeFocused();
+        } finally {
+          releaseScripts.resolve();
+          await page.unroute(scriptAsset);
+        }
+      });
+
       for (const width of [375, 1440]) {
         test(`${width}: picks and saves a future date before typing a task`, async ({
           context,

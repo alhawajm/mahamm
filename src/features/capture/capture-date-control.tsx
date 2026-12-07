@@ -2,7 +2,15 @@
 
 import { CalendarDays, Ellipsis } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { memo, useCallback, useId, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Button,
   Field,
@@ -26,6 +34,10 @@ type Popup =
   | { kind: "closed" | "loading" | "native" }
   | { kind: "calendar"; picker: CalendarPicker };
 
+function focusNativeDate(field: HTMLInputElement | null) {
+  field?.focus({ preventScroll: true });
+}
+
 export const CaptureDueDate = memo(function CaptureDueDate({
   value,
   today,
@@ -37,6 +49,7 @@ export const CaptureDueDate = memo(function CaptureDueDate({
   const locale = useLocale() === "ar" ? "ar" : "en";
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
+  const control = useRef<HTMLDivElement>(null);
   const loadAttempt = useRef(0);
   const [popup, setPopup] = useState<Popup>({ kind: "closed" });
   const selected = useMemo(
@@ -71,6 +84,20 @@ export const CaptureDueDate = memo(function CaptureDueDate({
   const native = popup.kind === "native";
   const expanded = Boolean(today && (Calendar || native));
   const contentId = `${id}-popup`;
+
+  useEffect(() => {
+    if (!loading) return;
+    const cancelOutside = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !control.current?.contains(event.target)
+      )
+        close();
+    };
+    document.addEventListener("pointerdown", cancelOutside, true);
+    return () =>
+      document.removeEventListener("pointerdown", cancelOutside, true);
+  }, [close, loading]);
   const Icon = loading ? Ellipsis : CalendarDays;
 
   async function activate() {
@@ -92,8 +119,11 @@ export const CaptureDueDate = memo(function CaptureDueDate({
 
   return (
     <div
+      ref={control}
       className={styles.control}
+      data-handles-escape={loading || native || undefined}
       onKeyDown={(event) => {
+        if (event.key === "Tab" && loading) close();
         if (event.key !== "Escape" || (!loading && !native)) return;
         event.preventDefault();
         event.stopPropagation();
@@ -114,9 +144,6 @@ export const CaptureDueDate = memo(function CaptureDueDate({
         aria-controls={expanded ? contentId : undefined}
         aria-describedby={warning ? `${id}-warning` : undefined}
         onClick={() => void activate()}
-        onBlur={() => {
-          if (loading) close();
-        }}
       >
         <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
         {!iconOnly && (selected ?? label)}
@@ -167,7 +194,7 @@ export const CaptureDueDate = memo(function CaptureDueDate({
           >
             <Input
               type="date"
-              ref={(field) => field?.focus({ preventScroll: true })}
+              ref={focusNativeDate}
               id={`${id}-native`}
               aria-describedby={fieldDescriptionId(`${id}-native`)}
               min="0001-01-01"

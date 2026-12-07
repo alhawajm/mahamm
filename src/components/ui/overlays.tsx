@@ -70,6 +70,14 @@ export function Sheet({
           ref={content}
           className={styles.sheet}
           data-variant={variant}
+          onEscapeKeyDown={(event) => {
+            // Radix receives Escape during document capture, before the child.
+            const handler =
+              event.target instanceof Element &&
+              event.target.closest("[data-handles-escape]");
+            if (handler && content.current?.contains(handler))
+              event.preventDefault();
+          }}
           onOpenAutoFocus={(event) => {
             opener.current =
               document.activeElement instanceof HTMLElement
