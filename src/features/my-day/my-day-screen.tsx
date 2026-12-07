@@ -63,24 +63,19 @@ const TaskSplitSheet = lazy(() =>
 type Panel =
   | { kind: FormCommand | "WIP"; taskId: string }
   | { kind: "SPLIT"; taskId: string; taskTitle: string; revision: string };
-const firstWeekRows = 5;
+const firstUpcomingRows = 5;
 
-function HomeSummary({
-  today,
-  groups,
-}: {
-  today: string;
-  groups: ReturnType<typeof groupMyDay>;
-}) {
+function HomeSummary({ groups }: { groups: ReturnType<typeof groupMyDay> }) {
   const t = useTranslations("Home");
   const counts = [
-    {
-      section: "today",
-      label: t("dueToday"),
-      count: groups.today.filter(({ dueDate }) => dueDate === today).length,
-    },
+    { section: "today", label: t("today"), count: groups.today.length },
     { section: "overdue", label: t("overdue"), count: groups.overdue.length },
     { section: "review", label: t("toReview"), count: groups.review.length },
+    {
+      section: "upcoming",
+      label: t("upcoming"),
+      count: groups.upcoming.length,
+    },
   ];
 
   return (
@@ -192,7 +187,7 @@ export function MyDayScreen({
   const query = useMyDay(actorId, initialData);
   const mutation = useMyDayAction(actorId);
   const [expanded, setExpanded] = useState({
-    week: false,
+    upcoming: false,
     waiting: false,
     done: false,
   });
@@ -441,15 +436,15 @@ export function MyDayScreen({
     if (!tasks.length && !today && !waiting) return null;
     const done = section === "done";
     const overdue = section === "overdue";
-    const week = section === "week";
+    const upcoming = section === "upcoming";
     const collapsible = (waiting && tasks.length > 0) || done;
     const collapsed = collapsible && !expanded[section];
     const headingId = `my-day-${section}-heading`;
     const listId = `my-day-${section}-rows`;
     const visible = collapsed
       ? []
-      : week && !expanded.week
-        ? tasks.slice(0, firstWeekRows)
+      : upcoming && !expanded.upcoming
+        ? tasks.slice(0, firstUpcomingRows)
         : tasks;
     const label = done ? t("done", { count: tasks.length }) : t(section);
     return (
@@ -529,19 +524,19 @@ export function MyDayScreen({
             ))}
           </ul>
         )}
-        {week && tasks.length > firstWeekRows && (
+        {upcoming && tasks.length > firstUpcomingRows && (
           <Button
             className={styles.showMore}
             variant="ghost"
-            aria-expanded={expanded.week}
+            aria-expanded={expanded.upcoming}
             aria-controls={listId}
             onClick={() =>
-              setExpanded((state) => ({ ...state, week: !state.week }))
+              setExpanded((state) => ({ ...state, upcoming: !state.upcoming }))
             }
           >
-            {expanded.week
+            {expanded.upcoming
               ? t("showLess")
-              : t("showMore", { count: tasks.length - firstWeekRows })}
+              : t("showMore", { count: tasks.length - firstUpcomingRows })}
           </Button>
         )}
       </section>
@@ -553,7 +548,7 @@ export function MyDayScreen({
       {header}
       {notice}
       <div className={styles.layout}>
-        <HomeSummary today={day.today} groups={groups} />
+        <HomeSummary groups={groups} />
         <HomeWorkspaceLinks
           today={day.today}
           canReadOverview={canReadOverview}

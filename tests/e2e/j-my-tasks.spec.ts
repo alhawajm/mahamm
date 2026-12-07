@@ -157,8 +157,6 @@ test.describe("All my tasks", () => {
           createTask(labels.future, nextJanuary, {
             creatorId: layla,
             requesterId: layla,
-            status: "IN_PROGRESS",
-            startedAt: instant,
           }),
           createTask(labels.ownPrivate, nextJanuary, { isPrivate: true }),
           createTask(labels.colleague, nextJanuary, { ownerId: layla }),
@@ -202,9 +200,50 @@ test.describe("All my tasks", () => {
       expect((await page.goto("/"))?.status()).toBe(200);
       const main = page.getByRole("main");
       await expect(main.locator("[data-my-day]")).toBeVisible();
-      await expect(main.locator(`[data-task-id="${future.id}"]`)).toHaveCount(
-        0,
+      const upcomingLink = main.getByRole("link", {
+        name: messages.Home.upcoming,
+      });
+      await expect(upcomingLink).toHaveAttribute(
+        "href",
+        "#my-day-upcoming-heading",
       );
+      const upcomingRow = main.locator(
+        `#my-day-upcoming-rows [data-task-id="${future.id}"]`,
+      );
+      await expect(
+        upcomingRow.locator(`time[datetime="${nextJanuary}"]`),
+      ).toBeVisible();
+      const start = upcomingRow.getByRole("button", {
+        name: messages.Ui.status.TODO,
+        exact: true,
+      });
+      const [statusResponse] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname ===
+              `/api/tasks/${future.id}/status` &&
+            response.request().method() === "POST",
+        ),
+        width === 375 ? start.click() : start.press("Enter"),
+      ]);
+      expect(statusResponse.ok()).toBe(true);
+      const working = main.locator(
+        `#my-day-today-rows [data-task-id="${future.id}"]`,
+      );
+      await expect(
+        working.locator(`time[datetime="${nextJanuary}"]`),
+      ).toBeVisible();
+      await expect(upcomingRow).toHaveCount(0);
+      expect(
+        await database.task.findUniqueOrThrow({
+          where: { id: future.id },
+          select: { status: true, dueDate: true, plannedDate: true },
+        }),
+      ).toEqual({
+        status: "IN_PROGRESS",
+        dueDate: calendarDateToStorage(nextJanuary),
+        plannedDate: null,
+      });
 
       await main
         .getByRole("link", { name: labels.page, exact: true })

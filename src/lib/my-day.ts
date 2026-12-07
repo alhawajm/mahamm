@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { decisionRulesSchema } from "./needs-decision";
 import { taskDateSchema, taskDtoSchema, taskIdentifierSchema } from "./tasks";
-import { deadlineInstant, endOfWorkWeek, todayInBusinessTz } from "./time";
+import { deadlineInstant, todayInBusinessTz } from "./time";
 
 const person = z
   .object({
@@ -91,12 +91,12 @@ export const myDayDecisionRulesHeader = "x-mahamm-my-day-decision-rules";
 export type MyDay = z.infer<typeof myDayDtoSchema>;
 export type MyDayTask = z.infer<typeof myDayTaskSchema>;
 export type MyDaySection =
-  "review" | "overdue" | "today" | "week" | "waiting" | "done";
+  "review" | "overdue" | "today" | "upcoming" | "waiting" | "done";
 export const myDaySections: readonly MyDaySection[] = [
   "review",
   "overdue",
   "today",
-  "week",
+  "upcoming",
   "waiting",
   "done",
 ];
@@ -118,12 +118,11 @@ export function groupMyDay(day: MyDay): Record<MyDaySection, MyDayTask[]> {
     review: [],
     overdue: [],
     today: [],
-    week: [],
+    upcoming: [],
     waiting: [],
     done: [],
   };
   const now = new Date(day.now);
-  const last = endOfWorkWeek(day.today);
   for (const task of day.tasks) {
     const mine = task.ownerId === day.actor.id;
     if (task.status === "DROPPED") continue;
@@ -141,12 +140,19 @@ export function groupMyDay(day: MyDay): Record<MyDaySection, MyDayTask[]> {
     else if (!mine && task.requesterId === day.actor.id)
       groups.waiting.push(task);
     else if (mine && task.dueDate) {
-      if (deadlineInstant(task.dueDate, task.dueTime) < now)
+      if (
+        task.dueDate < day.today ||
+        (task.dueDate === day.today &&
+          deadlineInstant(task.dueDate, task.dueTime) < now)
+      )
         groups.overdue.push(task);
-      else if (task.plannedDate === day.today || task.dueDate === day.today)
+      else if (
+        task.status === "IN_PROGRESS" ||
+        task.plannedDate === day.today ||
+        task.dueDate === day.today
+      )
         groups.today.push(task);
-      else if (task.dueDate > day.today && task.dueDate <= last)
-        groups.week.push(task);
+      else groups.upcoming.push(task);
     }
   }
   for (const section of myDaySections) groups[section].sort(dateOrder);

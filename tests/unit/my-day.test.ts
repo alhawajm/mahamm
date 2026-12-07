@@ -84,11 +84,12 @@ function sections(value: MyDay) {
 }
 
 describe("My Day sections", () => {
-  test("reviews rank first and expired deadlines take precedence over today's plans", () => {
+  test("review and overdue work take precedence over plans and work in progress", () => {
     const value = day([
-      row("weekly", { dueDate: "2026-10-29" }),
-      row("planned", { dueDate: "2026-11-08", plannedDate: today }),
+      row("tomorrow", { dueDate: "2026-10-29" }),
+      row("planned", { dueDate: "2027-01-14", plannedDate: today }),
       row("late-planned", { dueTime: "09:59", plannedDate: today }),
+      row("late-working", { dueTime: "09:58", status: "IN_PROGRESS" }),
       row("due-now", { dueTime: "10:00" }),
       row("review-late", {
         status: "IN_REVIEW",
@@ -102,14 +103,19 @@ describe("My Day sections", () => {
       }),
       row("waiting", { ownerId: colleague.id }),
       row("past-plan", { dueDate: "2026-10-29", plannedDate: "2026-10-27" }),
-      row("out-of-week", { dueDate: "2026-11-01" }),
+      row("next-week", { dueDate: "2026-11-01" }),
+      row("january", { dueDate: "2027-01-14" }),
+      row("working-in-advance", {
+        dueDate: "2027-01-14",
+        status: "IN_PROGRESS",
+      }),
       row("done", { status: "DONE", completedAt: now }),
     ]);
     expect(sections(value)).toEqual({
       review: ["review-late", "review-requested"],
-      overdue: ["late-planned"],
-      today: ["due-now", "planned"],
-      week: ["past-plan", "weekly"],
+      overdue: ["late-working", "late-planned"],
+      today: ["working-in-advance", "due-now", "planned"],
+      upcoming: ["past-plan", "tomorrow", "next-week", "january"],
       waiting: ["waiting"],
       done: ["done"],
     });
@@ -179,7 +185,7 @@ describe("My Day sections", () => {
     ).toEqual(["latest", "early"]);
   });
 
-  test("includes weekend due work today and looks ahead to the next Sunday through Thursday", () => {
+  test("includes weekend due work today and shows later deadlines in order", () => {
     const friday = "2026-10-30";
     expect(
       sections(
@@ -193,7 +199,10 @@ describe("My Day sections", () => {
           { today: friday, now: "2026-10-30T07:00:00.000Z" },
         ),
       ),
-    ).toMatchObject({ today: ["today"], week: ["sunday", "thursday"] });
+    ).toMatchObject({
+      today: ["today"],
+      upcoming: ["sunday", "thursday", "next-friday"],
+    });
   });
 });
 

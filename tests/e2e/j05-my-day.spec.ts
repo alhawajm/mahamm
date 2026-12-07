@@ -1416,7 +1416,9 @@ test.describe("J5 My Day", () => {
           );
           await expect(row(section(page, "today"), ready.id)).toBeVisible();
           await expect(row(section(page, "today"), planned.id)).toBeVisible();
-          await expect(row(section(page, "week"), upcoming.id)).toBeVisible();
+          await expect(
+            row(section(page, "upcoming"), upcoming.id),
+          ).toBeVisible();
           await expect(row(section(page, "waiting"), waiting.id)).toBeHidden();
           await expect(row(section(page, "done"), done.id)).toBeHidden();
           const summary = main.getByRole("list", {
@@ -1424,7 +1426,7 @@ test.describe("J5 My Day", () => {
           });
           await expect(summary).toBeVisible();
           for (const [label, group, count] of [
-            [messages.Home.dueToday, "today", 2],
+            [messages.Home.today, "today", 3],
             [
               messages.Home.overdue,
               "overdue",
@@ -1437,6 +1439,7 @@ test.describe("J5 My Day", () => {
               "review",
               await section(page, "review").locator("li[data-task-id]").count(),
             ],
+            [messages.Home.upcoming, "upcoming", 5],
           ] as const) {
             const tile = summary.getByRole("link", { name: label });
             await expect(tile).toHaveAttribute(
@@ -1470,7 +1473,7 @@ test.describe("J5 My Day", () => {
             "review",
             "overdue",
             "today",
-            "week",
+            "upcoming",
             "waiting",
             "done",
           ].map((name) => `my-day-${name}-heading`);

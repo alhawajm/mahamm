@@ -9,9 +9,7 @@ import { canOfferTaskSplit } from "../../lib/task-split";
 import {
   addCalendarDays,
   calendarDateFromStorage,
-  calendarDateToStorage,
   deadlineInstant,
-  endOfWorkWeek,
   todayInBusinessTz,
 } from "../../lib/time";
 import { can, visibleTasksWhere, type Actor } from "../auth/permissions";
@@ -127,7 +125,6 @@ export async function getMyDay(
 ): Promise<MyDay> {
   const now = taskInstant(clock);
   const today = todayInBusinessTz(now);
-  const weekEnd = endOfWorkWeek(today);
   const dayStart = deadlineInstant(today, "00:00");
   const nextDayStart = deadlineInstant(addCalendarDays(today, 1), "00:00");
 
@@ -143,13 +140,7 @@ export async function getMyDay(
               {
                 status: { in: ["TODO", "IN_PROGRESS", "IN_REVIEW"] },
                 OR: [
-                  {
-                    ownerId: current.id,
-                    OR: [
-                      { dueDate: { lte: calendarDateToStorage(weekEnd) } },
-                      { plannedDate: calendarDateToStorage(today) },
-                    ],
-                  },
+                  { ownerId: current.id },
                   { status: "IN_REVIEW", reviewerId: current.id },
                   { requesterId: current.id, ownerId: { not: current.id } },
                 ],
@@ -219,6 +210,8 @@ export async function getMyDay(
           canTransition &&
           task.ownerId === current.id &&
           task.status !== "DONE" &&
+          dueDate !== null &&
+          dueDate <= today &&
           !(task.status === "IN_REVIEW" && task.reviewerId === current.id) &&
           canOfferTaskSplit(
             {

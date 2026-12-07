@@ -157,7 +157,7 @@ for (const { locale, theme, width, persona } of [
         exact: true,
       });
       await expect(
-        summary.getByText(copy.Home.dueToday, { exact: true }),
+        summary.getByText(copy.Home.today, { exact: true }),
       ).toBeVisible();
       await expect(
         summary.locator('a[href="#my-day-today-heading"] strong'),
@@ -172,9 +172,9 @@ for (const { locale, theme, width, persona } of [
       await expect(
         main.locator(`[data-task-id="${dueToday.id}"]`),
       ).toBeVisible();
-      await expect(main.locator(`[data-task-id="${future.id}"]`)).toHaveCount(
-        0,
-      );
+      await expect(
+        main.locator(`#my-day-today-rows [data-task-id="${future.id}"]`),
+      ).toBeVisible();
       await expect(
         main.getByRole("link", { name: copy.MyDay.allTasks, exact: true }),
       ).toHaveAttribute("href", "/my-tasks");
