@@ -888,9 +888,12 @@ test.describe("J2 capture through isolated fixture sessions", () => {
         try {
           await trigger.press("Enter");
           await expect.poll(() => heldRequests).toBeGreaterThan(0);
-          await expect(trigger).toHaveAttribute("aria-busy", "true");
+          const loading = controls.form.getByText(date.calendarLoading, {
+            exact: true,
+          });
+          await expect(loading).toHaveCount(1);
           await page.keyboard.press("Escape");
-          await expect(trigger).not.toHaveAttribute("aria-busy", "true");
+          await expect(loading).toHaveCount(0);
           await expect(controls.form).toBeVisible();
           releaseScripts.resolve();
 
