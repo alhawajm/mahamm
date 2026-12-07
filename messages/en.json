@@ -1381,6 +1381,7 @@
     "overdue": "Overdue",
     "today": "Today",
     "upcoming": "Upcoming",
+    "week": "This week",
     "waiting": "Waiting on others",
     "done": "{count, plural, one {# done today} other {# done today}}",
     "showMore": "Show {count} more",

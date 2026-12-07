@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  CalendarDays,
   Clock3,
   Ellipsis,
   Flag,
@@ -33,7 +32,6 @@ import {
   fieldDescriptionId,
 } from "../../components/ui/basic-controls";
 import controlStyles from "../../components/ui/controls.module.css";
-import { DatePicker } from "../../components/ui/date-picker";
 import { Sheet } from "../../components/ui/overlays";
 import type { SelectOption } from "../../components/ui/select";
 import type {
@@ -42,6 +40,7 @@ import type {
 } from "../../lib/capture/draft";
 import { normalizeForMatch } from "../../lib/capture/normalize";
 import { captureChecklistSteps } from "../../lib/capture/submission";
+import { CaptureDueDate } from "./capture-date-control";
 import { phoneCaptureTriggerId } from "./phone-startup";
 import {
   useCapture,
@@ -379,6 +378,33 @@ function Composer({
         removable: true,
       });
   }
+  const desktop = surface === "desktop";
+  const dateControl = (
+    <div id={`capture-chip-date-${surface}`} className={styles.dueDate}>
+      <CaptureDueDate
+        value={hasInput || manualDate ? derived?.dueDate : undefined}
+        today={capture.context?.today}
+        holidays={capture.lookup?.holidays}
+        onValueChange={capture.setDueDate}
+        iconOnly={desktop && !hasInput && !manualDate}
+      />
+      {clearDateLabel && (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={clearDateLabel}
+          onClick={() => {
+            if (manualDate) {
+              capture.setDueDate();
+              refocus();
+            } else literal("date");
+          }}
+        >
+          <X size={16} aria-hidden="true" />
+        </Button>
+      )}
+    </div>
+  );
   return (
     <form
       ref={form}
@@ -500,6 +526,7 @@ function Composer({
             </ul>
           )}
         </div>
+        {desktop && dateControl}
         <Button
           id={`capture-add-${surface}`}
           type="submit"
@@ -578,72 +605,52 @@ function Composer({
           </Button>
         </div>
       )}
-      <div
-        id={`capture-chips-${surface}`}
-        className={styles.chips}
-        aria-label={t("inferred")}
-      >
-        <div id={`capture-chip-date-${surface}`} className={styles.dueDate}>
-          <CaptureDueDate
-            value={hasInput || manualDate ? derived?.dueDate : undefined}
-            today={capture.context?.today}
-            holidays={capture.lookup?.holidays}
-            onValueChange={capture.setDueDate}
-          />
-          {clearDateLabel && (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={clearDateLabel}
-              onClick={() => {
-                if (manualDate) {
-                  capture.setDueDate();
-                  refocus();
-                } else literal("date");
-              }}
-            >
-              <X size={16} aria-hidden="true" />
-            </Button>
-          )}
+      {(!desktop || chips.length > 0) && (
+        <div
+          id={`capture-chips-${surface}`}
+          className={styles.chips}
+          aria-label={t("inferred")}
+        >
+          {!desktop && dateControl}
+          {chips.map((chip) => {
+            const Icon = chip.icon;
+            const removeLabel = chip.source
+              ? t("treatAsTitle", { text: chip.source })
+              : t(chip.kind === "project" ? "removeProject" : "removeChoice", {
+                  name: chip.label,
+                });
+            return (
+              <span
+                key={chip.kind}
+                id={`capture-chip-${chip.kind}-${surface}`}
+                className={styles.chipWrap}
+                data-priority={
+                  chip.kind === "priority" ? derived?.priority : undefined
+                }
+              >
+                {chip.removable ? (
+                  <Chip
+                    onRemove={() => literal(chip.kind)}
+                    removeLabel={removeLabel}
+                  >
+                    <span className={styles.chipLabel}>
+                      <Icon size={14} aria-hidden="true" />
+                      <bdi>{chip.label}</bdi>
+                    </span>
+                  </Chip>
+                ) : (
+                  <Chip>
+                    <span className={styles.chipLabel}>
+                      <Icon size={14} aria-hidden="true" />
+                      <bdi>{chip.label}</bdi>
+                    </span>
+                  </Chip>
+                )}
+              </span>
+            );
+          })}
         </div>
-        {chips.map((chip) => {
-          const Icon = chip.icon;
-          const removeLabel = chip.source
-            ? t("treatAsTitle", { text: chip.source })
-            : t(chip.kind === "project" ? "removeProject" : "removeChoice", {
-                name: chip.label,
-              });
-          return (
-            <span
-              key={chip.kind}
-              id={`capture-chip-${chip.kind}-${surface}`}
-              className={styles.chipWrap}
-              data-priority={
-                chip.kind === "priority" ? derived?.priority : undefined
-              }
-            >
-              {chip.removable ? (
-                <Chip
-                  onRemove={() => literal(chip.kind)}
-                  removeLabel={removeLabel}
-                >
-                  <span className={styles.chipLabel}>
-                    <Icon size={14} aria-hidden="true" />
-                    <bdi>{chip.label}</bdi>
-                  </span>
-                </Chip>
-              ) : (
-                <Chip>
-                  <span className={styles.chipLabel}>
-                    <Icon size={14} aria-hidden="true" />
-                    <bdi>{chip.label}</bdi>
-                  </span>
-                </Chip>
-              )}
-            </span>
-          );
-        })}
-      </div>
+      )}
       {unresolved && capture.lookup && (
         <div
           id={capture.problem === "unresolved" ? problemId : undefined}
@@ -743,48 +750,6 @@ function Composer({
     </form>
   );
 }
-
-const CaptureDueDate = memo(function CaptureDueDate({
-  value,
-  today,
-  holidays,
-  onValueChange,
-}: {
-  value?: string;
-  today?: string;
-  holidays?: readonly string[];
-  onValueChange(date: string): void;
-}) {
-  const ui = useTranslations("Ui.date");
-  const locale = useLocale() === "ar" ? "ar" : "en";
-  return today ? (
-    <DatePicker
-      compact
-      label={ui("label")}
-      locale={locale}
-      value={value}
-      today={today}
-      holidays={holidays}
-      onValueChange={onValueChange}
-      labels={{
-        today: ui("today"),
-        tomorrow: ui("tomorrow"),
-        thursday: ui("thursday"),
-        nextWeek: ui("nextWeek"),
-        pick: ui("pick"),
-        nonWorking: ui("nonWorking"),
-        holiday: ui("holiday"),
-        previousMonth: ui("previousMonth"),
-        nextMonth: ui("nextMonth"),
-      }}
-    />
-  ) : (
-    <Button disabled>
-      <CalendarDays size={20} strokeWidth={1.75} aria-hidden="true" />
-      {ui("label")}
-    </Button>
-  );
-});
 
 const CaptureDetailsFields = memo(function CaptureDetailsFields({
   surface,
