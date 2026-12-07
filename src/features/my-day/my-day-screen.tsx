@@ -12,8 +12,8 @@ import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
 import { lazy, Suspense, useRef, useState, type KeyboardEvent } from "react";
 import { DirectionalIcon } from "../../components/directional-icon";
-import { EmptyState } from "../../components/ui/content";
-import { Button } from "../../components/ui/controls";
+import { EmptyState, type StatusLabels } from "../../components/ui/content";
+import { Button } from "../../components/ui/basic-controls";
 import { useToast } from "../../components/ui/overlays";
 import { ignoreShortcut, taskShortcut } from "../../lib/keyboard-shortcuts";
 import {
@@ -23,7 +23,7 @@ import {
   type MyDaySection,
   type MyDayTask,
 } from "../../lib/my-day";
-import { myRequestsPath } from "../../lib/my-requests";
+import { myRequestsPath } from "../../lib/workspace-links";
 import { calendarWeekday } from "../../lib/time";
 import { useCaptureControls } from "../capture/provider";
 import { DayPlanEntry } from "../day-plan/day-plan-entry";
@@ -176,6 +176,15 @@ export function MyDayScreen({
   const t = useTranslations("MyDay");
   const home = useTranslations("Home");
   const requests = useTranslations("MyRequests");
+  const status = useTranslations("Ui.status");
+  const labels: StatusLabels = {
+    TODO: status("TODO"),
+    IN_PROGRESS: status("IN_PROGRESS"),
+    IN_REVIEW: status("IN_REVIEW"),
+    DONE: status("DONE"),
+    DROPPED: status("DROPPED"),
+  };
+  const statusMenuLabel = status("menu");
   const locale = useLocale();
   const toast = useToast();
   const { enabled: shortcutsEnabled } = useShortcutPreference();
@@ -512,6 +521,8 @@ export function MyDayScreen({
                   section={section}
                   selected={task.id === focusId || task.id === panel?.taskId}
                   disabled={disabled}
+                  labels={labels}
+                  statusMenuLabel={statusMenuLabel}
                   onAction={(action) => handleAction(task, action)}
                 />
               </li>

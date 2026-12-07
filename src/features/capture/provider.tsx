@@ -64,9 +64,16 @@ import { removeOfflineCapture, saveOfflineCapture } from "./offline-queue";
 import { useCaptureQueue } from "./use-capture-queue";
 
 const CaptureState = createContext<CaptureController | null>(null);
+const CaptureSheetOpen = createContext(false);
+const CaptureHasDraft = createContext(false);
 const CaptureControls = createContext<Pick<
   CaptureController,
-  "online" | "open" | "queuedCount" | "hasOfflineReview" | "syncOffline"
+  | "online"
+  | "open"
+  | "close"
+  | "queuedCount"
+  | "hasOfflineReview"
+  | "syncOffline"
 > | null>(null);
 const emptyDetails = (): CaptureDetails => ({
   description: "",
@@ -130,6 +137,8 @@ async function request<T>(
 interface ContextSample {
   dto: CaptureContextDto;
   receivedAt: number;
+  serverInstant: number;
+  holidays: ReadonlySet<string>;
 }
 /** Advance only an explicitly supplied server instant using elapsed client time. */
 function currentContext(
@@ -140,14 +149,14 @@ function currentContext(
   const now = capturedAt
     ? new Date(capturedAt)
     : new Date(
-        new Date(sample.dto.now).getTime() +
+        sample.serverInstant +
           Math.max(0, performance.now() - sample.receivedAt),
       );
   return {
     ...sample.dto,
     now,
     today: todayInBusinessTz(now),
-    holidays: new Set(sample.dto.holidays),
+    holidays: sample.holidays,
     locale,
   };
 }
@@ -236,6 +245,8 @@ export function CaptureProvider({
         return {
           dto,
           receivedAt: performance.now(),
+          serverInstant: Date.parse(dto.now),
+          holidays: new Set(dto.holidays),
         };
       } catch (error) {
         if (
@@ -653,9 +664,17 @@ export function CaptureProvider({
   const syncOffline = useCallback(() => {
     void replayOffline();
   }, [replayOffline]);
+  const close = useCallback(() => setSheetOpen(false), []);
   const controls = useMemo(
-    () => ({ online, open, queuedCount, hasOfflineReview, syncOffline }),
-    [online, open, queuedCount, hasOfflineReview, syncOffline],
+    () => ({
+      online,
+      open,
+      close,
+      queuedCount,
+      hasOfflineReview,
+      syncOffline,
+    }),
+    [online, open, close, queuedCount, hasOfflineReview, syncOffline],
   );
   return (
     <CaptureState.Provider
@@ -675,7 +694,6 @@ export function CaptureProvider({
         queuedCount,
         hasOfflineReview,
         reviewingOffline: reviewing !== null && !forbidden,
-        sheetOpen,
         focusVersion,
         editInput: (input) =>
           updateDraft(editCaptureDraft(draftRef.current, input)),
@@ -750,12 +768,16 @@ export function CaptureProvider({
           setFocusVersion((value) => value + 1);
         },
         open,
-        close: () => setSheetOpen(false),
+        close,
         setProjectScope,
       }}
     >
       <CaptureControls.Provider value={controls}>
-        {children}
+        <CaptureSheetOpen.Provider value={sheetOpen}>
+          <CaptureHasDraft.Provider value={Boolean(draft.input.trim())}>
+            {children}
+          </CaptureHasDraft.Provider>
+        </CaptureSheetOpen.Provider>
       </CaptureControls.Provider>
     </CaptureState.Provider>
   );
@@ -771,4 +793,12 @@ export function useCaptureControls() {
   const controls = useContext(CaptureControls);
   if (!controls) throw new Error("CaptureProvider is required.");
   return controls;
+}
+
+export function useCaptureSheetOpen() {
+  return useContext(CaptureSheetOpen);
+}
+
+export function useCaptureHasDraft() {
+  return useContext(CaptureHasDraft);
 }

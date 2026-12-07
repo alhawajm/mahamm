@@ -146,13 +146,9 @@ async function captureFromSara(
     await page.locator("#phone-capture-trigger").tap();
     await page.locator("#capture-input-phone").fill(title);
     await page.locator("#capture-details-phone summary").tap();
-    await page.locator("#capture-requester-phone").tap();
-    await page
-      .getByRole("option", {
-        name: locale === "ar" ? "حسن" : "Hassan",
-        exact: true,
-      })
-      .tap();
+    await page.locator("#capture-requester-phone").selectOption({
+      label: locale === "ar" ? "حسن" : "Hassan",
+    });
     const [saved] = await Promise.all([
       page.waitForResponse(
         (response) =>

@@ -15,7 +15,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "./controls";
+import { Button } from "./basic-controls";
 import styles from "./overlays.module.css";
 
 type SheetProps = {

@@ -1,198 +1,31 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { Command } from "cmdk";
-import { CalendarDays, Folder, Plus, Search, UserRound } from "lucide-react";
+import { Search } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type RefObject } from "react";
-import { Skeleton, StatusGlyph } from "../../components/ui/content";
-import { Button, Switch } from "../../components/ui/controls";
+import { useTranslations } from "next-intl";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
+import { Button, Switch } from "../../components/ui/basic-controls";
 import { Sheet } from "../../components/ui/overlays";
-import { normalizeForMatch } from "../../lib/capture/normalize";
 import {
   ignoreShortcut,
   navigationShortcuts,
 } from "../../lib/keyboard-shortcuts";
-import {
-  maxSearchQueryLength,
-  maxSearchRecentItems,
-  searchActorHeader,
-  searchRecentMarkerSchema,
-  searchResultSchema,
-  type SearchResult,
-} from "../../lib/search";
+import { maxSearchQueryLength } from "../../lib/search";
 import { useCaptureControls } from "../capture/provider";
 import { useShortcutPreference } from "./keyboard-preference";
+import { remember } from "./recents";
 import styles from "./workspace-search.module.css";
 
-const paths = {
-  task: "/tasks/",
-  project: "/projects/",
-  person: "/team/",
-} as const;
-type RecentKind = keyof typeof paths;
-type Recent = `${RecentKind}:${string}`;
+type SearchContents = typeof import("./search-contents").SearchContents;
+let cachedSearchContents: SearchContents | null = null;
 
-function readRecents(actorId: string): Recent[] {
-  try {
-    const value: unknown = JSON.parse(
-      sessionStorage.getItem(`mahamm:recent:${actorId}`) ?? "[]",
-    );
-    return Array.isArray(value)
-      ? value
-          .filter(
-            (item): item is Recent =>
-              searchRecentMarkerSchema.safeParse(item).success,
-          )
-          .slice(0, maxSearchRecentItems)
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function remember(actorId: string, pathname: string) {
-  for (const [kind, path] of Object.entries(paths)) {
-    if (!pathname.startsWith(path)) continue;
-    try {
-      const id = decodeURIComponent(pathname.slice(path.length));
-      if (id.includes("/")) return;
-      const visit = `${kind}:${id}` as Recent;
-      if (!searchRecentMarkerSchema.safeParse(visit).success) return;
-      const recents = [
-        visit,
-        ...readRecents(actorId).filter((item) => item !== visit),
-      ];
-      sessionStorage.setItem(
-        `mahamm:recent:${actorId}`,
-        JSON.stringify(recents.slice(0, maxSearchRecentItems)),
-      );
-    } catch {
-      // Search remains available in browsers that block session storage.
-    }
-    return;
-  }
-}
-
-function useSearchResults(
-  actorId: string,
-  value: string,
-  recents: Recent[],
-  enabled: boolean,
-) {
-  const needle = value.trim();
-  const [settled, setSettled] = useState(needle);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSettled(needle), 180);
-    return () => window.clearTimeout(timer);
-  }, [needle]);
-  const editing = Boolean(needle && needle !== settled);
-  const parameters = new URLSearchParams();
-  if (needle) parameters.set("q", settled);
-  else for (const recent of recents) parameters.append("recent", recent);
-  const queryString = parameters.toString();
-  const query = useQuery({
-    queryKey: ["workspace-search", actorId, queryString],
-    enabled: enabled && !editing && Boolean(queryString),
-    gcTime: 0,
-    retry: false,
-    queryFn: async ({ signal }) => {
-      const response = await fetch(`/api/search?${queryString}`, {
-        signal,
-        cache: "no-store",
-        headers: { [searchActorHeader]: actorId },
-      });
-      if (!response.ok) throw new Error("Search failed");
-      return searchResultSchema.parse(await response.json());
-    },
-  });
-  return {
-    data:
-      enabled && !editing && !query.isFetching && !query.isError
-        ? query.data
-        : undefined,
-    waiting: enabled && (editing || query.isFetching),
-    failed: enabled && !editing && query.isError,
-    retry: query.refetch,
-  };
-}
-
-type Result =
-  | { kind: "task"; data: SearchResult["tasks"][number] }
-  | { kind: "project"; data: SearchResult["projects"][number] }
-  | { kind: "person"; data: SearchResult["people"][number] };
-
-function resultGroups(data: SearchResult | undefined) {
-  return {
-    tasks:
-      data?.tasks.map((item) => ({ kind: "task", data: item }) as const) ?? [],
-    projects:
-      data?.projects.map(
-        (item) => ({ kind: "project", data: item }) as const,
-      ) ?? [],
-    people:
-      data?.people.map((item) => ({ kind: "person", data: item }) as const) ??
-      [],
-  };
-}
-
-function ResultOption({
-  result,
-  onNavigate,
-}: {
-  result: Result;
-  onNavigate(href: string): void;
-}) {
-  const t = useTranslations("Search");
-  const status = useTranslations("Ui.status");
-  const locale = useLocale();
-  const { kind, data } = result;
-  const archived = kind === "project" && data.status === "ARCHIVED";
-  return (
-    <Command.Item
-      className={styles.option}
-      value={`${kind}:${data.id}`}
-      onSelect={() =>
-        onNavigate(`${paths[kind]}${encodeURIComponent(data.id)}`)
-      }
-    >
-      {kind === "task" ? (
-        <>
-          <StatusGlyph status={data.status} label={status(data.status)} />
-          <span className={styles.resultText}>
-            <bdi dir="auto">{data.title}</bdi>
-            {(data.project || data.blocked) && (
-              <span className={styles.meta}>
-                {data.project && <bdi dir="auto">{data.project.name}</bdi>}
-                {data.blocked && <span>{t("blocked")}</span>}
-              </span>
-            )}
-          </span>
-        </>
-      ) : kind === "project" ? (
-        <>
-          <Folder size={18} aria-hidden="true" />
-          <span className={styles.resultText}>
-            <bdi dir="auto">{data.name}</bdi>
-            {archived && <span className={styles.meta}>{t("archived")}</span>}
-          </span>
-        </>
-      ) : (
-        <>
-          <UserRound size={18} aria-hidden="true" />
-          <span className={styles.resultText}>
-            <bdi dir="auto">
-              {locale === "ar" ? data.nameAr || data.nameEn : data.nameEn}
-            </bdi>
-          </span>
-        </>
-      )}
-    </Command.Item>
-  );
-}
-
-function SearchContents({
+function SearchPanel({
   actorId,
   input,
   onNavigate,
@@ -204,146 +37,102 @@ function SearchContents({
   onHelp(): void;
 }) {
   const t = useTranslations("Search");
-  const projects = useTranslations("Projects");
-  const format = useFormatter();
   const { online } = useCaptureControls();
   const [value, setValue] = useState("");
-  const [composing, setComposing] = useState(false);
-  const [recents] = useState(() => readRecents(actorId));
-  const search = useSearchResults(
-    actorId,
-    value,
-    recents,
-    online && !composing,
-  );
-  const groups = resultGroups(search.data);
-  const all = [...groups.tasks, ...groups.projects, ...groups.people];
-  const needle = normalizeForMatch(value.trim());
-  const blank = !value.trim();
-  const recentResults = blank
-    ? recents.flatMap((key) =>
-        all.filter((item) => key === `${item.kind}:${item.data.id}`),
-      )
-    : [];
-  const actions = [
-    {
-      id: "new-project",
-      label: projects("newProject"),
-      href: "/projects?new=1",
-      icon: Plus,
-      enabled: online,
+  const [Contents, setContents] = useState(() => cachedSearchContents);
+  const [attempt, retry] = useState(0);
+  const [failedAttempt, setFailedAttempt] = useState<number | null>(null);
+  const loaded = useRef(Contents);
+  const composing = useRef(false);
+  const selection = useRef<[number, number] | null>(null);
+
+  const showContents = useCallback(() => {
+    const contents = loaded.current;
+    if (!contents || composing.current) return;
+    const field = input.current;
+    if (field && document.activeElement === field) {
+      selection.current = [
+        field.selectionStart ?? field.value.length,
+        field.selectionEnd ?? field.value.length,
+      ];
+    }
+    setContents(() => contents);
+  }, [input]);
+
+  useEffect(() => {
+    if (loaded.current) return;
+    let active = true;
+    void import("./search-contents").then(
+      ({ SearchContents }) => {
+        cachedSearchContents = SearchContents;
+        if (!active) return;
+        loaded.current = SearchContents;
+        showContents();
+      },
+      () => {
+        if (active) setFailedAttempt(attempt);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [attempt, online, showContents]);
+
+  const readyInput = useCallback(
+    (field: HTMLInputElement | null) => {
+      input.current = field;
+      if (!field || !selection.current) return;
+      field.focus({ preventScroll: true });
+      field.setSelectionRange(...selection.current);
+      selection.current = null;
     },
-    {
-      id: "review",
-      label: t("goToReview"),
-      href: "/review",
-      icon: CalendarDays,
-      enabled: true,
-    },
-  ].filter(
-    ({ label }) =>
-      blank || (needle && normalizeForMatch(label).includes(needle)),
+    [input],
   );
-  const count = all.length + actions.length;
-  let status = "";
-  if (!online) status = t("offline");
-  else if (search.waiting) status = t("loading");
-  else if (search.failed) status = t("unavailable");
-  else if (!blank && !composing) {
-    status =
-      count === 0
-        ? t("noResults")
-        : t("results", {
-            count,
-            shown: format.number(count, { numberingSystem: "latn" }),
-          });
+
+  if (Contents) {
+    return (
+      <Contents
+        actorId={actorId}
+        input={readyInput}
+        initialValue={value}
+        onNavigate={onNavigate}
+        onHelp={onHelp}
+      />
+    );
   }
 
+  const failed = failedAttempt === attempt;
   return (
-    <div>
-      <Command label={t("input")} shouldFilter={false} vimBindings={false}>
-        <Command.Input
-          ref={input}
-          className={styles.input}
-          dir="auto"
-          value={value}
-          onValueChange={setValue}
-          maxLength={maxSearchQueryLength}
-          placeholder={t("placeholder")}
-          onCompositionStart={() => setComposing(true)}
-          onCompositionEnd={() => setComposing(false)}
-          onKeyDown={(event) => {
-            const vertical =
-              event.key === "ArrowUp" || event.key === "ArrowDown";
-            const editing =
-              event.shiftKey || event.altKey || event.ctrlKey || event.metaKey;
-            if (
-              event.key === "Home" ||
-              event.key === "End" ||
-              (vertical && editing)
-            )
-              event.stopPropagation();
-          }}
-        />
-        <div role="status" className={styles.status}>
-          {status}
-        </div>
-        {search.waiting && !blank && (
-          <div aria-hidden="true">
-            <Skeleton kind="row" label={t("loading")} />
-          </div>
-        )}
-        <Command.List label={t("input")} className={styles.list}>
-          {blank && recentResults.length > 0 && (
-            <Command.Group heading={t("recent")} className={styles.group}>
-              {recentResults.map((result) => (
-                <ResultOption
-                  key={`${result.kind}:${result.data.id}`}
-                  result={result}
-                  onNavigate={onNavigate}
-                />
-              ))}
-            </Command.Group>
-          )}
-          {!blank &&
-            Object.entries(groups).map(
-              ([group, results]) =>
-                results.length > 0 && (
-                  <Command.Group
-                    key={group}
-                    heading={t(group as keyof typeof groups)}
-                    className={styles.group}
-                  >
-                    {results.map((result) => (
-                      <ResultOption
-                        key={result.data.id}
-                        result={result}
-                        onNavigate={onNavigate}
-                      />
-                    ))}
-                  </Command.Group>
-                ),
-            )}
-          {actions.length > 0 && (
-            <Command.Group heading={t("actions")} className={styles.group}>
-              {actions.map(({ id, label, href, icon: Icon, enabled }) => (
-                <Command.Item
-                  className={styles.option}
-                  key={id}
-                  value={id}
-                  disabled={!enabled}
-                  onSelect={() => onNavigate(href)}
-                >
-                  <Icon size={18} aria-hidden="true" />
-                  <span>{label}</span>
-                </Command.Item>
-              ))}
-            </Command.Group>
-          )}
-        </Command.List>
-      </Command>
-      {search.failed && (
-        <Button variant="secondary" onClick={() => void search.retry()}>
+    <>
+      <input
+        ref={input}
+        type="search"
+        className={styles.input}
+        dir="auto"
+        aria-label={t("input")}
+        value={value}
+        maxLength={maxSearchQueryLength}
+        placeholder={t("placeholder")}
+        onChange={(event) => setValue(event.target.value)}
+        onCompositionStart={() => {
+          composing.current = true;
+        }}
+        onCompositionEnd={(event) => {
+          composing.current = false;
+          setValue(event.currentTarget.value);
+          showContents();
+        }}
+      />
+      <p role="status" className={styles.status}>
+        {t(!online ? "offline" : failed ? "unavailable" : "loading")}
+      </p>
+      {!online && (
+        <Button variant="ghost" onClick={() => onNavigate("/review")}>
+          {t("goToReview")}
+        </Button>
+      )}
+      {online && failed && (
+        <Button variant="secondary" onClick={() => retry((value) => value + 1)}>
           {t("retry")}
         </Button>
       )}
@@ -352,7 +141,7 @@ function SearchContents({
           {t("shortcuts")}
         </Button>
       </footer>
-    </div>
+    </>
   );
 }
 
@@ -507,7 +296,7 @@ export function WorkspaceSearch({ actorId }: { actorId: string }) {
       {panel === "help" ? (
         <ShortcutContents focus={help} />
       ) : panel === "search" ? (
-        <SearchContents
+        <SearchPanel
           key={actorId}
           actorId={actorId}
           input={input}

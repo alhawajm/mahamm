@@ -16,11 +16,11 @@ import {
 import * as Tooltip from "radix-ui/tooltip";
 import { useId, useState, type ReactNode } from "react";
 import { PhoneCapture } from "../../features/capture/composer";
-import { myRequestsPath } from "../../lib/my-requests";
+import { myRequestsPath } from "../../lib/workspace-links";
 import { BrandWordmark } from "../brand-wordmark";
 import { DirectionalIcon } from "../directional-icon";
 import { usePreferences } from "../preferences-provider";
-import { Button } from "../ui/controls";
+import { Button } from "../ui/basic-controls";
 import { Sheet } from "../ui/overlays";
 import styles from "./shell-navigation.module.css";
 

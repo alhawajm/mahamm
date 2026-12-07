@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { DirectionalIcon } from "../../components/directional-icon";
-import { RouteFeedback } from "../../components/shell/route-placeholder";
+import { RouteFeedback } from "../../components/shell/route-feedback";
 import shell from "../../components/shell/route-placeholder.module.css";
 import { Avatar, Card } from "../../components/ui/content";
 import { Button, Field, Select, Switch } from "../../components/ui/controls";

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "../../components/ui/content";
-import { Button } from "../../components/ui/controls";
+import { Button } from "../../components/ui/basic-controls";
 import {
   notificationFeedSchema,
   type NotificationFeed,

@@ -21,7 +21,7 @@ import type {
   NotificationFeedItem,
 } from "../../lib/notifications";
 import { reminderDetailsHeader } from "../../lib/reminders";
-import { weeklySummaryHeader } from "../../lib/weekly-summary";
+import { weeklySummaryHeader } from "../../lib/workspace-links";
 
 export const notificationFeedKey = (actorId: string) =>
   ["notifications", actorId, "feed"] as const;

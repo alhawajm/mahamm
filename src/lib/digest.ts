@@ -18,8 +18,7 @@ const sectionOrder = [
 type DigestSectionKind = (typeof sectionOrder)[number];
 
 export const dailyDigestActorHeader = "x-mahamm-digest-actor";
-export const dailyDigestAnchorId = "daily-digest";
-export const dailyDigestToggleId = `${dailyDigestAnchorId}-toggle`;
+export { dailyDigestAnchorId, dailyDigestToggleId } from "./workspace-links";
 
 export const digestContentSchema = z.strictObject({
   date: taskDateSchema,

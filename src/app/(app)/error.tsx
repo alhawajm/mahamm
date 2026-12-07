@@ -1,6 +1,6 @@
 "use client";
 
-import { RouteFeedback } from "../../components/shell/route-placeholder";
+import { RouteFeedback } from "../../components/shell/route-feedback";
 
 export default function ErrorPage({
   reset,

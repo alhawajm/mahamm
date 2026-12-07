@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import * as Tooltip from "radix-ui/tooltip";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "../../components/ui/controls";
+import { Button } from "../../components/ui/basic-controls";
 import { Sheet } from "../../components/ui/overlays";
 import shellStyles from "../../components/shell/shell-navigation.module.css";
-import { dailyDigestToggleId } from "../../lib/digest";
-import { dailyDigestNotificationHref } from "../../lib/notification-summary";
-import { weeklySummaryPath } from "../../lib/weekly-summary";
+import {
+  dailyDigestNotificationHref,
+  dailyDigestToggleId,
+  weeklySummaryPath,
+} from "../../lib/workspace-links";
 import { useCaptureControls } from "../capture/provider";
 import { useMarkNotificationsRead, useUnreadNotifications } from "./data";
 import {

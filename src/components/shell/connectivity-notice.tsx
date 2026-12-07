@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useCaptureControls } from "../../features/capture/provider";
-import { Button } from "../ui/controls";
+import { Button } from "../ui/basic-controls";
 import styles from "./app-shell.module.css";
 
 export function ConnectivityNotice({

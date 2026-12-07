@@ -26,7 +26,7 @@ import {
   OctagonPause,
 } from "lucide-react";
 import { DirectionalIcon } from "../directional-icon";
-import { Button } from "./controls";
+import { Button } from "./basic-controls";
 import styles from "./content.module.css";
 
 const statuses = [

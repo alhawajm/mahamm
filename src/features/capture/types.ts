@@ -39,7 +39,6 @@ export interface CaptureController {
   hasOfflineReview: boolean;
   reviewingOffline: boolean;
   saving: boolean;
-  sheetOpen: boolean;
   focusVersion: number;
   editInput(input: string): void;
   patchDetails(patch: Partial<CaptureDetails>): void;

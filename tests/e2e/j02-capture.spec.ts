@@ -295,15 +295,6 @@ async function details(page: Page) {
     await control.locator("summary").click();
 }
 
-async function chooseId(page: Page, controlId: string, id: string) {
-  await page.locator(`#${controlId}`).click();
-  await page.locator(`[role="option"][data-value="${id}"]`).click();
-}
-async function chooseSelect(page: Page, controlId: string, label: string) {
-  await page.locator(`#${controlId}`).click();
-  await page.getByRole("option", { name: label, exact: true }).click();
-}
-
 async function save(page: Page): Promise<TaskDto> {
   const result = captured(page);
   await composer(page).add.click();
@@ -814,11 +805,9 @@ test.describe("J2 capture through isolated fixture sessions", () => {
         copy(locale).unresolved,
       );
       expect(posts).toBe(0);
-      await chooseId(
-        page,
-        "capture-resolve-person-desktop",
-        SEED_IDS.users.hassan,
-      );
+      await page
+        .locator("#capture-resolve-person-desktop")
+        .selectOption(SEED_IDS.users.hassan);
       await expect(page.locator("#capture-chip-person-desktop")).toContainText(
         locale === "ar" ? "حسن" : "Hassan",
       );
@@ -920,11 +909,9 @@ test.describe("J2 capture through isolated fixture sessions", () => {
           : ["Review draft", "Send copy"];
       await controls.input.fill(written);
       await details(page);
-      await chooseSelect(
-        page,
-        "capture-requester-phone",
-        locale === "ar" ? "حسن" : "Hassan",
-      );
+      await page.locator("#capture-requester-phone").selectOption({
+        label: locale === "ar" ? "حسن" : "Hassan",
+      });
       await page.locator("#capture-description-phone").fill(description);
       await page
         .locator("#capture-checklist-phone")
@@ -1045,6 +1032,10 @@ test.describe("J2 capture through isolated fixture sessions", () => {
       );
       await context.setOffline(true);
       await expect(controls.add).toBeEnabled();
+      await details(page);
+      await page
+        .locator(`#capture-requester-${surface(page)}`)
+        .selectOption(SEED_IDS.users.hassan);
       await controls.add.press("Enter");
       await expect(controls.input).toHaveValue("");
       await expect(
@@ -1097,10 +1088,11 @@ test.describe("J2 capture through isolated fixture sessions", () => {
       });
       const tasks = await database.task.findMany({
         where: { title: written },
-        select: { id: true, dueDate: true },
+        select: { id: true, dueDate: true, requesterId: true },
       });
       expect(tasks).toHaveLength(1);
       expect(tasks[0].dueDate?.toISOString().slice(0, 10)).toBe("2026-10-29");
+      expect(tasks[0].requesterId).toBe(SEED_IDS.users.hassan);
       const receipts = await database.captureReceipt.findMany({
         where: { taskId: tasks[0].id },
         select: { capturedAt: true },
