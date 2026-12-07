@@ -11,6 +11,7 @@ export interface CaptureDetails {
   requesterId?: string;
   description: string;
   checklistText: string;
+  checklistDraftText?: string;
   isPrivate: boolean;
 }
 
@@ -41,6 +42,7 @@ export interface CaptureController {
   saving: boolean;
   focusVersion: number;
   editInput(input: string): void;
+  setDueDate(date?: string): void;
   patchDetails(patch: Partial<CaptureDetails>): void;
   chooseReference(
     kind: CaptureReferenceKind,

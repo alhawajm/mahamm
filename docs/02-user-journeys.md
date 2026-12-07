@@ -70,7 +70,8 @@ Method used: journeys are mapped per persona and per goal, step by step, with th
 | # | Step | Screen | Notes |
 |---|---|---|---|
 | 1 | Opens app from home screen | My Day | Capture bar is at the top (mobile: floating **+** button at bottom-end, thumb reach). |
-| 2 | Types or dictates one line: `Sponsor list for Chairman @Sara #Gala Thursday !` | Capture sheet | As the user types, recognized parts turn into **chips** live: 👤 Sara · 📁 Gala 2026 · 📅 Thu 29 Oct · ⚑ High. `@` and `#` open autocomplete lists. |
+| 2 | Types or dictates one line: `Sponsor list for Chairman @Sara #Gala Thursday !` | Capture sheet | The due-date control shows the inferred date. The user can open its calendar at any time. Other recognized parts appear as chips. `@` and `#` open autocomplete lists. |
+| 2a | Optional: opens **Details** and adds checklist steps one at a time | Capture sheet | Enter or **Add step** adds an unchecked row. Remove a row if plans change. |
 | 3 | Optional: taps **"Requested by"** to set the Chairman as requester | Capture sheet | When you log a verbal request *for yourself*, setting a requester means they get a receipt and see it under "Waiting on others". |
 | 4 | Presses **Enter** / taps **Add** | Capture sheet | Saves instantly (optimistic). Sheet stays open for the next task; toast: "Added · Sent to Sara's inbox" with **Undo** (5 s). |
 

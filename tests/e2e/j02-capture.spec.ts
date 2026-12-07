@@ -844,7 +844,12 @@ test.describe("J2 capture through isolated fixture sessions", () => {
       await page.keyboard.insertText(` ${literalDate} !`);
       await page
         .locator("#capture-chip-date-desktop")
-        .getByRole("button")
+        .getByRole("button", {
+          name: copy(locale).treatAsTitle.replace(
+            "{text}",
+            locale === "ar" ? "بكرة" : "tomorrow",
+          ),
+        })
         .click();
       const task = await save(page);
       expect(task.ownerId).toBe(SEED_IDS.users.sara);
@@ -854,6 +859,83 @@ test.describe("J2 capture through isolated fixture sessions", () => {
       expect(task.priority).toBe("HIGH");
       expect(task.title).toBe(`${written} ${literalDate}`);
       expect(posts).toBe(1);
+    });
+
+    test.describe(`${locale}: choose a Capture due date`, () => {
+      test.use({ hasTouch: true });
+
+      for (const width of [375, 1440]) {
+        test(`${width}: picks and saves a future date before typing a task`, async ({
+          context,
+          page,
+        }) => {
+          await session(page, context.request, locale, { width });
+          await page.goto("/");
+          const controls = await openCapture(page);
+          const labels = messages(locale).Ui.date;
+          const dateControl = controls.form.locator(
+            `#capture-chip-date-${controls.mode}`,
+          );
+          const trigger = dateControl.getByRole("button", {
+            name: new RegExp(`^${labels.label}`),
+          });
+          const popup = page.getByRole("dialog", {
+            name: labels.label,
+            exact: true,
+          });
+          const activate = (button: Locator) =>
+            width === 375 ? button.tap() : button.press("Enter");
+          const chooseLaterDate = async () => {
+            await activate(trigger);
+            await activate(
+              popup.getByRole("button", {
+                name: labels.nextMonth,
+                exact: true,
+              }),
+            );
+            await activate(popup.locator('[data-day="2026-11-15"] button'));
+            await expect(popup).toBeHidden();
+            await expect(trigger).toBeFocused();
+            await expect(trigger).toContainText("15");
+          };
+
+          await expect(controls.input).toHaveValue("");
+          await expect(trigger).toBeEnabled();
+          await activate(trigger);
+          await expect(popup.getByRole("grid")).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(popup).toBeHidden();
+          await expect(controls.form).toBeVisible();
+          await expect(trigger).toBeFocused();
+          await chooseLaterDate();
+
+          const written = title("picked-date");
+          const inferred = locale === "ar" ? "بكرة" : "tomorrow";
+          await controls.input.fill(`${written} ${inferred} 4pm`);
+          await expect(trigger).toContainText("15");
+          await activate(
+            dateControl.getByRole("button", {
+              name: copy(locale).clearDueDate,
+              exact: true,
+            }),
+          );
+          await expect(trigger).toContainText("29");
+          await chooseLaterDate();
+
+          const task = await save(page);
+          expect(task).toMatchObject({
+            title: written,
+            dueDate: "2026-11-15",
+            dueTime: "16:00",
+          });
+          const stored = await database.task.findUniqueOrThrow({
+            where: { id: task.id },
+            select: { dueDate: true, dueTime: true },
+          });
+          expect(stored.dueDate?.toISOString().slice(0, 10)).toBe("2026-11-15");
+          expect(stored.dueTime).toBe("16:00");
+        });
+      }
     });
 
     test(`${locale}: ordinary assignment stays pending and its five-second Undo expires without deleting`, async ({
@@ -905,17 +987,57 @@ test.describe("J2 capture through isolated fixture sessions", () => {
           : "Personal **context**\nfor review.";
       const steps =
         locale === "ar"
-          ? ["مراجعة المسودة", "إرسال النسخة"]
-          : ["Review draft", "Send copy"];
+          ? ["مراجعة المسودة", "إرسال النسخة", "تأكيد التسليم"]
+          : ["Review draft", "Send copy", "Confirm delivery"];
+      const discardedStep = locale === "ar" ? "خطوة زائدة" : "Extra step";
       await controls.input.fill(written);
       await details(page);
       await page.locator("#capture-requester-phone").selectOption({
         label: locale === "ar" ? "حسن" : "Hassan",
       });
       await page.locator("#capture-description-phone").fill(description);
+
+      const checklistInput = page.locator("#capture-checklist-phone");
+      const checklistRows = page
+        .locator("#capture-checklist-items-phone")
+        .getByRole("listitem");
+      const addStep = page.getByRole("button", {
+        name: copy(locale).checklistAdd,
+        exact: true,
+      });
+      await expect(page.getByText(copy(locale).checklistEmpty)).toBeVisible();
+      await expect(addStep).toBeDisabled();
+      await checklistInput.fill(` ${steps[0]} `);
+      await checklistInput.press("Enter");
+      await expect(checklistRows).toHaveText([steps[0]]);
+      await expect(checklistInput).toBeFocused();
+      await expect(controls.input).toHaveValue(written);
+      expect(await database.task.count({ where: { title: written } })).toBe(0);
+
+      await checklistInput.fill(discardedStep);
+      await addStep.click();
+      await checklistInput.fill(steps[1]);
+      await addStep.click();
+      await expect(checklistRows).toHaveText([
+        steps[0],
+        discardedStep,
+        steps[1],
+      ]);
       await page
-        .locator("#capture-checklist-phone")
-        .fill(` ${steps[0]} \n\n${steps[1]}`);
+        .getByRole("button", {
+          name: copy(locale).checklistRemove.replace("{step}", discardedStep),
+          exact: true,
+        })
+        .click();
+      await expect(checklistRows).toHaveText(steps.slice(0, 2));
+      await expect(checklistInput).toBeFocused();
+
+      await checklistInput.fill(steps[2]);
+      await page.locator("#capture-details-phone summary").click();
+      await expect(checklistInput).toBeHidden();
+      await details(page);
+      await expect(checklistRows).toHaveText(steps.slice(0, 2));
+      await expect(checklistInput).toHaveValue(steps[2]);
       await page.locator("#capture-private-phone").click();
       const task = await save(page);
       expect(task.isPrivate).toBe(true);
@@ -941,6 +1063,7 @@ test.describe("J2 capture through isolated fixture sessions", () => {
       }
       await expect(controls.input).toHaveValue("");
       await expect(page.locator("#capture-checklist-phone")).toHaveValue("");
+      await expect(checklistRows).toHaveCount(0);
       await expect(page.locator("#capture-private-phone")).not.toBeChecked();
       await undo(page, locale, task.id);
       expect(
@@ -1030,6 +1153,14 @@ test.describe("J2 capture through isolated fixture sessions", () => {
       await controls.input.fill(
         `${written} ${locale === "ar" ? "غدا" : "tomorrow"}`,
       );
+      const dateLabels = messages(locale).Ui.date;
+      await controls.form
+        .getByRole("button", { name: new RegExp(`^${dateLabels.label}`) })
+        .click();
+      await page
+        .getByRole("dialog", { name: dateLabels.label, exact: true })
+        .getByRole("button", { name: dateLabels.nextWeek, exact: true })
+        .click();
       await context.setOffline(true);
       await expect(controls.add).toBeEnabled();
       await details(page);
@@ -1091,7 +1222,7 @@ test.describe("J2 capture through isolated fixture sessions", () => {
         select: { id: true, dueDate: true, requesterId: true },
       });
       expect(tasks).toHaveLength(1);
-      expect(tasks[0].dueDate?.toISOString().slice(0, 10)).toBe("2026-10-29");
+      expect(tasks[0].dueDate?.toISOString().slice(0, 10)).toBe("2026-11-01");
       expect(tasks[0].requesterId).toBe(SEED_IDS.users.hassan);
       const receipts = await database.captureReceipt.findMany({
         where: { taskId: tasks[0].id },
@@ -1123,10 +1254,17 @@ test.describe("J2 capture through isolated fixture sessions", () => {
       let controls = await openCapture(page);
       const written = title("queued-review-task");
       const input = `${written} ${locale === "ar" ? "غدا" : "tomorrow"}`;
+      const queuedStep = locale === "ar" ? "أرسل النسخة" : "Send the copy";
+      const currentStep = locale === "ar" ? "راجع التواريخ" : "Check the dates";
+      const checklistInput = page.locator(
+        `#capture-checklist-${surface(page)}`,
+      );
       await controls.input.fill(input);
       await expect(
         controls.chips.getByText(project.name, { exact: true }),
       ).toBeVisible();
+      await details(page);
+      await checklistInput.fill(queuedStep);
       await context.setOffline(true);
       await controls.add.press("Enter");
       await expect(controls.input).toHaveValue("");
@@ -1144,11 +1282,25 @@ test.describe("J2 capture through isolated fixture sessions", () => {
       });
       await expect(review).toBeEnabled();
       expect(await database.task.count({ where: { title: written } })).toBe(0);
+      await details(page);
+      await checklistInput.fill(currentStep);
+      await expect(review).toBeDisabled();
+      await expect(controls.input).toHaveValue("");
+      await checklistInput.press("Enter");
+      await expect(checklistInput).toHaveValue("");
+      await expect(review).toBeDisabled();
+      await controls.form
+        .getByRole("button", {
+          name: copy(locale).checklistRemove.replace("{step}", currentStep),
+        })
+        .click();
+      await expect(review).toBeEnabled();
       await review.press("Enter");
       await expect(
         controls.form.getByText(copy(locale).offlineEditing, { exact: true }),
       ).toBeVisible();
       await expect(controls.input).toHaveValue(input);
+      await expect(checklistInput).toHaveValue(queuedStep);
       await controls.form
         .getByRole("button", { name: copy(locale).offlineNoProject })
         .press("Enter");
@@ -1163,6 +1315,12 @@ test.describe("J2 capture through isolated fixture sessions", () => {
       taskIds.add(task.id);
       expect(task).toMatchObject({ title: written, projectId: null });
       expect(task.dueDate?.toISOString().slice(0, 10)).toBe("2026-10-29");
+      expect(
+        await database.checklistItem.findMany({
+          where: { taskId: task.id },
+          select: { text: true, done: true },
+        }),
+      ).toEqual([{ text: queuedStep, done: false }]);
       const receipt = await database.captureReceipt.findFirstOrThrow({
         where: { taskId: task.id },
         select: { capturedAt: true },

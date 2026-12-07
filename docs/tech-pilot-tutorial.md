@@ -24,7 +24,7 @@ Use Mahamm for the team’s real work each workday. Start on **Home** and check 
 ## Staff quick start in English
 
 1. **Sign in.** Choose **Sign in with Microsoft** and use your Raedat work account. Follow the welcome steps if they appear. [Open Mahamm](https://web-production-ba935f0e.up.railway.app/)
-2. **Add a task.** Use the entry box at the top on a computer, or tap **+** on your phone. Type a short title. Use `@` to choose a teammate or `#` to select a project. Include the due date and check it before selecting **Add**.
+2. **Add a task.** Use the entry box at the top on a computer, or tap **+** on your phone. Type a short title. Use `@` to choose a teammate or `#` to select a project. Pick a **Due date** or include it in the line. To make a checklist, open **More details** and add each step before selecting **Add**.
 3. **Accept a request.** Open **Inbox**. Select **Accept**, check or change the date, and select **Confirm date**. Open **My Day** on **Home** to find the accepted task.
 4. **Choose today’s work.** On **Home**, check **Overdue** and **Today** in **My Day**. If you open **Plan your day**, review any overdue items, pick today’s tasks, and select **Start my day**. Choosing **Today** for an overdue task adds it to your plan and keeps its original deadline. Work due today appears even if you skip planning.
 5. **Keep the status current.** Open the task and use **Change task status**. Select **Start** when you begin. Choose **Mark blocked** and add a short reason if you need something to move forward. Choose **Unblock** when you can continue. Select **Mark done** when the work is finished, or **Send for review** and choose a reviewer if it needs approval. The reviewer can **Approve** or **Return with changes**.
@@ -37,7 +37,7 @@ For something you do regularly, open your task and choose **More actions → Rep
 ## دليل سريع للفريق بالعربية
 
 1. **سجّل الدخول.** اختر **تسجيل الدخول باستخدام Microsoft** واستخدم حساب العمل في رائدات. اتبع خطوات الترحيب إن ظهرت. [افتح مهام](https://web-production-ba935f0e.up.railway.app/)
-2. **أضف مهمة.** استخدم حقل الإدخال أعلى الصفحة على الكمبيوتر، أو اضغط **+** على الهاتف. اكتب عنوانًا قصيرًا. استخدم `@` لاختيار زميل أو `#` لاختيار مشروع. اكتب موعد التسليم وتحقّق منه قبل الضغط على **إضافة**.
+2. **أضف مهمة.** استخدم حقل الإدخال أعلى الصفحة على الكمبيوتر، أو اضغط **+** على الهاتف. اكتب عنوانًا قصيرًا. استخدم `@` لاختيار زميل أو `#` لاختيار مشروع. اختر **موعد التسليم** أو اكتبه ضمن السطر. لإعداد قائمة تحقق، افتح **تفاصيل إضافية** وأضف الخطوات واحدة تلو الأخرى، ثم اضغط **إضافة**.
 3. **اقبل طلبًا.** افتح **الوارد** واختر **قبول**. راجع موعد التسليم أو غيّره، ثم اختر **تأكيد التاريخ**. تجد المهمة بعد قبولها في قسم **يومي** في **الرئيسية**.
 4. **اختر عمل اليوم.** من **الرئيسية**، راجع **متأخرة** و**اليوم** في قسم **يومي**. إذا فتحت **خطّط ليومك**، راجع المهام المتأخرة، واختر مهام اليوم، ثم اضغط **ابدأ يومي**. عند اختيار **اليوم** لمهمة متأخرة، تُضاف إلى خطتك مع الاحتفاظ بموعدها الأصلي. تظهر المهام المستحقة اليوم حتى لو تخطّيت التخطيط.
 5. **حدّث حالة المهمة.** افتح المهمة واستخدم **تغيير حالة المهمة**. اختر **بدء** عند البدء بالعمل. إذا تعذّر عليك المتابعة، اختر **تحديدها كمتوقفة** واكتب السبب باختصار. اختر **إزالة حالة التوقف** عندما تتمكن من المتابعة. اختر **إنهاء المهمة** عند إنجازها، أو **إرسال للمراجعة** وحدّد المراجع إذا كان العمل يحتاج إلى اعتماد. يمكن للمراجع اختيار **اعتماد** أو **إعادة للتعديل**.
