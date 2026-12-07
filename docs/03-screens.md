@@ -62,13 +62,13 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
 ## S03 · Home and My Day
 - **Purpose:** what do I do now? **Primary action:** start the next task (or plan the day if not planned).
 - **Layout (top to bottom):**
-  1. **Home** with a greeting, today’s Bahrain date, and a quick summary of the work that needs the viewer’s attention.
+  1. **Home** with a greeting, today’s Bahrain date, and links to the Today, Overdue, To review, and Upcoming counts.
   2. **Plan your day** card (only if not planned yet; hides at 12:00)
      - **Daily digest** is collapsed by default. Open it from My Day or from its notification to see new requests, reviews, overdue and due-today shared work, and Sunday rollovers. Links open in the focused Inbox or Task Detail. See D-79.
   3. **Waiting for your review** (only if any) — always first, unblocks others
   4. **Overdue** (danger heading, count) — each row with quick decision buttons
-  5. **Today** — planned tasks and tasks due today, even when planning was skipped (D-70). In-progress work appears first with a subtle "Working on" highlight. A task already shown under Review or Overdue appears only there.
-  6. **This week** — due later this week, not planned today (collapsed after 5 rows, "Show 3 more")
+  5. **Today** — work in progress, tasks planned for today, and tasks due today. In-progress work appears first with a subtle "Working on" highlight. A task already shown under Review or Overdue appears only there (D-70, D-120).
+  6. **Upcoming** — remaining open tasks the viewer owns, sorted by deadline with five shown first. Expand the list for later work, or open or start a task here. Starting it moves it to Today and preserves the deadline and plan.
   7. **Waiting on others** — tasks I requested from others, with their status (collapsed by default)
   8. **Done today** — collapsed, count only ("4 done today ✓")
 - **Task row content:** status icon (tap to cycle To Do → In Progress → Done; long-press/right-click for all statuses) · title · chips: project, due (relative: "Today", "Thu", "2d late"), rollover ↻n, blocked, priority icon · owner avatar (only when not me) · checklist progress "3/7".

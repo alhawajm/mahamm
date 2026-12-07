@@ -91,7 +91,7 @@ The first review follows J3 with separate receiver and requester sessions in Eng
 
 ### P1-05 My Day
 
-My Day answers what needs attention first. Review and Overdue appear before today's task list. Work in progress rises to the top of Today, and lower-priority information stays under This week, Waiting on others, and Done today.
+My Day answers what needs attention first. Review and Overdue appear before today's task list. Work in progress rises to the top of Today. Upcoming shows tasks you can start ahead of their deadlines, followed by Waiting on others and Done today.
 
 Letter shortcuts work when the task list has focus. Swipe actions also have tap controls in each row or its menu. These choices follow the guidance on character key shortcuts and pointer gestures. [W3C character key shortcuts](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html) · [W3C pointer gestures](https://www.w3.org/WAI/WCAG22/Understanding/pointer-gestures.html)
 

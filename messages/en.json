@@ -1363,9 +1363,10 @@
   "Home": {
     "title": "Home",
     "summary": "Your day at a glance",
-    "dueToday": "Due today",
+    "today": "Today",
     "overdue": "Overdue",
     "toReview": "To review",
+    "upcoming": "Upcoming",
     "workspace": "Workspace",
     "teamOverview": "Team overview"
   },
@@ -1376,7 +1377,7 @@
     "review": "Waiting for your review",
     "overdue": "Overdue",
     "today": "Today",
-    "week": "This week",
+    "upcoming": "Upcoming",
     "waiting": "Waiting on others",
     "done": "{count, plural, one {# done today} other {# done today}}",
     "showMore": "Show {count} more",
@@ -1394,7 +1395,7 @@
       "URGENT": "Urgent"
     },
     "more": "More task actions",
-    "todayEmpty": "Nothing scheduled for today.",
+    "todayEmpty": "Nothing due or planned for today.",
     "emptyTitle": "Nothing on your plate.",
     "emptyDescription": "Add one thing you need to do. New requests appear in your Inbox.",
     "allDoneTitle": "All done for today. Nice work.",

@@ -20,6 +20,7 @@ const fixtures = taskFixtures("my-day");
 const { database, fixtureTask, fixtureProject } = fixtures;
 const today = "2026-10-28";
 const date = calendarDateToStorage(today);
+const january = "2027-01-14";
 let actors: TaskActors;
 
 beforeAll(fixtures.connect, 30_000);
@@ -55,7 +56,7 @@ test("returns configured decision rules and keeps the previous My Day response s
   );
 });
 
-test("returns selected visible accepted work once with checklist progress and server capabilities", async () => {
+test("returns accepted work across deadlines once with checklist progress and server capabilities", async () => {
   const project = await fixtureProject();
   const own = await fixtureTask({
     projectId: project.id,
@@ -90,14 +91,21 @@ test("returns selected visible accepted work once with checklist progress and se
     plannedDate: date,
   });
   const future = await fixtureTask({
-    dueDate: calendarDateToStorage("2026-11-11"),
+    dueDate: calendarDateToStorage(january),
+    isPrivate: true,
+    creatorId: actors.owner.id,
+    requesterId: actors.owner.id,
+  });
+  const futureWorking = await fixtureTask({
+    dueDate: calendarDateToStorage(january),
+    status: "IN_PROGRESS",
   });
   const late = await fixtureTask({
     dueDate: date,
     dueTime: "09:59",
     plannedDate: date,
   });
-  const week = await fixtureTask({});
+  const laterThisWeek = await fixtureTask({});
   const done = await fixtureTask({
     status: "DONE",
     completedAt: new Date("2026-10-27T21:00:00.000Z"),
@@ -112,7 +120,10 @@ test("returns selected visible accepted work once with checklist progress and se
   });
   const dropped = await fixtureTask({ status: "DROPPED" });
   const pending = await fixtureTask({ acceptance: "PENDING", dueDate: date });
-  const declined = await fixtureTask({ acceptance: "DECLINED", dueDate: date });
+  const declined = await fixtureTask({
+    acceptance: "DECLINED",
+    dueDate: calendarDateToStorage(january),
+  });
   const sentPending = await fixtureTask({
     ownerId: actors.outsider.id,
     requesterId: actors.owner.id,
@@ -138,16 +149,15 @@ test("returns selected visible accepted work once with checklist progress and se
   ).toEqual({
     review: [review.id],
     overdue: [late.id],
-    today: [own.id, futurePlan.id],
-    week: [week.id],
+    today: [futureWorking.id, own.id, futurePlan.id],
+    upcoming: [laterThisWeek.id, future.id],
     waiting: [waiting.id],
     done: [done.id],
   });
-  expect(day.tasks).toHaveLength(7);
+  expect(day.tasks).toHaveLength(9);
   const taskIds = day.tasks.map(({ id }) => id);
   for (const omitted of [
     creatorOnly,
-    future,
     early,
     later,
     dropped,
@@ -166,6 +176,15 @@ test("returns selected visible accepted work once with checklist progress and se
     canReview: false,
     canHandOver: false,
   });
+  expect(groups.today[0]).toMatchObject({
+    dueDate: january,
+    plannedDate: null,
+  });
+  expect(groups.upcoming.find(({ id }) => id === future.id)).toMatchObject({
+    dueDate: january,
+    plannedDate: null,
+    isPrivate: true,
+  });
   expect(groups.review[0]).toMatchObject({
     canTransition: false,
     canSchedule: false,
@@ -182,7 +201,7 @@ test("returns selected visible accepted work once with checklist progress and se
   expect(day.inbox.map(({ id }) => id)).toEqual([pending.id]);
 });
 
-test("keeps colleagues' private rows out of review, requests, inbox and aggregates for every role", async () => {
+test("keeps colleagues' private rows out of upcoming work, reviews and requests for every role", async () => {
   const sharedTitle = "Shared review fixture";
   const visible = await fixtureTask({
     title: sharedTitle,
@@ -191,13 +210,19 @@ test("keeps colleagues' private rows out of review, requests, inbox and aggregat
     requesterId: actors.manager.id,
     status: "IN_REVIEW",
   });
+  const colleagueTask = await fixtureTask({
+    title: "Colleague's January task",
+    ownerId: actors.outsider.id,
+    requesterId: actors.outsider.id,
+    dueDate: calendarDateToStorage(january),
+  });
   for (const actor of [
     actors.owner,
     actors.manager,
     actors.executive,
     actors.admin,
   ]) {
-    // Exercise every OR branch with archived/irregular historical relationships.
+    // Historical private work can still name the viewer as requester and reviewer.
     const hiddenTitle = `Private review of ${actor.id}`;
     const hidden = await fixtureTask({
       title: hiddenTitle,
@@ -207,9 +232,12 @@ test("keeps colleagues' private rows out of review, requests, inbox and aggregat
       reviewerId: actor.id,
       isPrivate: true,
       status: "IN_REVIEW",
+      dueDate: calendarDateToStorage(january),
     });
     const day = await getMyDay(database, actor, clock);
-    expect(day.tasks.map(({ id }) => id)).not.toContain(hidden.id);
+    const taskIds = day.tasks.map(({ id }) => id);
+    expect(taskIds).not.toContain(hidden.id);
+    expect(taskIds).not.toContain(colleagueTask.id);
     const encoded = JSON.stringify(day);
     expect(encoded).not.toContain(hiddenTitle);
     expect(encoded).not.toContain("Private description must never leak");
