@@ -5,7 +5,9 @@ import {
   createCaptureDraft,
   deriveCaptureDraft,
   editCaptureDraft,
+  hasCaptureDraft,
   makeCaptureLiteral,
+  setCaptureDraftDate,
   type CaptureDraft,
 } from "../../src/lib/capture/draft";
 import type { CaptureContext } from "../../src/lib/capture/types";
@@ -103,6 +105,44 @@ describe("capture drafts retain parser semantics until the user intervenes", () 
     const mineAgain = chooseCaptureReference(requested, "person", "me", ctx);
     expect(derive(mineAgain).dueDate).toBe("2026-10-29");
     expect(mineAgain.input).toBe(input);
+  });
+
+  test("a picked date overrides the typed date without changing title or time", () => {
+    const source = createCaptureDraft("Call tomorrow 4pm");
+    const chosenDate = "2026-10-30";
+    const holiday = context({ holidays: new Set([chosenDate]) });
+    const selected = setCaptureDraftDate(source, chosenDate);
+    expect(selected.input).toBe(source.input);
+    const edited = editCaptureDraft(selected, "Call Sarah tomorrow 4pm");
+    expect(derive(edited, holiday)).toMatchObject({
+      title: "Call Sarah",
+      dueDate: chosenDate,
+      dueTime: "16:00",
+      warnings: [
+        { code: "weekend", date: chosenDate },
+        { code: "holiday", date: chosenDate },
+      ],
+    });
+    const cleared = setCaptureDraftDate(edited);
+    expect(cleared).not.toHaveProperty("dueDateOverride");
+    expect(derive(cleared, holiday)).toMatchObject({
+      title: "Call Sarah",
+      dueDate: "2026-10-29",
+      dueTime: "16:00",
+      warnings: [],
+    });
+  });
+
+  test("a date alone keeps the draft active until cleared", () => {
+    const draft = createCaptureDraft();
+    expect(hasCaptureDraft(draft)).toBe(false);
+    expect(() => setCaptureDraftDate(draft, "2027-02-29")).toThrow();
+    const selected = setCaptureDraftDate(draft, "2027-01-12");
+    expect(hasCaptureDraft(selected)).toBe(true);
+    expect(derive(selected).dueDate).toBe("2027-01-12");
+    expect(setCaptureDraftDate(selected, "2027-01-12")).toBe(selected);
+    expect(setCaptureDraftDate(selected)).toEqual(draft);
+    expect(derive(setCaptureDraftDate(selected)).dueDate).toBe("2026-10-29");
   });
 
   test("an explicit date, time and warnings survive owner changes", () => {

@@ -1,5 +1,6 @@
 import {
   addWorkingDays,
+  calendarDateToStorage,
   calendarWeekday,
   deadlineInstant,
   endOfWorkWeek,
@@ -36,6 +37,7 @@ export interface CaptureDraft {
   readonly literals: readonly CaptureLiteral[];
   /** Context fallback only; it never invents text or a source token. */
   readonly projectId?: string;
+  readonly dueDateOverride?: string;
 }
 export interface CaptureSelectionIssue {
   readonly kind: CaptureReferenceKind;
@@ -58,6 +60,25 @@ export function createCaptureDraft(
       ? { projectId: options.projectId }
       : {}),
   };
+}
+
+export function hasCaptureDraft(draft: CaptureDraft): boolean {
+  return Boolean(draft.input.trim() || draft.dueDateOverride);
+}
+
+/** Override the deadline without rewriting the text or its source tokens. */
+export function setCaptureDraftDate(
+  draft: CaptureDraft,
+  date?: string,
+): CaptureDraft {
+  if (date === draft.dueDateOverride) return draft;
+  if (date !== undefined) {
+    calendarDateToStorage(date);
+    return { ...draft, dueDateOverride: date };
+  }
+  const next = { ...draft };
+  delete next.dueDateOverride;
+  return next;
 }
 
 function exact(input: string, anchor: CaptureDraftAnchor): boolean {
@@ -382,6 +403,7 @@ export function deriveCaptureDraft(
   const date = tokens.find((token) => token.kind === "date");
   const time = tokens.find((token) => token.kind === "time");
   const dueDate =
+    draft.dueDateOverride ??
     date?.value ??
     (time
       ? deadlineInstant(ctx.today, time.value).getTime() > ctx.now.getTime()

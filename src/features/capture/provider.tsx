@@ -26,10 +26,15 @@ import {
   createCaptureDraft,
   deriveCaptureDraft,
   editCaptureDraft,
+  hasCaptureDraft,
   makeCaptureLiteral,
+  setCaptureDraftDate,
   type CaptureDraft,
 } from "../../lib/capture/draft";
-import { prepareCaptureSubmission } from "../../lib/capture/submission";
+import {
+  captureChecklistSteps,
+  prepareCaptureSubmission,
+} from "../../lib/capture/submission";
 import type { CaptureContext } from "../../lib/capture/types";
 import { inboxKey } from "../../lib/inbox-key";
 import { dayPlanKey } from "../../lib/day-plan-key";
@@ -80,6 +85,16 @@ const emptyDetails = (): CaptureDetails => ({
   checklistText: "",
   isPrivate: false,
 });
+
+function hasCurrentDraft(
+  draft: CaptureDraft,
+  details: CaptureDetails,
+): boolean {
+  return (
+    hasCaptureDraft(draft) ||
+    Boolean(details.checklistText.trim() || details.checklistDraftText?.trim())
+  );
+}
 
 function subscribeOnline(changed: () => void) {
   window.addEventListener("online", changed);
@@ -285,12 +300,20 @@ export function CaptureProvider({
       ? currentContext(query.data, locale, reviewing?.capturedAt)
       : undefined;
   const derived = context ? deriveCaptureDraft(draft, context) : undefined;
-  function updateDraft(next: typeof draft) {
+  const updateDraft = useCallback((next: CaptureDraft) => {
     revision.current++;
     draftRef.current = next;
     setDraft(next);
     setProblem(null);
-  }
+  }, []);
+  const setDueDate = useCallback(
+    (date?: string) => {
+      const current = draftRef.current;
+      const next = setCaptureDraftDate(current, date);
+      if (current !== next) updateDraft(next);
+    },
+    [updateDraft],
+  );
   const updateDetails = useCallback((next: CaptureDetails) => {
     revision.current++;
     detailsRef.current = next;
@@ -620,12 +643,12 @@ export function CaptureProvider({
     if (previous) return runAttempt(previous);
     const review = reviewingRef.current;
     const fresh = currentContext(query.data, locale, review?.capturedAt);
+    const details = detailsRef.current;
     const prepared = prepareCaptureSubmission(draftRef.current, fresh, {
-      ...detailsRef.current,
-      checklist: detailsRef.current.checklistText
-        .split(/\r?\n/u)
-        .map((line) => line.trim())
-        .filter(Boolean),
+      ...details,
+      checklist: captureChecklistSteps(
+        [details.checklistText, details.checklistDraftText ?? ""].join("\n"),
+      ),
     });
     if (!prepared.ok) {
       setProblem(prepared.reason);
@@ -648,7 +671,7 @@ export function CaptureProvider({
   const setProjectScope = useCallback((projectId: string | null) => {
     scope.current = projectId;
     // Route context is a default for a blank draft, never an edit to existing work.
-    if (!draftRef.current.input.trim()) {
+    if (!hasCaptureDraft(draftRef.current)) {
       const next = { ...draftRef.current, projectId: projectId ?? undefined };
       draftRef.current = next;
       setDraft(next);
@@ -697,6 +720,7 @@ export function CaptureProvider({
         focusVersion,
         editInput: (input) =>
           updateDraft(editCaptureDraft(draftRef.current, input)),
+        setDueDate,
         patchDetails,
         chooseReference: (kind, id, appendSpace = false) => {
           if (!context) return;
@@ -745,7 +769,7 @@ export function CaptureProvider({
             !online ||
             !context ||
             !offlineReview?.source ||
-            draftRef.current.input.trim()
+            hasCurrentDraft(draftRef.current, detailsRef.current)
           )
             return;
           setReview({
@@ -774,7 +798,7 @@ export function CaptureProvider({
     >
       <CaptureControls.Provider value={controls}>
         <CaptureSheetOpen.Provider value={sheetOpen}>
-          <CaptureHasDraft.Provider value={Boolean(draft.input.trim())}>
+          <CaptureHasDraft.Provider value={hasCurrentDraft(draft, details)}>
             {children}
           </CaptureHasDraft.Provider>
         </CaptureSheetOpen.Provider>

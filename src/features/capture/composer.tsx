@@ -1,15 +1,16 @@
 "use client";
 
 import {
-  CalendarDays,
   Clock3,
   Ellipsis,
   Flag,
   Folder,
   Plus,
+  Square,
   UserRound,
+  X,
 } from "lucide-react";
-import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   memo,
   useEffect,
@@ -38,11 +39,13 @@ import type {
   CaptureReferenceKind,
 } from "../../lib/capture/draft";
 import { normalizeForMatch } from "../../lib/capture/normalize";
-import { calendarDateToStorage } from "../../lib/time";
+import { captureChecklistSteps } from "../../lib/capture/submission";
+import { CaptureDueDate } from "./capture-date-control";
 import { phoneCaptureTriggerId } from "./phone-startup";
 import {
   useCapture,
   useCaptureControls,
+  useCaptureHasDraft,
   useCaptureSheetOpen,
 } from "./provider";
 import type { CaptureController } from "./types";
@@ -126,9 +129,9 @@ function Composer({
   active: boolean;
 }) {
   const capture = useCapture();
+  const hasDraft = useCaptureHasDraft();
   const t = useTranslations("Capture");
   const locale = useLocale();
-  const formatter = useFormatter();
   const form = useRef<HTMLFormElement>(null);
   const composing = useRef(false);
   const wasActive = useRef(false);
@@ -144,14 +147,6 @@ function Composer({
   const problemId = `capture-problem-${surface}`;
   const name = (person: { nameEn: string; nameAr?: string | null }) =>
     locale === "ar" ? person.nameAr || person.nameEn : person.nameEn;
-  const date = (value: string) =>
-    formatter.dateTime(calendarDateToStorage(value), {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-      numberingSystem: "latn",
-    });
   useEffect(() => {
     const justOpened = active && !wasActive.current;
     wasActive.current = active;
@@ -319,6 +314,13 @@ function Composer({
     refocus();
   }
   const derived = capture.derived;
+  const manualDate = capture.draft.dueDateOverride;
+  const inferredDate = derived?.tokens.find((entry) => entry.kind === "date");
+  const clearDateLabel = manualDate
+    ? t("clearDueDate")
+    : inferredDate
+      ? t("treatAsTitle", { text: inferredDate.text })
+      : undefined;
   const chips: {
     kind: CaptureDraftKind;
     label: string;
@@ -356,14 +358,6 @@ function Composer({
         icon: Folder,
         removable: true,
       });
-    if (derived.dueDate)
-      chips.push({
-        kind: "date",
-        label: date(derived.dueDate),
-        source: derived.tokens.find((token) => token.kind === "date")?.text,
-        icon: CalendarDays,
-        removable: derived.tokens.some((token) => token.kind === "date"),
-      });
     if (derived.dueTime)
       chips.push({
         kind: "time",
@@ -384,6 +378,33 @@ function Composer({
         removable: true,
       });
   }
+  const desktop = surface === "desktop";
+  const dateControl = (
+    <div id={`capture-chip-date-${surface}`} className={styles.dueDate}>
+      <CaptureDueDate
+        value={hasInput || manualDate ? derived?.dueDate : undefined}
+        today={capture.context?.today}
+        holidays={capture.lookup?.holidays}
+        onValueChange={capture.setDueDate}
+        iconOnly={desktop && !hasInput && !manualDate}
+      />
+      {clearDateLabel && (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={clearDateLabel}
+          onClick={() => {
+            if (manualDate) {
+              capture.setDueDate();
+              refocus();
+            } else literal("date");
+          }}
+        >
+          <X size={16} aria-hidden="true" />
+        </Button>
+      )}
+    </div>
+  );
   return (
     <form
       ref={form}
@@ -505,6 +526,7 @@ function Composer({
             </ul>
           )}
         </div>
+        {desktop && dateControl}
         <Button
           id={`capture-add-${surface}`}
           type="submit"
@@ -575,7 +597,7 @@ function Composer({
           <Button
             variant="ghost"
             disabled={
-              !capture.online || !capture.context || hasInput || capture.saving
+              !capture.online || !capture.context || hasDraft || capture.saving
             }
             onClick={capture.reviewOffline}
           >
@@ -583,12 +605,13 @@ function Composer({
           </Button>
         </div>
       )}
-      {chips.length > 0 && (
+      {(!desktop || chips.length > 0) && (
         <div
           id={`capture-chips-${surface}`}
           className={styles.chips}
           aria-label={t("inferred")}
         >
+          {!desktop && dateControl}
           {chips.map((chip) => {
             const Icon = chip.icon;
             const removeLabel = chip.source
@@ -628,15 +651,6 @@ function Composer({
           })}
         </div>
       )}
-      {derived?.warnings.map((warning) => (
-        <p
-          className={styles.warning}
-          key={`${warning.code}-${warning.date}`}
-          role="status"
-        >
-          {t(warning.code, { date: date(warning.date) })}
-        </p>
-      ))}
       {unresolved && capture.lookup && (
         <div
           id={capture.problem === "unresolved" ? problemId : undefined}
@@ -753,6 +767,31 @@ const CaptureDetailsFields = memo(function CaptureDetailsFields({
   const t = useTranslations("Capture");
   const locale = useLocale();
   const [expanded, setExpanded] = useState(false);
+  const checklistInput = useRef<HTMLInputElement>(null);
+  const composingStep = useRef(false);
+  const checklistId = `capture-checklist-${surface}`;
+  const steps = captureChecklistSteps(details.checklistText);
+  const stepDraft = details.checklistDraftText ?? "";
+  const newStep = stepDraft.trim();
+
+  function addStep() {
+    if (!newStep || composingStep.current) return;
+    patchDetails({
+      checklistText: [...steps, newStep].join("\n"),
+      checklistDraftText: "",
+    });
+    checklistInput.current?.focus({ preventScroll: true });
+  }
+
+  function removeStep(index: number) {
+    patchDetails({
+      checklistText: steps
+        .filter((_, position) => position !== index)
+        .join("\n"),
+    });
+    checklistInput.current?.focus({ preventScroll: true });
+  }
+
   const requester = details.requesterId ?? actorId;
   const requesterOptions: SelectOption[] = (lookup?.users ?? []).map(
     (person) => ({
@@ -795,20 +834,69 @@ const CaptureDetailsFields = memo(function CaptureDetailsFields({
             />
           </Field>
           <Field
-            id={`capture-checklist-${surface}`}
+            id={checklistId}
             label={t("checklist")}
-            helper={t("checklistHelp")}
+            helper={steps.length ? undefined : t("checklistEmpty")}
           >
-            <Textarea
-              id={`capture-checklist-${surface}`}
-              value={details.checklistText}
-              aria-describedby={fieldDescriptionId(
-                `capture-checklist-${surface}`,
-              )}
-              onChange={(event) =>
-                patchDetails({ checklistText: event.target.value })
-              }
-            />
+            {steps.length > 0 && (
+              <ul
+                id={`capture-checklist-items-${surface}`}
+                className={styles.checklist}
+                role="list"
+                aria-label={t("checklist")}
+              >
+                {steps.map((step, index) => (
+                  <li key={`${step}-${index}`} className={styles.checklistStep}>
+                    <Square size={16} aria-hidden="true" />
+                    <bdi>{step}</bdi>
+                    <Button
+                      variant="ghost"
+                      size="md"
+                      aria-label={t("checklistRemove", { step })}
+                      onClick={() => removeStep(index)}
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className={styles.checklistEntry}>
+              <Input
+                id={checklistId}
+                ref={checklistInput}
+                value={stepDraft}
+                aria-describedby={
+                  steps.length ? undefined : fieldDescriptionId(checklistId)
+                }
+                onChange={(event) =>
+                  patchDetails({ checklistDraftText: event.target.value })
+                }
+                onCompositionStart={() => {
+                  composingStep.current = true;
+                }}
+                onCompositionEnd={() => {
+                  composingStep.current = false;
+                }}
+                onBlur={() => {
+                  composingStep.current = false;
+                }}
+                onKeyDown={(event) => {
+                  if (
+                    event.key !== "Enter" ||
+                    composingStep.current ||
+                    event.nativeEvent.isComposing ||
+                    event.keyCode === 229
+                  )
+                    return;
+                  event.preventDefault();
+                  addStep();
+                }}
+              />
+              <Button size="md" disabled={!newStep} onClick={addStep}>
+                {t("checklistAdd")}
+              </Button>
+            </div>
           </Field>
           <div>
             <Checkbox

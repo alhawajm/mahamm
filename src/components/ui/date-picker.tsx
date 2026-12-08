@@ -5,7 +5,7 @@ import { DayPicker, type ChevronProps } from "@daypicker/react";
 import { ar, enUS } from "@daypicker/react/locale";
 import { CalendarDays } from "lucide-react";
 import * as Popover from "radix-ui/popover";
-import { useId, useState } from "react";
+import { useId, useRef, useState, type RefObject } from "react";
 import {
   addWorkingDays,
   BUSINESS_TZ,
@@ -39,6 +39,12 @@ export interface DatePickerProps {
   locale: "en" | "ar";
   disabled?: boolean;
   labels: DatePickerLabels;
+  /** The caller owns the trigger and mounts this picker only while it is open. */
+  anchor?: {
+    button: RefObject<HTMLButtonElement | null>;
+    contentId: string;
+    close(): void;
+  };
 }
 
 const noHolidays: ReadonlySet<string> = new Set();
@@ -74,9 +80,11 @@ export function DatePicker({
   locale,
   disabled = false,
   labels,
+  anchor,
 }: DatePickerProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
+  const returnFocus = useRef(true);
   const holidaySet = new Set(holidays);
   const quickDates = calendarQuickDates(today, holidays);
   if (value !== undefined) addWorkingDays(value, 0, holidaySet);
@@ -125,21 +133,25 @@ export function DatePicker({
 
   function choose(date: string) {
     onValueChange(date);
-    setOpen(false);
+    if (anchor) anchor.close();
+    else setOpen(false);
   }
 
-  return (
-    <div className={styles.field}>
-      <span id={`${id}-label`} className={styles.label}>
-        {label}
-      </span>
-      <Popover.Root
-        open={open && !disabled}
-        onOpenChange={(next) => {
-          if (next) setMonth(selected ?? todayDate);
-          setOpen(next);
-        }}
-      >
+  const popup = (
+    <Popover.Root
+      open={(Boolean(anchor) || open) && !disabled}
+      onOpenChange={(next) => {
+        if (anchor) {
+          if (!next) anchor.close();
+          return;
+        }
+        if (next) setMonth(selected ?? todayDate);
+        setOpen(next);
+      }}
+    >
+      {anchor ? (
+        <Popover.Anchor virtualRef={anchor.button} />
+      ) : (
         <Popover.Trigger asChild>
           <Button
             type="button"
@@ -156,111 +168,141 @@ export function DatePicker({
             </span>
           </Button>
         </Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Content
-            className={styles.content}
-            align="start"
-            sideOffset={8}
-            collisionPadding={16}
-            aria-labelledby={`${id}-label`}
-            aria-describedby={`${id}-legend`}
-            dir={locale === "ar" ? "rtl" : "ltr"}
+      )}
+      <Popover.Portal>
+        <Popover.Content
+          className={styles.content}
+          align="start"
+          sideOffset={8}
+          collisionPadding={16}
+          {...(anchor ? { id: anchor.contentId } : {})}
+          aria-label={anchor ? label : undefined}
+          aria-labelledby={anchor ? undefined : `${id}-label`}
+          aria-describedby={`${id}-legend`}
+          dir={locale === "ar" ? "rtl" : "ltr"}
+          lang={locale}
+          onInteractOutside={
+            anchor
+              ? (event) => {
+                  if (
+                    event.target instanceof Node &&
+                    anchor.button.current?.contains(event.target)
+                  )
+                    event.preventDefault();
+                  else returnFocus.current = false;
+                }
+              : undefined
+          }
+          onCloseAutoFocus={
+            anchor
+              ? (event) => {
+                  event.preventDefault();
+                  if (returnFocus.current)
+                    anchor.button.current?.focus({ preventScroll: true });
+                }
+              : undefined
+          }
+        >
+          <div className={styles.quickPicks}>
+            {quickPicks.map((pick, index) => (
+              <Button
+                key={index}
+                type="button"
+                variant="ghost"
+                size="lg"
+                className={styles.quickPick}
+                onClick={() => choose(pick.date)}
+              >
+                {pick.label}
+              </Button>
+            ))}
+          </div>
+          <DayPicker
+            mode="single"
+            required
+            autoFocus
+            today={todayDate}
+            selected={selected}
+            month={month}
+            onMonthChange={setMonth}
+            onSelect={(date) => choose(todayInBusinessTz(date))}
+            locale={locale === "ar" ? ar : enUS}
             lang={locale}
-          >
-            <div className={styles.quickPicks}>
-              {quickPicks.map((pick, index) => (
-                <Button
-                  key={index}
-                  type="button"
-                  variant="ghost"
-                  size="lg"
-                  className={styles.quickPick}
-                  onClick={() => choose(pick.date)}
-                >
-                  {pick.label}
-                </Button>
-              ))}
-            </div>
-            <DayPicker
-              mode="single"
-              required
-              autoFocus
-              today={todayDate}
-              selected={selected}
-              month={month}
-              onMonthChange={setMonth}
-              onSelect={(date) => choose(todayInBusinessTz(date))}
-              locale={locale === "ar" ? ar : enUS}
-              lang={locale}
-              dir={locale === "ar" ? "rtl" : "ltr"}
-              numerals="latn"
-              timeZone={BUSINESS_TZ}
-              noonSafe
-              weekStartsOn={0}
-              navLayout="after"
-              fixedWeeks
-              startMonth={dateForCalendar("0001-01-01")}
-              endMonth={dateForCalendar("9999-12-31")}
-              labels={{
-                labelPrevious: () => labels.previousMonth,
-                labelNext: () => labels.nextMonth,
-                labelDayButton: (date, modifiers) =>
-                  [
-                    fullDate.format(date),
-                    modifiers.today ? labels.today : undefined,
-                    modifiers.holiday ? labels.holiday : undefined,
-                    modifiers.nonWorking ? labels.nonWorking : undefined,
-                  ]
-                    .filter(Boolean)
-                    .join(" · "),
-              }}
-              formatters={{
-                formatCaption: (date) => monthLabel.format(date),
-                formatDay: (date) => dayLabel.format(date),
-                formatWeekdayName: (date) => weekdayLabel.format(date),
-              }}
-              components={{ Chevron: CalendarChevron }}
-              modifiers={{
-                holiday: (date) => holidaySet.has(todayInBusinessTz(date)),
-                working: (date) =>
-                  isWorkingDay(todayInBusinessTz(date), holidaySet),
-                nonWorking: (date) =>
-                  !isWorkingDay(todayInBusinessTz(date), noHolidays),
-              }}
-              modifiersClassNames={{
-                holiday: styles.holiday,
-                working: styles.working,
-                nonWorking: styles.nonWorking,
-              }}
-              classNames={{
-                root: styles.calendar,
-                months: styles.months,
-                month: styles.month,
-                month_caption: styles.caption,
-                caption_label: styles.captionLabel,
-                nav: styles.navigation,
-                button_previous: styles.navigationButton,
-                button_next: styles.navigationButton,
-                chevron: styles.chevron,
-                month_grid: styles.grid,
-                weekday: styles.weekday,
-                day: styles.day,
-                day_button: styles.dayButton,
-                selected: styles.selected,
-                today: styles.today,
-                outside: styles.outside,
-                hidden: styles.hidden,
-              }}
-            />
-            <div id={`${id}-legend`} className={styles.legend}>
-              <span className={styles.holidayLegend}>{labels.holiday}</span>
-              <span className={styles.nonWorkingLegend}>
-                {labels.nonWorking}
-              </span>
-            </div>
-          </Popover.Content>
-        </Popover.Portal>
-      </Popover.Root>
+            dir={locale === "ar" ? "rtl" : "ltr"}
+            numerals="latn"
+            timeZone={BUSINESS_TZ}
+            noonSafe
+            weekStartsOn={0}
+            navLayout="after"
+            fixedWeeks
+            startMonth={dateForCalendar("0001-01-01")}
+            endMonth={dateForCalendar("9999-12-31")}
+            labels={{
+              labelPrevious: () => labels.previousMonth,
+              labelNext: () => labels.nextMonth,
+              labelDayButton: (date, modifiers) =>
+                [
+                  fullDate.format(date),
+                  modifiers.today ? labels.today : undefined,
+                  modifiers.holiday ? labels.holiday : undefined,
+                  modifiers.nonWorking ? labels.nonWorking : undefined,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+            }}
+            formatters={{
+              formatCaption: (date) => monthLabel.format(date),
+              formatDay: (date) => dayLabel.format(date),
+              formatWeekdayName: (date) => weekdayLabel.format(date),
+            }}
+            components={{ Chevron: CalendarChevron }}
+            modifiers={{
+              holiday: (date) => holidaySet.has(todayInBusinessTz(date)),
+              working: (date) =>
+                isWorkingDay(todayInBusinessTz(date), holidaySet),
+              nonWorking: (date) =>
+                !isWorkingDay(todayInBusinessTz(date), noHolidays),
+            }}
+            modifiersClassNames={{
+              holiday: styles.holiday,
+              working: styles.working,
+              nonWorking: styles.nonWorking,
+            }}
+            classNames={{
+              root: styles.calendar,
+              months: styles.months,
+              month: styles.month,
+              month_caption: styles.caption,
+              caption_label: styles.captionLabel,
+              nav: styles.navigation,
+              button_previous: styles.navigationButton,
+              button_next: styles.navigationButton,
+              chevron: styles.chevron,
+              month_grid: styles.grid,
+              weekday: styles.weekday,
+              day: styles.day,
+              day_button: styles.dayButton,
+              selected: styles.selected,
+              today: styles.today,
+              outside: styles.outside,
+              hidden: styles.hidden,
+            }}
+          />
+          <div id={`${id}-legend`} className={styles.legend}>
+            <span className={styles.holidayLegend}>{labels.holiday}</span>
+            <span className={styles.nonWorkingLegend}>{labels.nonWorking}</span>
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+  if (anchor) return popup;
+  return (
+    <div className={styles.field}>
+      <span id={`${id}-label`} className={styles.label}>
+        {label}
+      </span>
+      {popup}
       {warning && (
         <span id={`${id}-warning`} className={styles.warning} role="status">
           {warning}

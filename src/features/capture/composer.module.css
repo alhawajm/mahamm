@@ -57,7 +57,8 @@
   gap: var(--space-2);
   min-inline-size: 0;
 }
-.inputRow > button {
+.inputRow > button,
+.inputRow > .dueDate {
   flex-shrink: 0;
 }
 .inputArea {
@@ -135,6 +136,11 @@
   gap: var(--space-2);
   min-inline-size: 0;
 }
+.dueDate {
+  display: inline-flex;
+  align-items: flex-start;
+  min-inline-size: 0;
+}
 .chipWrap {
   display: inline-flex;
   min-inline-size: 0;
@@ -206,6 +212,35 @@
 .detailFields textarea {
   font-size: 1rem;
 }
+.checklist {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.checklistStep {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+}
+.checklistStep > svg {
+  color: var(--color-text-muted);
+}
+.checklistStep > bdi {
+  overflow-wrap: anywhere;
+}
+.checklistEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.checklistEntry input {
+  font-size: 1rem;
+}
 .contextError,
 .problem {
   display: flex;
@@ -234,11 +269,6 @@
   background: var(--color-surface-2);
   color: var(--color-text-muted);
   font-size: var(--text-sm);
-}
-.warning {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--color-warning);
 }
 @media (min-width: 40rem) {
   .desktop {

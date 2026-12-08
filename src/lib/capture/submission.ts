@@ -2,6 +2,14 @@ import { taskCreateInputSchema, type TaskCreateInput } from "../tasks";
 import { deriveCaptureDraft, type CaptureDraft } from "./draft";
 import type { CaptureContext } from "./types";
 
+/** Read the ordered checklist text also stored by earlier offline drafts. */
+export function captureChecklistSteps(text: string): string[] {
+  return text
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
 export interface CaptureSubmissionDetails {
   requesterId?: string;
   description?: string;
