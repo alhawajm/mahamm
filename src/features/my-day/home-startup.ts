@@ -57,14 +57,14 @@ export const homeStatusStartup = `(() => {
     clear();
     document.removeEventListener("click", queue, true);
     document.removeEventListener("keydown", cancelOnKey, true);
-    window.removeEventListener("pagehide", stop);
+    window.removeEventListener("pagehide", clear);
     window.removeEventListener("popstate", clear);
     delete window.mahammTakeHomeAction;
   }
 
   document.addEventListener("click", queue, true);
   document.addEventListener("keydown", cancelOnKey, true);
-  window.addEventListener("pagehide", stop);
+  window.addEventListener("pagehide", clear);
   window.addEventListener("popstate", clear);
 
   window.mahammTakeHomeAction = (list) => {
