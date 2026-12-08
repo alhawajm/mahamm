@@ -10,7 +10,15 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
-import { lazy, Suspense, useRef, useState, type KeyboardEvent } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { DirectionalIcon } from "../../components/directional-icon";
 import { EmptyState, type StatusLabels } from "../../components/ui/content";
 import { Button } from "../../components/ui/basic-controls";
@@ -317,6 +325,20 @@ export function MyDayScreen({
       void run(task.id, { action, startAnyway: false });
     else void run(task.id, { action });
   }
+
+  const resumeStartupAction = useEffectEvent(
+    (taskId: string, action: string) => {
+      if (action !== "START" && action !== "COMPLETE" && action !== "REOPEN")
+        return;
+      const task = day?.tasks.find(({ id }) => id === taskId);
+      if (task) handleAction(task, action);
+    },
+  );
+
+  useLayoutEffect(() => {
+    const press = window.mahammTakeHomeAction?.(list.current);
+    if (press) resumeStartupAction(press.taskId, press.action);
+  }, []);
 
   function listShortcut(event: KeyboardEvent<HTMLDivElement>) {
     if (

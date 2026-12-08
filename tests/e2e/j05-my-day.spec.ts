@@ -376,6 +376,149 @@ test.describe("J5 My Day", () => {
     const messages = locale === "ar" ? ar : en;
     const statuses = messages.Ui.status;
 
+    test.describe(`${locale}: Home status before hydration`, () => {
+      test.use({
+        hasTouch: true,
+        isMobile: true,
+        viewport: { width: 375, height: 844 },
+      });
+
+      for (const cancel of [false, true]) {
+        test(
+          cancel
+            ? "Escape cancels an early keyboard activation"
+            : "one early phone tap starts upcoming work",
+          async ({ context, page }) => {
+            const now = systemClock.now();
+            const due = addCalendarDays(todayInBusinessTz(now), 35);
+            const initialStatus = cancel ? "IN_PROGRESS" : "TODO";
+            const fixture = await task(
+              "Prepare next month's event brief",
+              "sara",
+              due,
+              {
+                status: initialStatus,
+                startedAt: cancel ? now : null,
+              },
+            );
+            const sourceRow = row(
+              section(page, cancel ? "today" : "upcoming"),
+              fixture.id,
+            );
+            const trigger = sourceRow.getByRole("button", {
+              name: statuses[initialStatus],
+              exact: true,
+            });
+            const statusPath = `/api/tasks/${fixture.id}/status`;
+            const scripts = Promise.withResolvers<void>();
+            const hydrationErrors: string[] = [];
+            const recordHydrationError = (message: string) => {
+              if (
+                /hydration failed|tree hydrated but some attributes/iu.test(
+                  message,
+                )
+              )
+                hydrationErrors.push(message.split("\n")[0]);
+            };
+            page.on("pageerror", ({ message }) =>
+              recordHydrationError(message),
+            );
+            page.on("console", (message) => {
+              if (message.type() === "error")
+                recordHydrationError(message.text());
+            });
+            let statusRequests = 0;
+            page.on("request", (request) => {
+              if (
+                request.method() === "POST" &&
+                new URL(request.url()).pathname === statusPath
+              )
+                statusRequests++;
+            });
+
+            await setSession(
+              context,
+              "sara",
+              locale,
+              locale === "ar" ? "DARK" : "LIGHT",
+            );
+            await page.route(
+              (url) =>
+                url.pathname.startsWith("/_next/static/") &&
+                url.pathname.endsWith(".js"),
+              async (route) => {
+                await scripts.promise;
+                await route.continue();
+              },
+            );
+
+            try {
+              await page.goto("/", { waitUntil: "commit" });
+              if (cancel) await trigger.press("Enter");
+              else await trigger.tap();
+              await expect(trigger).toHaveAttribute("aria-busy", "true");
+              expect(statusRequests).toBe(0);
+
+              if (cancel) {
+                await page.keyboard.press("Escape");
+                await expect(trigger).not.toHaveAttribute("aria-busy", "true");
+                const read = page.waitForResponse(
+                  (reply) =>
+                    reply.request().method() === "GET" &&
+                    new URL(reply.url()).pathname === endpoint,
+                );
+                scripts.resolve();
+                expect((await read).ok()).toBe(true);
+                await expect(trigger).toBeEnabled();
+                expect(statusRequests).toBe(0);
+              }
+
+              const response = await expectWrite(
+                page,
+                statusPath,
+                "POST",
+                async () => {
+                  if (cancel) await trigger.tap();
+                  else scripts.resolve();
+                },
+              );
+              expect(response.request().postDataJSON()).toMatchObject({
+                action: cancel ? "COMPLETE" : "START",
+              });
+              await expect(sourceRow).toHaveCount(0);
+              if (!cancel) {
+                const todayRow = row(section(page, "today"), fixture.id);
+                const started = todayRow.getByRole("button", {
+                  name: statuses.IN_PROGRESS,
+                  exact: true,
+                });
+                await expect(started).toBeVisible();
+                await expect(started).not.toHaveAttribute("aria-busy", "true");
+                await expect(todayRow.locator("time")).toHaveAttribute(
+                  "datetime",
+                  due,
+                );
+              }
+              expect(
+                await database.task.findUniqueOrThrow({
+                  where: { id: fixture.id },
+                  select: { status: true, dueDate: true, plannedDate: true },
+                }),
+              ).toMatchObject({
+                status: cancel ? "DONE" : "IN_PROGRESS",
+                dueDate: calendarDateToStorage(due),
+                plannedDate: null,
+              });
+              expect(statusRequests).toBe(1);
+              expect(hydrationErrors).toEqual([]);
+            } finally {
+              scripts.resolve();
+            }
+          },
+        );
+      }
+    });
+
     test(`${locale}: J/K move, Enter opens, and S/D write with rollback`, async ({
       context,
       page,
