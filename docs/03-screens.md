@@ -72,6 +72,7 @@ Work accounts use **Sign in with Microsoft**. When personal invitations are enab
   7. **Waiting on others** — tasks I requested from others, with their status (collapsed by default)
   8. **Done today** — collapsed, count only ("4 done today ✓")
 - **Task row content:** status icon (tap to cycle To Do → In Progress → Done; long-press/right-click for all statuses) · title · chips: project, due (relative: "Today", "Thu", "2d late"), rollover ↻n, blocked, priority icon · owner avatar (only when not me) · checklist progress "3/7".
+- **First task action:** a direct status action tapped while Home starts shows pending feedback. It runs once when Home is ready if the button still represents the same task and action. Escape, Tab, a click away, or leaving Home clears the pending press (D-122).
 - **Needs decision:** show the label in the task row details when open work reaches the configured rollover or overdue threshold. See `05` §9.
 - **Overdue decisions:** open the task row actions to set a new date, hand over where permitted, split, or drop with a reason. Split uses the same title and due date fields as Weekly Review and Overview. Task Detail activity links to the follow-up when the viewer can open it (D-105).
 - **Opening a task:** the title opens Task Detail and preserves the list behind the desktop panel. Phones show a full-screen task view. The task URL works directly on either size.

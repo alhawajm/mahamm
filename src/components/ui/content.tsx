@@ -156,6 +156,7 @@ export interface StatusButtonProps {
   menuLabel: string;
   disabled?: boolean;
   choices?: readonly Status[];
+  startupAction?: string;
   onCycle?: () => void;
   onChange?: (status: Status) => void;
 }
@@ -166,6 +167,7 @@ export function StatusButton({
   menuLabel,
   disabled,
   choices,
+  startupAction,
   onCycle,
   onChange,
 }: StatusButtonProps) {
@@ -246,6 +248,8 @@ export function StatusButton({
           aria-keyshortcuts={hasMenu ? "Shift+F10" : undefined}
           title={hasMenu ? menuLabel : labels[status]}
           disabled={disabled || (!onCycle && !hasMenu)}
+          data-startup-task-action={startupAction}
+          suppressHydrationWarning={Boolean(startupAction)}
           onPointerDown={trackTouch}
           onPointerMove={(event) => {
             if (moved(event)) touch.current = null;
@@ -315,6 +319,7 @@ export interface TaskRowProps {
   statusChoices?: readonly Status[];
   disabled?: boolean;
   compactActions?: boolean;
+  startupActions?: { cycle?: string; start?: string; complete?: string };
   actionMenu?: ReactNode;
   href?: string;
   onCycle?: () => void;
@@ -342,6 +347,7 @@ export function TaskRow({
   statusChoices,
   disabled,
   compactActions,
+  startupActions,
   actionMenu,
   href,
   onCycle,
@@ -472,6 +478,7 @@ export function TaskRow({
           menuLabel={menuLabel}
           choices={statusChoices}
           disabled={disabled}
+          startupAction={startupActions?.cycle}
           onCycle={onCycle}
           onChange={onStatusChange}
         />
@@ -534,6 +541,8 @@ export function TaskRow({
                 aria-label={startLabel || labels.IN_PROGRESS}
                 title={startLabel || labels.IN_PROGRESS}
                 disabled={disabled}
+                data-startup-task-action={startupActions?.start}
+                suppressHydrationWarning={Boolean(startupActions?.start)}
                 onClick={onStart}
               >
                 <CircleDot aria-hidden="true" size={18} />
@@ -548,6 +557,8 @@ export function TaskRow({
                 aria-label={completeLabel || labels.DONE}
                 title={completeLabel || labels.DONE}
                 disabled={disabled}
+                data-startup-task-action={startupActions?.complete}
+                suppressHydrationWarning={Boolean(startupActions?.complete)}
                 onClick={onComplete}
               >
                 <Check aria-hidden="true" size={18} />

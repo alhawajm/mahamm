@@ -56,7 +56,8 @@
   background-image: linear-gradient(var(--color-pressed), var(--color-pressed));
 }
 .buttonContent,
-.spinner {
+.spinner,
+.button[data-startup-task-action][aria-busy="true"]::after {
   grid-area: 1 / 1;
   position: relative;
 }
@@ -82,13 +83,17 @@
 .chipRemove:disabled {
   cursor: not-allowed;
 }
-.spinner {
+.spinner,
+.button[data-startup-task-action][aria-busy="true"]::after {
   inline-size: var(--space-4);
   block-size: var(--space-4);
   border: 2px solid currentColor;
   border-block-start-color: transparent;
   border-radius: var(--radius-full);
   animation: spin calc(var(--duration-slow) * 3) linear infinite;
+}
+.button[data-startup-task-action][aria-busy="true"]::after {
+  content: "";
 }
 @keyframes spin {
   to {

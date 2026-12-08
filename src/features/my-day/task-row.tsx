@@ -264,6 +264,7 @@ export function DayTaskRow({
       selected={selected}
       disabled={disabled}
       compactActions
+      startupActions={{ cycle: next, start: "START", complete: "COMPLETE" }}
       ownerId={task.ownerId}
       owner={
         task.ownerId === day.actor.id
