@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useMemo,
   useRef,
   useState,
   type MouseEventHandler,
@@ -179,7 +180,10 @@ export function StatusButton({
     time: number;
   } | null>(null);
   const skipTouchClick = useRef(false);
-  const Icon = statusIcons[status];
+  const glyph = useMemo(() => {
+    const Icon = statusIcons[status];
+    return <Icon aria-hidden="true" size={22} strokeWidth={1.75} />;
+  }, [status]);
   const hasMenu = Boolean(
     onChange && (choices === undefined || choices.length),
   );
@@ -266,7 +270,7 @@ export function StatusButton({
             cycle();
           }}
         >
-          <Icon aria-hidden="true" size={22} strokeWidth={1.75} />
+          {glyph}
         </Button>
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
@@ -303,6 +307,12 @@ export function StatusButton({
     </ContextMenu.Root>
   );
 }
+
+const taskActionIcons = {
+  start: <CircleDot aria-hidden="true" size={18} />,
+  complete: <Check aria-hidden="true" size={18} />,
+  schedule: <CalendarDays aria-hidden="true" size={18} />,
+};
 
 export interface TaskRowProps {
   title: string;
@@ -545,7 +555,7 @@ export function TaskRow({
                 suppressHydrationWarning={Boolean(startupActions?.start)}
                 onClick={onStart}
               >
-                <CircleDot aria-hidden="true" size={18} />
+                {taskActionIcons.start}
               </Button>
             )}
             {onComplete && (
@@ -561,7 +571,7 @@ export function TaskRow({
                 suppressHydrationWarning={Boolean(startupActions?.complete)}
                 onClick={onComplete}
               >
-                <Check aria-hidden="true" size={18} />
+                {taskActionIcons.complete}
               </Button>
             )}
             {canSchedule && (
@@ -575,7 +585,7 @@ export function TaskRow({
                 disabled={disabled}
                 onClick={onSchedule}
               >
-                <CalendarDays aria-hidden="true" size={18} />
+                {taskActionIcons.schedule}
               </Button>
             )}
             {actionMenu}
