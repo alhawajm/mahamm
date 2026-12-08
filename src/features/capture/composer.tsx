@@ -248,16 +248,16 @@ function Composer({
   const projectSuggestions = kind === "project";
 
   function refocus() {
+    const input = inputRef.current;
+    if (!input) return;
+    input.focus({ preventScroll: true });
     requestAnimationFrame(() => {
-      const input = inputRef.current;
-      if (!input) return;
-      // Keep a selection made after choosing a suggestion or removing a chip.
+      // Leave the next control or a new title selection alone.
       if (
-        document.activeElement === input &&
+        document.activeElement !== input ||
         input.selectionStart !== input.selectionEnd
       )
         return;
-      input.focus({ preventScroll: true });
       const end = input.value.length;
       input.setSelectionRange(end, end);
       setCursor(end);
