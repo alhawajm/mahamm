@@ -75,15 +75,21 @@ describe("capture drafts retain parser semantics until the user intervenes", () 
   test.each([
     "Prepare report tomorrow !",
     "Call @Hassan 4pm",
+    "@Hassan #Website !",
     "Draft @Sara @Hassan #Gala #Missing",
+    "😀 تَجهيز @علي #Website الجمعة الساعة ٤ !!",
     "Thursday event planning tomorrow",
     "See https://example.com/#Gala?due=tomorrow!",
     "!",
     "",
     "   ",
   ])("bare draft matches the existing parser for %s", (input) => {
-    const { selectionIssues, ...result } = derive(createCaptureDraft(input));
-    expect(result).toEqual(parseCapture(input, ctx));
+    const supplied = context({ holidays: new Set(["2026-10-30"]) });
+    const { selectionIssues, ...result } = derive(
+      createCaptureDraft(input),
+      supplied,
+    );
+    expect(result).toEqual(parseCapture(input, supplied));
     expect(selectionIssues).toEqual([]);
   });
 

@@ -335,6 +335,15 @@ export function deriveCaptureDraft(
   const literals = draft.literals.filter((literal) =>
     exact(draft.input, literal),
   );
+  if (
+    literals.length === 0 &&
+    !draft.choices.person &&
+    !draft.choices.project &&
+    draft.projectId === undefined &&
+    draft.dueDateOverride === undefined
+  ) {
+    return { ...parseCapture(draft.input, ctx), selectionIssues: [] };
+  }
   const parsed = parseCapture(mask(draft.input, literals), ctx);
   const rawTokens = literals.length
     ? parseCapture(draft.input, ctx).tokens
