@@ -12,7 +12,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import * as DropdownMenu from "radix-ui/dropdown-menu";
 import { useDirection } from "radix-ui/direction";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   TaskRow,
   type Status,
@@ -123,7 +123,13 @@ const targetStatus: Partial<Record<TaskCommand, Status>> = {
   REOPEN: "TODO",
 };
 
-function RelativeDue({ task, day }: { task: MyDayTask; day: MyDay }) {
+function RelativeDue({
+  task,
+  day,
+}: {
+  task: MyDayTask;
+  day: Pick<MyDay, "now" | "today" | "holidays">;
+}) {
   const locale = useLocale();
   const t = useTranslations("MyDay");
   const dateText = useTranslations("Ui.date");
@@ -237,9 +243,61 @@ export function DayTaskRow({
   const router = useRouter();
   const href = `/tasks/${encodeURIComponent(task.id)}`;
   const actions = taskCommands(task);
-  const waiting = section === "waiting";
-  const plannedToday = section === "overdue" && task.plannedDate === day.today;
-  const needsDecision = acceptedTaskNeedsDecision(task, day);
+  const { now, today, holidays, decisionRules } = day;
+  const waitingStatus = section === "waiting" ? labels[task.status] : undefined;
+  const meta = useMemo(() => {
+    const dateContext = { now, today, holidays, decisionRules };
+    const plannedToday = section === "overdue" && task.plannedDate === today;
+    const needsDecision = acceptedTaskNeedsDecision(task, dateContext);
+    return (
+      <>
+        {waitingStatus && <span>{waitingStatus}</span>}
+        {task.project && (
+          <span className={styles.project}>
+            <Folder size={14} aria-hidden="true" />
+            <bdi dir="auto">{task.project.name}</bdi>
+          </span>
+        )}
+        <RelativeDue day={dateContext} task={task} />
+        {plannedToday && <span>{plan("plannedToday")}</span>}
+        {task.rolloverCount > 0 && (
+          <span
+            className={styles.rollover}
+            title={t("rollover", { count: task.rolloverCount })}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            <bdi aria-hidden="true">{task.rolloverCount}</bdi>
+            <span className="sr-only">
+              {t("rollover", { count: task.rolloverCount })}
+            </span>
+          </span>
+        )}
+        {needsDecision && (
+          <span className={styles.rollover}>
+            <Flag size={14} aria-hidden="true" />
+            {t("needsDecision")}
+          </span>
+        )}
+        {task.checklist.total > 0 && (
+          <span title={t("checklist", task.checklist)}>
+            <ClipboardCheck size={14} aria-hidden="true" />
+            <bdi aria-hidden="true">{t("checklistShort", task.checklist)}</bdi>
+            <span className="sr-only">{t("checklist", task.checklist)}</span>
+          </span>
+        )}
+      </>
+    );
+  }, [
+    decisionRules,
+    holidays,
+    now,
+    plan,
+    section,
+    t,
+    task,
+    today,
+    waitingStatus,
+  ]);
   const targets = actions.flatMap((action) => {
     const value = targetStatus[action];
     return value ? [value] : [];
@@ -298,46 +356,7 @@ export function DayTaskRow({
       onSchedule={has("SCHEDULE") ? () => onAction("SCHEDULE") : undefined}
       scheduleLabel={t("action.SCHEDULE")}
       actionMenu={menu}
-      meta={
-        <>
-          {waiting && <span>{labels[task.status]}</span>}
-          {task.project && (
-            <span className={styles.project}>
-              <Folder size={14} aria-hidden="true" />
-              <bdi dir="auto">{task.project.name}</bdi>
-            </span>
-          )}
-          <RelativeDue day={day} task={task} />
-          {plannedToday && <span>{plan("plannedToday")}</span>}
-          {task.rolloverCount > 0 && (
-            <span
-              className={styles.rollover}
-              title={t("rollover", { count: task.rolloverCount })}
-            >
-              <RefreshCw size={14} aria-hidden="true" />
-              <bdi aria-hidden="true">{task.rolloverCount}</bdi>
-              <span className="sr-only">
-                {t("rollover", { count: task.rolloverCount })}
-              </span>
-            </span>
-          )}
-          {needsDecision && (
-            <span className={styles.rollover}>
-              <Flag size={14} aria-hidden="true" />
-              {t("needsDecision")}
-            </span>
-          )}
-          {task.checklist.total > 0 && (
-            <span title={t("checklist", task.checklist)}>
-              <ClipboardCheck size={14} aria-hidden="true" />
-              <bdi aria-hidden="true">
-                {t("checklistShort", task.checklist)}
-              </bdi>
-              <span className="sr-only">{t("checklist", task.checklist)}</span>
-            </span>
-          )}
-        </>
-      }
+      meta={meta}
     />
   );
 }
