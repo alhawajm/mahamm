@@ -13,8 +13,10 @@ import { useTranslations, useLocale } from "next-intl";
 import {
   lazy,
   Suspense,
+  useCallback,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -180,20 +182,23 @@ export function MyDayScreen({
   const home = useTranslations("Home");
   const requests = useTranslations("MyRequests");
   const status = useTranslations("Ui.status");
-  const labels: StatusLabels = {
-    TODO: status("TODO"),
-    IN_PROGRESS: status("IN_PROGRESS"),
-    IN_REVIEW: status("IN_REVIEW"),
-    DONE: status("DONE"),
-    DROPPED: status("DROPPED"),
-  };
+  const labels = useMemo<StatusLabels>(
+    () => ({
+      TODO: status("TODO"),
+      IN_PROGRESS: status("IN_PROGRESS"),
+      IN_REVIEW: status("IN_REVIEW"),
+      DONE: status("DONE"),
+      DROPPED: status("DROPPED"),
+    }),
+    [status],
+  );
   const statusMenuLabel = status("menu");
   const locale = useLocale();
   const toast = useToast();
   const { enabled: shortcutsEnabled } = useShortcutPreference();
   const { online, open: openCapture } = useCaptureControls();
   const query = useMyDay(actorId, initialData);
-  const mutation = useMyDayAction(actorId);
+  const { mutateAsync, isPending } = useMyDayAction(actorId);
   const [expanded, setExpanded] = useState({
     upcoming: false,
     waiting: false,
@@ -214,9 +219,9 @@ export function MyDayScreen({
   const activeTask = panel && day?.tasks.find(({ id }) => id === panel.taskId);
   const splitPanel = panel?.kind === "SPLIT" ? panel : null;
   const taskPanel = panel?.kind !== "SPLIT" ? panel : null;
-  const disabled = !online || mutation.isPending;
+  const disabled = !online || isPending;
 
-  function restoreFocus() {
+  const restoreFocus = useCallback(() => {
     const previous = returnFocus.current;
     returnFocus.current = null;
     if (!previous) return;
@@ -233,13 +238,13 @@ export function MyDayScreen({
         previous.focus({ preventScroll: true });
       else (list.current ?? heading.current)?.focus({ preventScroll: true });
     });
-  }
+  }, []);
   function closePanel() {
     if (inFlight.current) return;
     setPanel(null);
     restoreFocus();
   }
-  function openPanel(next: Panel) {
+  const openPanel = useCallback((next: Panel) => {
     if (inFlight.current) return;
     returnFocus.current =
       document.activeElement instanceof HTMLElement
@@ -247,91 +252,98 @@ export function MyDayScreen({
         : null;
     splitAttempt.current = null;
     setPanel(next);
-  }
+  }, []);
 
-  async function run(
-    id: string,
-    input: MyDayAction,
-    fromPanel = false,
-  ): Promise<ActionProblem | undefined> {
-    if (!navigator.onLine) return "offline";
-    if (inFlight.current) return undefined;
-    if (!fromPanel) {
-      returnFocus.current =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null;
-    }
-    inFlight.current = true;
-    try {
-      await mutation.mutateAsync({ id, input });
-      setPanel(null);
-      restoreFocus();
-      toast({ message: t("saved") });
-    } catch (error) {
-      if (
-        input.action === "START" &&
-        !input.startAnyway &&
-        error instanceof MyDayApiError &&
-        error.code === "WIP_LIMIT"
-      ) {
-        setPanel({ kind: "WIP", taskId: id });
-        return undefined;
+  const run = useCallback(
+    async function run(
+      id: string,
+      input: MyDayAction,
+      fromPanel = false,
+    ): Promise<ActionProblem | undefined> {
+      if (!navigator.onLine) return "offline";
+      if (inFlight.current) return undefined;
+      if (!fromPanel) {
+        returnFocus.current =
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
       }
-      const problem =
-        error instanceof MyDayApiError && [401, 403, 404].includes(error.status)
-          ? "noAccess"
-          : error instanceof MyDayApiError && error.status === 409
-            ? "changed"
-            : "couldNotSave";
-      const accessLost =
-        error instanceof MyDayApiError && [401, 404].includes(error.status);
-      const splitConflict = input.action === "SPLIT" && problem === "changed";
-      if (fromPanel && !accessLost && !splitConflict) return problem;
-      if (accessLost || splitConflict) setPanel(null);
-      restoreFocus();
-      toast({
-        message: t(problem),
-        tone: "error",
-        action:
-          problem === "couldNotSave"
-            ? {
-                label: t("retry"),
-                onClick: () => {
-                  void run(id, input);
-                },
-              }
-            : undefined,
-      });
-    } finally {
-      inFlight.current = false;
-    }
-  }
-
-  function handleAction(task: MyDayTask, action: TaskCommand) {
-    if (disabled || inFlight.current || !taskCommands(task).includes(action))
-      return;
-    if (action === "SPLIT") {
-      if (task.splitRevision)
-        openPanel({
-          kind: action,
-          taskId: task.id,
-          taskTitle: task.title,
-          revision: task.splitRevision,
+      inFlight.current = true;
+      try {
+        await mutateAsync({ id, input });
+        setPanel(null);
+        restoreFocus();
+        toast({ message: t("saved") });
+      } catch (error) {
+        if (
+          input.action === "START" &&
+          !input.startAnyway &&
+          error instanceof MyDayApiError &&
+          error.code === "WIP_LIMIT"
+        ) {
+          setPanel({ kind: "WIP", taskId: id });
+          return undefined;
+        }
+        const problem =
+          error instanceof MyDayApiError &&
+          [401, 403, 404].includes(error.status)
+            ? "noAccess"
+            : error instanceof MyDayApiError && error.status === 409
+              ? "changed"
+              : "couldNotSave";
+        const accessLost =
+          error instanceof MyDayApiError && [401, 404].includes(error.status);
+        const splitConflict = input.action === "SPLIT" && problem === "changed";
+        if (fromPanel && !accessLost && !splitConflict) return problem;
+        if (accessLost || splitConflict) setPanel(null);
+        restoreFocus();
+        toast({
+          message: t(problem),
+          tone: "error",
+          action:
+            problem === "couldNotSave"
+              ? {
+                  label: t("retry"),
+                  onClick: () => {
+                    void run(id, input);
+                  },
+                }
+              : undefined,
         });
-    } else if (requiresForm(action))
-      openPanel({ kind: action, taskId: task.id });
-    else if (action === "START")
-      void run(task.id, { action, startAnyway: false });
-    else void run(task.id, { action });
-  }
+      } finally {
+        inFlight.current = false;
+      }
+    },
+    [mutateAsync, restoreFocus, t, toast],
+  );
+
+  const handleAction = useCallback(
+    (task: MyDayTask, action: TaskCommand) => {
+      if (!online || inFlight.current || !taskCommands(task).includes(action))
+        return;
+      if (action === "SPLIT") {
+        if (task.splitRevision)
+          openPanel({
+            kind: action,
+            taskId: task.id,
+            taskTitle: task.title,
+            revision: task.splitRevision,
+          });
+      } else if (requiresForm(action))
+        openPanel({ kind: action, taskId: task.id });
+      else if (action === "START")
+        void run(task.id, { action, startAnyway: false });
+      else void run(task.id, { action });
+    },
+    [online, openPanel, run],
+  );
 
   const resumeStartupAction = useEffectEvent(
     (taskId: string, action: string) => {
       if (action !== "START" && action !== "COMPLETE" && action !== "REOPEN")
         return;
       const task = day?.tasks.find(({ id }) => id === taskId);
-      if (task) handleAction(task, action);
+      if (task && !disabled) handleAction(task, action);
     },
   );
 
@@ -375,7 +387,7 @@ export function MyDayScreen({
     const action = taskShortcut(event, task.isBlocked);
     if (action && taskCommands(task).includes(action)) {
       event.preventDefault();
-      handleAction(task, action);
+      if (!disabled) handleAction(task, action);
     }
   }
 
@@ -529,22 +541,32 @@ export function MyDayScreen({
         {!tasks.length ? (
           today && <p className={styles.todayEmpty}>{t("todayEmpty")}</p>
         ) : (
-          <ul id={listId} className={styles.rows} hidden={collapsed}>
-            {visible.map((task) => (
-              <li data-task-id={task.id} key={task.id}>
-                <DayTaskRow
-                  day={currentDay}
-                  task={task}
-                  section={section}
-                  selected={task.id === focusId || task.id === panel?.taskId}
-                  disabled={disabled}
-                  labels={labels}
-                  statusMenuLabel={statusMenuLabel}
-                  onAction={(action) => handleAction(task, action)}
-                />
-              </li>
-            ))}
-          </ul>
+          <fieldset
+            className={styles.rowControls}
+            disabled={disabled}
+            hidden={collapsed}
+          >
+            <ul id={listId} className={styles.rows}>
+              {visible.map((task) => (
+                <li data-task-id={task.id} key={task.id}>
+                  <DayTaskRow
+                    actorId={currentDay.actor.id}
+                    now={currentDay.now}
+                    today={currentDay.today}
+                    holidays={currentDay.holidays}
+                    decisionRules={currentDay.decisionRules}
+                    task={task}
+                    section={section}
+                    selected={task.id === focusId || task.id === panel?.taskId}
+                    disabled={!online}
+                    labels={labels}
+                    statusMenuLabel={statusMenuLabel}
+                    onTaskAction={handleAction}
+                  />
+                </li>
+              ))}
+            </ul>
+          </fieldset>
         )}
         {upcoming && tasks.length > firstUpcomingRows && (
           <Button
@@ -640,7 +662,7 @@ export function MyDayScreen({
             today={day.today}
             holidays={day.holidays}
             online={online}
-            busy={mutation.isPending}
+            busy={isPending}
             onClose={closePanel}
             onSubmit={({ title, dueDate }) => {
               if (
@@ -684,7 +706,7 @@ export function MyDayScreen({
             day={day}
             command={taskPanel.kind}
             online={online}
-            busy={mutation.isPending}
+            busy={isPending}
             onClose={closePanel}
             onSubmit={(input) => run(activeTask.id, input, true)}
           />

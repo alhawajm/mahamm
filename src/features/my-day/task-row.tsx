@@ -12,7 +12,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import * as DropdownMenu from "radix-ui/dropdown-menu";
 import { useDirection } from "radix-ui/direction";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import {
   TaskRow,
   type Status,
@@ -182,10 +182,18 @@ function RowMenu({
   const t = useTranslations("MyDay");
   const dir = useDirection();
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <DropdownMenu.Root dir={dir} open={open} onOpenChange={setOpen}>
-      <DropdownMenu.Trigger asChild>
+    <DropdownMenu.Root
+      dir={dir}
+      open={open}
+      onOpenChange={(next) =>
+        setOpen(next && !trigger.current?.matches(":disabled"))
+      }
+    >
+      <DropdownMenu.Trigger asChild disabled={disabled}>
         <Button
+          ref={trigger}
           type="button"
           variant="ghost"
           disabled={disabled}
@@ -207,7 +215,13 @@ function RowMenu({
               <DropdownMenu.Item
                 key={action}
                 className={styles.menuItem}
-                onSelect={() => requestAnimationFrame(() => onAction(action))}
+                onSelect={(event) => {
+                  if (trigger.current?.matches(":disabled")) {
+                    event.preventDefault();
+                    return;
+                  }
+                  requestAnimationFrame(() => onAction(action));
+                }}
               >
                 {t(`action.${action}`)}
               </DropdownMenu.Item>
@@ -218,32 +232,36 @@ function RowMenu({
   );
 }
 
-export function DayTaskRow({
+export const DayTaskRow = memo(function DayTaskRow({
   task,
-  day,
+  actorId,
+  now,
+  today,
+  holidays,
+  decisionRules,
   section,
   selected,
   disabled,
   labels,
   statusMenuLabel,
-  onAction,
-}: {
+  onTaskAction,
+}: Pick<MyDay, "now" | "today" | "holidays" | "decisionRules"> & {
   task: MyDayTask;
-  day: MyDay;
+  actorId: string;
   section: MyDaySection;
   selected: boolean;
   disabled: boolean;
   labels: StatusLabels;
   statusMenuLabel: string;
-  onAction(action: TaskCommand): void;
+  onTaskAction(task: MyDayTask, action: TaskCommand): void;
 }) {
   const t = useTranslations("MyDay");
   const plan = useTranslations("DayPlan");
   const locale = useLocale();
   const router = useRouter();
   const href = `/tasks/${encodeURIComponent(task.id)}`;
+  const onAction = (action: TaskCommand) => onTaskAction(task, action);
   const actions = taskCommands(task);
-  const { now, today, holidays, decisionRules } = day;
   const waitingStatus = section === "waiting" ? labels[task.status] : undefined;
   const meta = useMemo(() => {
     const dateContext = { now, today, holidays, decisionRules };
@@ -325,9 +343,7 @@ export function DayTaskRow({
       startupActions={{ cycle: next, start: "START", complete: "COMPLETE" }}
       ownerId={task.ownerId}
       owner={
-        task.ownerId === day.actor.id
-          ? undefined
-          : personName(task.owner, locale)
+        task.ownerId === actorId ? undefined : personName(task.owner, locale)
       }
       workingLabel={section === "today" ? t("workingOn") : false}
       blockedLabel={task.isBlocked ? t("blocked") : undefined}
@@ -359,4 +375,4 @@ export function DayTaskRow({
       meta={meta}
     />
   );
-}
+});

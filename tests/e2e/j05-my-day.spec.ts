@@ -536,7 +536,12 @@ test.describe("J5 My Day", () => {
       });
       const firstRow = row(section(page, "today"), first.id);
       const firstTitle = titleButton(firstRow);
-      const secondTitle = titleButton(row(section(page, "today"), second.id));
+      const secondRow = row(section(page, "today"), second.id);
+      const secondTitle = titleButton(secondRow);
+      const secondStatus = secondRow.getByRole("button", {
+        name: statuses.TODO,
+        exact: true,
+      });
       const statusPath = `/api/tasks/${first.id}/status`;
 
       await setSession(context, "sara", locale, "LIGHT");
@@ -604,6 +609,14 @@ test.describe("J5 My Day", () => {
             exact: true,
           }),
         ).toBeVisible();
+        // Task links still work during a save. Status menus and task writes wait.
+        await expect(secondTitle).toBeEnabled();
+        await expect(secondStatus).toBeDisabled();
+        const box = await boundsOf(secondStatus);
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, {
+          button: "right",
+        });
+        await expect(page.getByRole("menu")).toHaveCount(0);
       } finally {
         reply.resolve();
       }
@@ -618,6 +631,7 @@ test.describe("J5 My Day", () => {
       await expect(
         firstRow.getByRole("button", { name: statuses.TODO, exact: true }),
       ).toBeVisible();
+      await expect(secondStatus).toBeEnabled();
       expect(
         await database.task.count({ where: { id: first.id, status: "TODO" } }),
       ).toBe(1);
@@ -645,7 +659,6 @@ test.describe("J5 My Day", () => {
       ).toBe(1);
       await dismissFeedback.click();
 
-      const secondRow = row(section(page, "today"), second.id);
       const secondPath = `/api/tasks/${second.id}`;
       await secondRow.hover();
       await secondRow
@@ -785,15 +798,34 @@ test.describe("J5 My Day", () => {
 
         await test.step("Tap the status icon to start after closing the sheet", async () => {
           await boundsOf(toDo);
-          await expectWrite(page, statusPath, "POST", () =>
-            toDo.tap({ timeout: 5_000 }),
-          );
-          await expect(
-            row(page, completed.id).getByRole("button", {
-              name: statuses.IN_PROGRESS,
-              exact: true,
-            }),
-          ).toBeVisible();
+          const reply = Promise.withResolvers<void>();
+          await page.route(`**${statusPath}`, async (route) => {
+            await reply.promise;
+            await route.continue();
+          });
+          const started = waitForWrite(page, statusPath, "POST");
+          const scheduledRow = row(page, scheduled.id);
+          const scheduledStatus = scheduledRow.getByRole("button", {
+            name: statuses.TODO,
+            exact: true,
+          });
+          try {
+            await toDo.tap({ timeout: 5_000 });
+            await expect(
+              row(page, completed.id).getByRole("button", {
+                name: statuses.IN_PROGRESS,
+                exact: true,
+              }),
+            ).toBeVisible();
+            await expect(scheduledStatus).toBeDisabled();
+            await swipe(client, titleButton(scheduledRow), -end);
+            await expect(scheduleDialog).toHaveCount(0);
+          } finally {
+            reply.resolve();
+          }
+          expect((await started).status()).toBe(200);
+          await expect(scheduledStatus).toBeEnabled();
+          await page.unroute(`**${statusPath}`);
           expect(statusRequests).toBe(1);
         });
         await test.step("Swipe toward end to complete", () =>

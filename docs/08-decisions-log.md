@@ -142,6 +142,7 @@ Every product or technical decision that shapes the build. When something change
 | D-123 | 2026-12-08 | **Return focus to the Capture title immediately when a date is cleared.** | The next keyboard action can reopen the calendar without a delayed focus change closing it. Title cursor placement respects a new focus target or selection. | Active |
 | D-124 | 2026-12-08 | **Check phone notification delivery in final testing.** | Mohamed asked to finish the remaining development first. Record actual delivery on Android Chrome and in Mahamm opened from the iOS Home Screen. | Active |
 | D-125 | 2026-12-10 | **Reuse unchanged Home row details during a task update.** | Keep task metadata and icons stable while optimistic status feedback updates. Keep testing against the Home load and feedback targets in the architecture. | Active |
+| D-126 | 2026-12-10 | **Apply the save lock to Home task controls as a group.** | Reuse unchanged task rows during optimistic updates. Native disabled groups apply to task buttons during a save, and task links remain available. The action guard continues to cover shortcuts, menus and swipes. | Active |
 
 ## Open questions (current defaults in brackets)
 
