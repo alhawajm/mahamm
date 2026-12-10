@@ -561,7 +561,7 @@ export function MyDayScreen({
                     disabled={!online}
                     labels={labels}
                     statusMenuLabel={statusMenuLabel}
-                    onAction={handleAction}
+                    onTaskAction={handleAction}
                   />
                 </li>
               ))}

@@ -244,7 +244,7 @@ export const DayTaskRow = memo(function DayTaskRow({
   disabled,
   labels,
   statusMenuLabel,
-  onAction: act,
+  onTaskAction,
 }: Pick<MyDay, "now" | "today" | "holidays" | "decisionRules"> & {
   task: MyDayTask;
   actorId: string;
@@ -253,14 +253,14 @@ export const DayTaskRow = memo(function DayTaskRow({
   disabled: boolean;
   labels: StatusLabels;
   statusMenuLabel: string;
-  onAction(task: MyDayTask, action: TaskCommand): void;
+  onTaskAction(task: MyDayTask, action: TaskCommand): void;
 }) {
   const t = useTranslations("MyDay");
   const plan = useTranslations("DayPlan");
   const locale = useLocale();
   const router = useRouter();
   const href = `/tasks/${encodeURIComponent(task.id)}`;
-  const onAction = (action: TaskCommand) => act(task, action);
+  const onAction = (action: TaskCommand) => onTaskAction(task, action);
   const actions = taskCommands(task);
   const waitingStatus = section === "waiting" ? labels[task.status] : undefined;
   const meta = useMemo(() => {
