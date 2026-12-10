@@ -69,7 +69,9 @@ import { removeOfflineCapture, saveOfflineCapture } from "./offline-queue";
 import { useCaptureQueue } from "./use-capture-queue";
 
 const CaptureState = createContext<CaptureController | null>(null);
-const CaptureSheetOpen = createContext(false);
+const CaptureSheet = createContext<ReturnType<
+  typeof createCaptureSheet
+> | null>(null);
 const CaptureHasDraft = createContext(false);
 const CaptureControls = createContext<Pick<
   CaptureController,
@@ -85,6 +87,31 @@ const emptyDetails = (): CaptureDetails => ({
   checklistText: "",
   isPrivate: false,
 });
+
+function createCaptureSheet() {
+  let open = false;
+  const listeners = new Set<() => void>();
+
+  function setOpen(next: boolean) {
+    if (open === next) return;
+    open = next;
+    for (const listener of listeners) listener();
+  }
+
+  return {
+    getSnapshot: () => open,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    open: () => setOpen(true),
+    close: () => setOpen(false),
+  };
+}
+
+const serverSheetOpen = () => false;
 
 function hasCurrentDraft(
   draft: CaptureDraft,
@@ -218,7 +245,8 @@ export function CaptureProvider({
   const [failedCount, setFailedCount] = useState(0);
   const [savingOffline, setSavingOffline] = useState(false);
   const [reviewing, setReviewing] = useState<CaptureReview | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  // The phone sheet can open while the rest of the workspace is hydrating.
+  const [sheet] = useState(createCaptureSheet);
   const [focusVersion, setFocusVersion] = useState(0);
   const [deniedSample, setDeniedSample] = useState<{
     sample: ContextSample | undefined;
@@ -682,12 +710,12 @@ export function CaptureProvider({
       document
         .getElementById("capture-input-desktop")
         ?.focus({ preventScroll: false });
-    else setSheetOpen(true);
-  }, []);
+    else sheet.open();
+  }, [sheet]);
   const syncOffline = useCallback(() => {
     void replayOffline();
   }, [replayOffline]);
-  const close = useCallback(() => setSheetOpen(false), []);
+  const close = sheet.close;
   const controls = useMemo(
     () => ({
       online,
@@ -797,11 +825,11 @@ export function CaptureProvider({
       }}
     >
       <CaptureControls.Provider value={controls}>
-        <CaptureSheetOpen.Provider value={sheetOpen}>
+        <CaptureSheet.Provider value={sheet}>
           <CaptureHasDraft.Provider value={hasCurrentDraft(draft, details)}>
             {children}
           </CaptureHasDraft.Provider>
-        </CaptureSheetOpen.Provider>
+        </CaptureSheet.Provider>
       </CaptureControls.Provider>
     </CaptureState.Provider>
   );
@@ -820,7 +848,13 @@ export function useCaptureControls() {
 }
 
 export function useCaptureSheetOpen() {
-  return useContext(CaptureSheetOpen);
+  const sheet = useContext(CaptureSheet);
+  if (!sheet) throw new Error("CaptureProvider is required.");
+  return useSyncExternalStore(
+    sheet.subscribe,
+    sheet.getSnapshot,
+    serverSheetOpen,
+  );
 }
 
 export function useCaptureHasDraft() {
