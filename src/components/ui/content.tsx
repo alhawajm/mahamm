@@ -173,6 +173,7 @@ export function StatusButton({
   onChange,
 }: StatusButtonProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const touch = useRef<{
     id: number;
     x: number;
@@ -188,7 +189,7 @@ export function StatusButton({
     onChange && (choices === undefined || choices.length),
   );
   const cycle = () => {
-    if (disabled || menuOpen) return;
+    if (disabled || trigger.current?.matches(":disabled") || menuOpen) return;
     if (onCycle) onCycle();
     else if (choices === undefined)
       onChange?.(statuses[(statuses.indexOf(status) + 1) % statuses.length]);
@@ -196,7 +197,9 @@ export function StatusButton({
   function trackTouch(event: PointerEvent<HTMLButtonElement>) {
     skipTouchClick.current = false;
     touch.current =
-      event.isPrimary && event.pointerType === "touch"
+      event.isPrimary &&
+      event.pointerType === "touch" &&
+      !event.currentTarget.matches(":disabled")
         ? {
             id: event.pointerId,
             x: event.clientX,
@@ -216,6 +219,7 @@ export function StatusButton({
     const start = touch.current;
     if (
       start?.id !== event.pointerId ||
+      event.currentTarget.matches(":disabled") ||
       moved(event) ||
       event.timeStamp - start.time >= 700 ||
       !event.currentTarget.contains(
@@ -232,7 +236,9 @@ export function StatusButton({
   }
   return (
     <ContextMenu.Root
+      open={menuOpen}
       onOpenChange={(open) => {
+        if (open && trigger.current?.matches(":disabled")) return;
         if (open) {
           touch.current = null;
           skipTouchClick.current = true;
@@ -242,6 +248,7 @@ export function StatusButton({
     >
       <ContextMenu.Trigger asChild disabled={disabled || !hasMenu}>
         <Button
+          ref={trigger}
           type="button"
           variant="ghost"
           size="lg"
@@ -289,7 +296,13 @@ export function StatusButton({
                   !onChange ||
                   (choices !== undefined && !choices.includes(value))
                 }
-                onSelect={() => onChange?.(value)}
+                onSelect={(event) => {
+                  if (trigger.current?.matches(":disabled")) {
+                    event.preventDefault();
+                    return;
+                  }
+                  onChange?.(value);
+                }}
               >
                 <ItemIcon
                   className={statusClasses[value]}
@@ -381,10 +394,12 @@ export function TaskRow({
     towardEnd: boolean;
   } | null>(null);
   const canSchedule = Boolean(onSchedule && scheduleLabel);
+  const actionsDisabled = (row: HTMLDivElement) =>
+    disabled || row.closest("fieldset:disabled") !== null;
   const start = (event: PointerEvent<HTMLDivElement>) => {
     if (event.isPrimary) swiped.current = false;
     if (
-      disabled ||
+      actionsDisabled(event.currentTarget) ||
       event.pointerType !== "touch" ||
       !event.isPrimary ||
       (!onComplete && !canSchedule) ||
@@ -405,7 +420,10 @@ export function TaskRow({
     if (!current || current.id !== event.pointerId) return;
     const delta = event.clientX - current.x;
     const vertical = event.clientY - current.y;
-    if (Math.abs(vertical) > Math.max(12, Math.abs(delta))) {
+    if (
+      actionsDisabled(event.currentTarget) ||
+      Math.abs(vertical) > Math.max(12, Math.abs(delta))
+    ) {
       gesture.current = null;
       setSwipe(null);
       return;
@@ -425,7 +443,12 @@ export function TaskRow({
     const current = gesture.current;
     gesture.current = null;
     setSwipe(null);
-    if (!current || current.id !== event.pointerId) return;
+    if (
+      !current ||
+      current.id !== event.pointerId ||
+      actionsDisabled(event.currentTarget)
+    )
+      return;
     const delta = event.clientX - current.x;
     if (Math.abs(delta) < 64 || Math.abs(event.clientY - current.y) > 32)
       return;

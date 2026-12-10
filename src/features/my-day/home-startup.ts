@@ -35,7 +35,7 @@ export const homeStatusStartup = `(() => {
       !(button instanceof HTMLButtonElement) ||
       !id ||
       !button.closest("[data-my-day-list]") ||
-      button.disabled ||
+      button.matches(":disabled") ||
       !navigator.onLine
     ) {
       clear();
@@ -74,7 +74,7 @@ export const homeStatusStartup = `(() => {
       location.pathname === "/" &&
       press?.button.isConnected &&
       list?.contains(press.button) &&
-      !press.button.disabled &&
+      !press.button.matches(":disabled") &&
       taskId(press.button) === press.taskId &&
       press.button.dataset.startupTaskAction === press.action
     ) return press;
