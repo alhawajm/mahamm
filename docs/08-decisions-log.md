@@ -140,6 +140,8 @@ Every product or technical decision that shapes the build. When something change
 | D-121 | 2026-12-07 | **Make the due date and checklist editable when adding a task.** | Mohamed reported that the creation form lacked a date picker and the checklist looked like a notes field. Keep one task title input and a visible date picker. An explicit date overrides a typed date and can be cleared. Show individual checklist steps inside Details, and preserve the chosen date and unchecked steps through offline recovery. | Active |
 | D-122 | 2026-12-08 | **Keep the first direct task action while Home starts.** | On a throttled phone, a tap on a visible status button could arrive before the app was ready. Show pending feedback and hand the action to Home after it loads, if the same task and action are still available. Escape, Tab, a click away, and navigation cancel the pending press. | Active |
 | D-123 | 2026-12-08 | **Return focus to the Capture title immediately when a date is cleared.** | The next keyboard action can reopen the calendar without a delayed focus change closing it. Title cursor placement respects a new focus target or selection. | Active |
+| D-124 | 2026-12-08 | **Check phone notification delivery in final testing.** | Mohamed asked to finish the remaining development first. Record actual delivery on Android Chrome and in Mahamm opened from the iOS Home Screen. | Active |
+| D-125 | 2026-12-10 | **Reuse unchanged Home row details during a task update.** | Keep task metadata and icons stable while optimistic status feedback updates. Keep testing against the Home load and feedback targets in the architecture. | Active |
 
 ## Open questions (current defaults in brackets)
 

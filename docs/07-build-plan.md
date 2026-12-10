@@ -178,6 +178,7 @@ The [foundation review pack](phase-0-review.md) provides one simple preview, eig
 **P2-04 · Weekly rollover** — Friday 00:05 job, ↻ badge, Needs decision flag. *Done when:* tests prove one increment per week per task, none for PENDING/closed/private-excluded counts.
 
 **P2-05 · Web push** — VAPID, `sw.js`, subscribe in onboarding step 3 + settings, iOS Home Screen instructions, test push, 410 cleanup. *Done when:* push received on Android Chrome and installed iOS app (manual check recorded in PR).
+- Check Android and iOS delivery during final testing after development changes (D-124).
 
 **P2-06 · PWA & offline capture** — manifest, icons, install prompt, offline banner, IndexedDB capture queue with replay. *Done when:* e2e (offline emulation): capture while offline → appears after reconnect, no duplicates.
 
