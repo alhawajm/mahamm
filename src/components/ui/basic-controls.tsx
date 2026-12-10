@@ -216,16 +216,14 @@ export function Chip({
       {onRemove && (
         <TooltipPrimitive.Provider delayDuration={300}>
           <TooltipPrimitive.Root>
-            <TooltipPrimitive.Trigger asChild>
-              <button
-                type="button"
-                aria-label={removeLabel}
-                disabled={disabled}
-                onClick={onRemove}
-                className={styles.chipRemove}
-              >
-                <X {...iconProps} />
-              </button>
+            <TooltipPrimitive.Trigger
+              type="button"
+              aria-label={removeLabel}
+              disabled={disabled}
+              onClick={onRemove}
+              className={styles.chipRemove}
+            >
+              <X {...iconProps} />
             </TooltipPrimitive.Trigger>
             <TooltipPrimitive.Portal>
               <TooltipPrimitive.Content

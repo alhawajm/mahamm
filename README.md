@@ -1,8 +1,17 @@
-# Mahamm (مهام) · Project Package for Codex
+# Mahamm (مهام)
 
-An in-house, bilingual (Arabic/English) task tool for Raedat's ten-person team, in Raedat's brand, designed so that **nothing silently piles up**. This package is everything Codex and your design team need to build it.
+An in-house, bilingual task app for Raedat's ten-person team.
 
-## Preparation checkpoint · 12 November 2026
+## Start using Mahamm
+
+- Sign in with your Raedat work account or use a personal invitation from a Raedat colleague. [Open Mahamm](https://web-production-ba935f0e.up.railway.app/)
+- Start with a real task from today’s work. The onboarding script takes 20 minutes and covers both languages. [Staff tutorial](docs/tech-pilot-tutorial.md) · [Onboarding script](docs/onboarding.md)
+- Admins can manage workspace settings and check delivery and backups. [Admin handbook](docs/admin-handbook.md) · [Operations runbook](docs/runbook.md)
+
+The development guide covers local setup and testing. The build plan records release acceptance. [Development guide](docs/development.md) · [Build plan](docs/07-build-plan.md)
+
+<details>
+<summary>Preparation checkpoint · 12 November 2026</summary>
 
 Name and app fonts are confirmed: **Mahamm · مهام**, **Tajawal + Montserrat**. Design preparation has begun for a simple interface aimed at staff with little technical experience.
 
@@ -26,6 +35,8 @@ After delivery of the simplified [foundation review](docs/phase-0-review.md), th
 
 [P1-02a project service, metrics and API](docs/p1-02a-validation.md) is complete and published through PR17. [P1-02b project screens](docs/p1-02b-validation.md) are implemented with automated QA complete: quiet project rows, progressive forms/filters and accepted-task lists. CI2 passed 2,212 unit/integration and 183 browser/API cases; [PR18](https://github.com/alhawajm/mahamm/pull/18) tracks final-head/publication evidence. This checkpoint does not assert a Projects UI release. P1-03 capture is next. Native Arabic copy review and staff usability/Figma work remain separate.
 
+</details>
+
 ## What's inside
 
 | File                                 | What it is                                                                                        | Who reads it                 |
@@ -48,14 +59,6 @@ After delivery of the simplified [foundation review](docs/phase-0-review.md), th
 | `prompts/02-codex-task-template.md`  | Per-task template + ready prompts for each phase's first task                                     | Mohamed / devs               |
 | `prompts/03-codex-review-and-fix.md` | Self-review, bug-fix, design-check, Arabic copy prompts                                           | Mohamed / devs               |
 
-## How to use it
-
-1. **This week (Mohamed):** answer the open questions in `docs/08-decisions-log.md` (name, brand colors, mailbox, maintainer), and set up: a GitHub repo, a Railway account, an Entra ID app registration for sign-in, and a shared mailbox for app emails.
-2. **Designers:** build the Figma library from `design/tokens.css` (D-01), then use `prompts/00-design-prompt.md` to generate first drafts of the key screens (D-02) and refine them by hand.
-3. **Codex:** put this whole package in the repo root, then paste `prompts/01-codex-kickoff.md`. Review its questions and plan before letting it code.
-4. **Build phase by phase**, one task ID per prompt using `prompts/02-codex-task-template.md`. Run the self-review prompt on every PR.
-5. **Roll out in stages:** tech team after Phase 1, marketing after Phase 2, Chairman and BD after Phase 3. Log feedback in `docs/08-decisions-log.md`.
-
 ## The product in 30 seconds
 
-**Capture** a task in one line (`Sponsor list @Sara #Gala Thursday !`) → it lands in Sara's **Inbox** to accept, decline or merge → each morning she **plans her day** in 60 seconds → work is **visible** to the team as it happens → tasks end **Done or Dropped with a reason** → anything unfinished at week's end **rolls over** with a visible counter → the team makes decisions in a **15-minute Sunday review** → management sees a calm **overview** and gets a weekly summary email. Reminders reach people through Outlook and phone notifications. No surveillance, no paid AI, Arabic and English from day one.
+Capture a task in one line, such as `Sponsor list @Sara #Gala Thursday !`. Sara can accept the request in **Inbox**, plan the work on **Home**, and close the task as Done or Dropped with a reason. Future work stays visible in **Upcoming** and **All my tasks**. The team makes overdue decisions in **Weekly Review**, and management sees the weekly summary in **Team Overview**. Reminders and the daily digest are available in Mahamm.
