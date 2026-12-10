@@ -842,6 +842,19 @@ test.describe("J2 capture through isolated fixture sessions", () => {
       const literalDate = locale === "ar" ? "الجمعة بكرة" : "Friday tomorrow";
       await controls.input.press("End");
       await page.keyboard.insertText(` ${literalDate} !`);
+      const priorityLabel = copy(locale).treatAsTitle.replace("{text}", "!");
+      const priority = page
+        .locator("#capture-chip-priority-desktop")
+        .getByRole("button", { name: priorityLabel });
+      const tooltip = page.getByRole("tooltip");
+      await priority.hover();
+      await expect(tooltip).toHaveText(priorityLabel);
+      await page.mouse.move(12, 12, { steps: 8 });
+      await expect(tooltip).toHaveCount(0);
+      await priority.focus();
+      await expect(tooltip).toHaveText(priorityLabel);
+      await priority.press("Escape");
+      await expect(tooltip).toHaveCount(0);
       await page
         .locator("#capture-chip-date-desktop")
         .getByRole("button", {
